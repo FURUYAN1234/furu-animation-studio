@@ -38,7 +38,7 @@ def inventory():
 def source(url,start):
     for _ in range(8):
         u=urlparse(url)
-        if u.scheme!='https' or u.username or u.port not in (None,443) or not any(u.hostname==d or u.hostname.endswith('.'+d) for d in ['download.blender.org','huggingface.co','hf.co','xethub.hf.co']):raise ValueError('未許可の取得先です')
+        if u.scheme!='https' or u.username or u.port not in (None,443) or not (u.hostname in ('github.com','release-assets.githubusercontent.com','objects.githubusercontent.com') or any(u.hostname==d or u.hostname.endswith('.'+d) for d in ['download.blender.org','huggingface.co','hf.co','xethub.hf.co'])):raise ValueError('未許可の取得先です')
         with requests.Session() as s:
             s.trust_env=False
             r=s.get(url,headers={'Range':f'bytes={start}-','Accept-Encoding':'identity'},timeout=(15,25),stream=True,allow_redirects=False)

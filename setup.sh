@@ -7,7 +7,7 @@ for tool in python3 ffmpeg ffprobe; do
   command -v "$tool" >/dev/null || { echo "Missing $tool. Install python3-venv, ffmpeg and fonts-noto-cjk in Ubuntu."; exit 1; }
 done
 echo '[2/3] Python libraries'
-if [ -x "$COMFY_HOME/.venv/bin/python" ] && "$COMFY_HOME/.venv/bin/python" -c 'import PIL,requests' && [ ! -d .venv ]; then
+if [ -x "$COMFY_HOME/.venv/bin/python" ] && "$COMFY_HOME/.venv/bin/python" -c 'import PIL,requests,cv2' && [ ! -d .venv ]; then
   py="$COMFY_HOME/.venv/bin/python"
 else
   python3 -m venv .venv

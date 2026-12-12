@@ -46,5 +46,13 @@
     "size": 384243164,
     "sha256": "6a93f1316ea794dec3027129fbc05f48b368184be25a8f993dd0301a6020a204",
     "url": "https://download.blender.org/release/Blender5.2/blender-5.2.5-linux-x64.tar.xz"
+  },
+  {
+    "group": "AnimeSharpV2",
+    "repo": "Kim2091/Kim2091-Models",
+    "path": "upscale_models/2x-AnimeSharpV2_RPLKSR_Soft.pth",
+    "size": 29581666,
+    "sha256": "a4c2ca131646db2603a061082df726212fa0bcb89031b7d7182a0b7f66e418d9",
+    "url": "https://github.com/Kim2091/Kim2091-Models/releases/download/2x-AnimeSharpV2_Set/2x-AnimeSharpV2_RPLKSR_Soft.pth"
   }
 ]

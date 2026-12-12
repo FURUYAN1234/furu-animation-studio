@@ -30,6 +30,12 @@ def prepare(image,s,seconds):
     graph=reference(file,s['subject'],s['action'],seconds,s['seed'],key)
     graph['150']['inputs']['audio_refine_steps']=0
     return key,graph,(file,data)
+def archive_job(key,job,suffix):
+    with (CACHE/(key+'.lock')).open('a') as lock:
+        fcntl.flock(lock,fcntl.LOCK_EX)
+        p=CACHE/(key+'.job')
+        if p.is_file() and p.read_text().strip()==job:
+            p.rename(CACHE/(key+'.'+job+'.'+suffix))
 def launch(key,graph,pic=None):
     with (CACHE/(key+'.lock')).open('a') as lock:
         fcntl.flock(lock,fcntl.LOCK_EX)
@@ -58,7 +64,21 @@ import os,fcntl
 OUTPUT=Path(os.environ.get('COMFY_HOME',Path.home()/'ComfyUI'))/'output'
 def report(**fields):
     print(json.dumps(fields,ensure_ascii=False),flush=True)
+def reviewed(key):
+    # Local-only review records, never paths or decisions from a project or MCP.
+    rec=CACHE/(key+'.review.json')
+    if not rec.is_file():return None
+    r=json.loads(rec.read_text())
+    take=r.get('take')
+    if (not re.fullmatch('[a-f0-9]{24}',key) or r.get('key')!=key or type(take)!=int or not 1<=take<=9 or not str(r.get('reason','')).strip()):
+        raise ValueError('映像の確認記録が正しくありません')
+    src=OUTPUT/'FURU_Animation/cuts'/f'{key}-review-{take}.mp4'
+    if src.is_symlink() or not src.resolve().is_relative_to(OUTPUT.resolve()) or not src.is_file() or hashlib.sha256(src.read_bytes()).hexdigest()!=r.get('sha256'):
+        raise ValueError('確認した候補のファイルが変わりました')
+    return src
 def render(key,graph,pic=None):
+    selection=reviewed(key)
+    if selection:return selection
     marker=CACHE/(key+'.done')
     if marker.exists():
         saved=OUTPUT/marker.read_text()
@@ -70,7 +90,7 @@ def render(key,graph,pic=None):
         v=requests.get(COMFY+'/history/'+job,timeout=20).json().get(job)
         if v:
             if v['status']['status_str']!='success':
-                (CACHE/(key+'.job')).rename(CACHE/(key+'.'+job+'.error'))
+                archive_job(key,job,'error')
                 raise RuntimeError('ComfyUI 生成失敗。履歴で確認してください '+job)
             for idx,kind in [('92','images'),('150','images'),('8','audio')]:
                 for x in v['outputs'].get(idx,{}).get(kind,[]):
@@ -82,7 +102,7 @@ def render(key,graph,pic=None):
             q=requests.get(COMFY+'/queue',timeout=15).json()
             if not any(j[1]==job for items in q.values() for j in items):
                 if requests.get(COMFY+'/history/'+job,timeout=15).json().get(job):continue
-                (CACHE/(key+'.job')).rename(CACHE/(key+'.'+job+'.missing'))
+                archive_job(key,job,'missing')
                 raise RuntimeError('ComfyUIにジョブが見つかりません。確認後再実行してください')
             seconds=int(time.monotonic()-start)
             status='ComfyUI 処理中'

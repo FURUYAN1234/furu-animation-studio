@@ -27,40 +27,79 @@ Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text
         for i in range(0,len(words),2):
             a=start+(end-start)*i/len(words);b=min(end,start+(end-start)*(i+2)/len(words))
             f.write(f'Dialogue: 0,{timestamp(a)},{timestamp(b)},Dialogue,,0,0,0,,'+r'\N'.join(words[i:i+2])+'\n')
+def enhanced(src,label):
+    import os
+    target=CACHE/('v2-'+digest(str(src),src.stat().st_size,src.stat().st_mtime_ns)+'.mp4')
+    from shots import fcntl
+    with target.with_suffix('.lock').open('a') as lock:
+        fcntl.flock(lock,fcntl.LOCK_EX)
+        if not target.exists():
+            from installer import HOME
+            py=HOME/'.venv/bin/python'
+            args=[py if py.is_file() else sys.executable,'-u',ROOT/'upscale.py',src,target,label]
+            report(stage='AnimeSharpV2 • '+label+' 準備中',job='')
+            if subprocess.call(list(map(str,args)),stdin=subprocess.DEVNULL)!=0:
+                raise ValueError('AnimeSharpV2 の処理に失敗しました。ComfyUIのPyTorch、spandrelとGPUの空き容量を確認してください')
+    return target
+
+def stabilized(src,label):
+    from temporal import stabilize
+    from shots import fcntl
+    target=CACHE/('stable-'+digest(str(src),src.stat().st_size,src.stat().st_mtime_ns)+'.mp4')
+    with target.with_suffix('.lock').open('a') as lock:
+        fcntl.flock(lock,fcntl.LOCK_EX)
+        if not target.exists():stabilize(src,target,label,report)
+    return target
+
 def movie(p,d):
     shots=p['shots']
+    hd=p.get('quality')=='anime1080'
+    W,H=(1920,1080) if hd else (1280,720)
+    if hd:
+        from upscale import weights
+        weights()
     music=p.get('music','').strip()
     if music:
         report(stage='ACE-Step • BGM')
         k=digest('music-v1',music)
         if music==DEFAULT_MUSIC and (CACHE/'score-test.job').exists(): k='score-test'
         bgm=render(k,score(music,k))
-    parts=[];warnings=[]
+    parts=[];warnings=[];sources=[]
     for i,s in enumerate(shots):
         report(stage=f'H3 • カット {i+1} / {len(shots)}',job='')
         wav=CACHE/(s['audio']+'.wav') if s.get('audio') else None
         voice=duration(wav) if wav else 0
-        t=math.ceil(max(s['seconds'],voice+0.65)*24)/24
+        offset=float(s.get('cue',.23)) if voice else 0
+        if not 0<=offset<=11:raise ValueError('台詞の開始は0〜11秒で指定してください')
+        t=math.ceil(max(s['seconds'],voice+offset+.42)*24)/24
         if t>12:raise ValueError(f'カット{i+1} は台詞を分けてください（音声 {voice:.1f} 秒）')
         args=prepare(d/'page',s,max(5,math.ceil(t)))
         moviefile=render(*args)
         reports=sorted((OUTPUT/'h3_long_video/FURU_Animation').glob(args[0]+'*/manifest.json'),key=lambda f:f.stat().st_mtime)
         try:verdict=json.loads(reports[-1].read_text()).get('status','unknown')
         except (OSError,IndexError,ValueError):verdict='unknown'
-        if verdict not in ('complete','completed','success'):
+        if (CACHE/(args[0]+'.review.json')).is_file():
+            warnings.append(str(i+1)+'（候補を選択）')
+            report(audit='要確認 • H3 自動検査で合格を確認できないカット '+', '.join(warnings))
+        elif verdict not in ('complete','completed','success'):
             warnings.append(str(i+1))
             report(audit='要確認 • H3 自動検査で合格を確認できないカット '+', '.join(warnings))
+        sources.append((s,wav,voice,t,moviefile,offset))
+    for i,(s,wav,voice,t,moviefile,offset) in enumerate(sources):
+        if hd:moviefile=enhanced(moviefile,f'{i+1}/{len(shots)}')
+        if p.get('stabilize',hd):moviefile=stabilized(moviefile,f'{i+1}/{len(shots)}')
+        report(stage=f'合成 • {i+1}/{len(shots)}',job='')
         part=d/f'cut{i}.mp4'
-        filt=f'setpts={max(1,t/duration(moviefile))}*PTS,fps=24,scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720,setsar=1'
+        filt=f'setpts={max(1,t/duration(moviefile))}*PTS,fps=24,scale={W}:{H}:force_original_aspect_ratio=increase:flags=lanczos,crop={W}:{H},setsar=1'
         if p.get('subtitles',True) and s['line']:
             ass=d/f'line{i}.ass'
-            subtitle(ass,s['line'],.16,voice+.36 if voice else t-.12)
+            subtitle(ass,s['line'],max(0,offset-.07),voice+offset+.13 if voice else t-.12)
             filt+=',ass='+str(ass.relative_to(ROOT))
         aux=['-i',wav] if wav else ['-f','lavfi','-i','anullsrc=r=48000:cl=stereo']
         extra=[];layers=[];stream='scene'
         if s.get('overlay') and s.get('keyframe'):
             extra+=['-i',CACHE/'art'/(s['keyframe']+'.overlay.png')]
-            layers+=['[2:v]scale=1280:720[fg]','[scene][fg]overlay=0:0[occluded]'];stream='occluded'
+            layers+=[f'[2:v]scale={W}:{H}[fg]','[scene][fg]overlay=0:0[occluded]'];stream='occluded'
         if i==0 and p.get('blender'):
             from installer import blender
             if not blender() or not str(p.get('title','')).strip():raise ValueError('Blenderとタイトルを確認してください')
@@ -75,7 +114,7 @@ def movie(p,d):
                 chain.append(f'[{stream}]ass='+filt.split(',ass=')[1]+'[subbed]');stream='subbed'
             video=[*extra,'-filter_complex',';'.join(chain),'-map',f'[{stream}]','-map','1:a']
         else:video=['-map','0:v','-map','1:a','-vf',filt]
-        ff('-i',moviefile,*aux,*video,'-af','aresample=48000,adelay=230:all=1,apad','-ac',2,'-t',t,'-c:v','libx264','-threads',4,'-preset','fast','-crf',17,'-pix_fmt','yuv420p','-c:a','pcm_s16le','-f','matroska',part.with_suffix('.mkv'))
+        ff('-i',moviefile,*aux,*video,'-af',f'aresample=48000,adelay={round(offset*1000)}:all=1,apad','-ac',2,'-t',t,'-c:v','libx264','-threads',4,'-preset','fast','-crf',17,'-pix_fmt','yuv420p','-c:a','pcm_s16le','-f','matroska',part.with_suffix('.mkv'))
         parts.append(f"file 'cut{i}.mkv'\n")
     report(stage='音声ミックス・MP4書き出し',job='')
     (d/'parts').write_text(''.join(parts))
@@ -86,6 +125,7 @@ def movie(p,d):
     dest.parent.mkdir(parents=True,exist_ok=True)
     ff('-i',d/'joined.mkv',*extra,'-c:v','copy','-c:a','aac','-b:a','192k','-movflags','+faststart',dest)
     if abs(duration(dest)-length)>.25:raise ValueError('書き出しの長さを確認できません')
+    if cmd('ffprobe','-v','error','-select_streams','v:0','-show_entries','stream=width,height','-of','csv=p=0',dest).strip()!=f'{W},{H}':raise ValueError('出力解像度を確認してください')
     shutil.copyfile(dest,d/'anime.mp4')
     for f in d.glob('*.mkv'): f.unlink()
     report(stage='書き出し完了'+(' • 要確認 '+','.join(warnings) if warnings else ''),file=str(dest),seconds=round(length,2))

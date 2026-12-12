@@ -20,7 +20,9 @@ test('standalone guards, editing, MCP proposal and consent',async()=>{
  assert(!draft.image);assert.equal(draft.shots[0].voice,'Kore');
  await assert.rejects(invoke(app,'studio_render',{}),/承認/);
  await assert.rejects(invoke(app,'studio_plan',{}),/承認/);
- await invoke(app,'studio_propose',{music:'jazz'});
+ await assert.rejects(invoke(app,'studio_propose',{quality:'bad'}),/画質/);
+ await invoke(app,'studio_propose',{music:'jazz',quality:'anime1080'});
+ assert.equal((await app.op('status')).review.proposal.quality,'anime1080');
  assert.equal((await app.op('status')).review.proposal.music,'jazz');
  assert.equal((await invoke(app,'studio_storyboard')).music,'pop')
  }finally{app.close()}
@@ -54,4 +56,19 @@ test('stdio initialization, six tools and live status',async()=>{
  const out=await rpc(3,'tools/call',{name:'studio_status',arguments:{}});
  assert.equal(JSON.parse(out.content[0].text).keys.openai,false)
  }finally{cp.stdin.end()}
+});
+test('speaker type, consistency and uncertainty',async()=>{
+ const b=structuredClone(board);b.shots[0].voiceGroup='male';
+ assert.throws(()=>validate(b),/区分/);
+ b.shots[0].voice='Orus';validate(b);
+ b.shots.push({...b.shots[0],voice:'Puck'});
+ assert.throws(()=>validate(b),/統一/);
+ const plan=await direct({send:async()=>({output:[{content:[{type:'output_text',text:JSON.stringify(b)}]}]})},b);
+ assert.deepEqual(plan.shots.map(s=>s.voice),['Orus','Orus']);
+ assert.equal(plan.shots[0].art,'gpt')
+});
+
+test('cue limits and distinct character voices',()=>{
+ const b=structuredClone(board);b.shots[0].cue=-1;assert.throws(()=>validate(b),/開始/);
+ b.shots[0].cue=2.19;assert.equal(validate(b).shots[0].cue,2.19)
 });

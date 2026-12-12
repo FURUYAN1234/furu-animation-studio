@@ -14,7 +14,7 @@ const dir=win?root.replace(/^\\\\wsl(?:\.localhost|\$)\\Ubuntu\\/i,'/').replace(
 const token=()=>randomBytes(30).toString('hex');
 export function run(args,p,cb=()=>{}){
  return new Promise((ok,bad)=>{
- const script='set -e; export COMFY_HOME="${COMFY_HOME:-$HOME/ComfyUI}"; py="$PWD/.venv/bin/python"; if [ ! -x "$py" ]; then py="$COMFY_HOME/.venv/bin/python"; fi; if [ ! -x "$py" ]; then py=python3; fi; exec "$py" -u "$@"';
+ const script='set -e; export COMFY_HOME="${COMFY_HOME:-$HOME/ComfyUI}"; py="$PWD/.venv/bin/python"; if [ "$1" = upscale.py ] && [ -x "$COMFY_HOME/.venv/bin/python" ]; then py="$COMFY_HOME/.venv/bin/python"; fi; if [ ! -x "$py" ]; then py="$COMFY_HOME/.venv/bin/python"; fi; if [ ! -x "$py" ]; then py=python3; fi; exec "$py" -u "$@"';
  const params=['bash','-c',script,'studio',...args];
  const proc=spawn(win?'wsl.exe':'bash',win?['-d','Ubuntu','--cd',dir,'--exec',...params]:params.slice(1),{windowsHide:true,...(win?{}:{cwd:root})});
  let last;
@@ -30,7 +30,7 @@ function image(p){
  return Buffer.from(p.image.split(',')[1],'base64');
 }
 async function body(req){
- const chunks=[];let n=0;for await(const c of req){n+=c.length;if(n>32*1024*1024)throw Error('入力が大きすぎます');chunks.push(c)}
+ const chunks=[];let n=0;for await(const c of req){n+=c.length;if(n>64*1024*1024)throw Error('入力が大きすぎます');chunks.push(c)}
  return Buffer.concat(chunks).toString()
 }
 export async function start(api=local()){
@@ -40,9 +40,13 @@ export async function start(api=local()){
  function ready(){if(!auth().gemini||!auth().openai)throw Error('OpenAI と Gemini の両方を接続してください')}
  function idle(){if(task.busy||setup.busy)throw Error('実行中の処理が完了してからお試しください')}
  async function production(p,id){
+   if(p.quality==='anime1080'){
+     task.stage='AnimeSharpV2 • 実行環境を確認';
+     await run(['upscale.py','check'],{});
+   }
    const folder=join(data,id);await mkdir(folder);
    await writeFile(join(folder,'page'),image(p));
-   const script=Object.fromEntries(['width','height','title','note','music','subtitles','blender','shots'].map(k=>[k,p[k]]));
+   const script=Object.fromEntries(['width','height','title','note','music','subtitles','blender','quality','stabilize','shots'].map(k=>[k,p[k]]));
    await writeFile(join(folder,'project.json'),JSON.stringify(script,null,2));
    for(const [i,s] of p.shots.entries())if(s.line.trim()){
       task.stage='Gemini TTS • '+(i+1)+' / '+p.shots.length;
@@ -58,14 +62,14 @@ export async function start(api=local()){
  }
  async function op(route,p){
    switch(route){
-    case 'status':return {keys:auth(),linked:!!api.source,imageModels,models,voices,task,setup,sample:existsSync(join(root,'sample.png'))&&existsSync(join(root,'sample.json')),review};
+    case 'status':return {voicePreview:true,keys:auth(),linked:!!api.source,imageModels,models,voices,task,setup,sample:existsSync(join(root,'sample.png'))&&existsSync(join(root,'sample.json')),review};
     case 'keys':if(!api.register)throw Error('API検証パネルから登録してください');await api.register(p);return auth();
     case 'clear':idle();api.clear?.();return auth();
     case 'sample':return {...JSON.parse(await readFile(join(root,'sample.json'),'utf8')),image:'data:image/png;base64,'+(await readFile(join(root,'sample.png'))).toString('base64')};
     case 'inspect':return run(['installer.py','inspect']);
     case 'pause':if(setup.busy)await writeFile(join(data,'pause'),'');return {};
     case 'install':{
-      idle();if(!['H3','ACE','Blender'].includes(p.group)||p.confirm!==true)throw Error('取得するモデルを確認してください');
+      idle();if(!['H3','ACE','Blender','AnimeSharpV2'].includes(p.group)||p.confirm!==true)throw Error('取得するモデルを確認してください');
       setup={busy:true,stage:'準備中',group:p.group,start:Date.now()};
       try{await rm(join(data,'pause'),{force:true})}catch(e){setup.busy=false;throw e}
       run(['installer.py',p.group],{},x=>Object.assign(setup,x,{updated:Date.now()})).catch(e=>setup.error=e.message).finally(()=>setup.busy=false);return setup}
@@ -75,6 +79,14 @@ export async function start(api=local()){
      let board;
      try{board=await direct(api,p)}finally{task.busy=false}
      board.shots.forEach((s,i)=>s.art=pick(s,i,board.shots.length));return board
+    }
+    case 'voice':{
+      idle();validate(p);if(p.shots.length!==1||!p.shots[0].line.trim())throw Error('試聴する台詞を選んでください');
+      const last=task;task={busy:true,stage:'試聴用の音声を準備中'};
+      try{
+        const id=await speech({send:(...args)=>{ready();return api.send(...args)}},p.shots[0],cache);
+        return {audio:'data:audio/wav;base64,'+(await readFile(join(cache,id+'.wav'))).toString('base64')}
+      }finally{task=last}
     }
     case 'art':{
      idle();ready();image(p);validate(p);if(p.shots.length!==1)throw Error('1カットを選択してください');
@@ -86,6 +98,7 @@ export async function start(api=local()){
     case 'draft':image(p);if(plan?.image!==p.image)review=null;plan=p;return {saved:true};
     case 'render':{
       idle();ready();image(p);validate(p);
+      if(p.shots.some(s=>s.line.trim()&&s.voiceGroup==='unknown'))throw Error('声の区分を選択してください');
       if(p.shots.some(s=>s.box[2]>p.width||s.box[3]>p.height))throw Error('コマ範囲を原稿内に収めてください');
       if(p.blender&&!String(p.title||'').trim())throw Error('立体タイトルを入力してください');
       const id=randomUUID();task={id,stage:'準備中',busy:true,start:Date.now()};
@@ -96,7 +109,7 @@ export async function start(api=local()){
  const http=createServer(async(req,res)=>{
    const route=req.url;const json=(x,status=200)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(x))};
    res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');
-   res.setHeader('Content-Security-Policy',"default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; frame-ancestors 'none'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'");
+   res.setHeader('Content-Security-Policy',"default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob: data:; frame-ancestors 'none'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'");
    try{
     if('http://'+req.headers.host!==origin)return json({},403);
     const set=()=>res.setHeader('Set-Cookie',key+'='+cookie+'; HttpOnly; SameSite=Strict; Path=/');

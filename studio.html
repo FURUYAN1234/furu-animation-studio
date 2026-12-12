@@ -16,8 +16,13 @@
 <div id="strip"></div><p id="cost"></p><div id="edit" hidden>
 <div class="row"><b id="num"></b><div><button id="prev">←</button> <button id="next">→</button> <button id="remove">削除</button></div></div>
 <div class="fields"><label>話者<input id="actor"></label><label>声<select id="voice"></select></label><label>秒数<input id="seconds" type="number" min="2" max="12"></label></div>
+<label>声の区分<select id="range"><option value="female">女性声</option><option value="male">男性声</option><option value="unknown">要確認</option></select></label>
+<label>この話者の声質と話し方<input id="profile" maxlength="160" placeholder="例　澄んだ中高音。落ち着いた速さ"></label>
 <label>台詞・字幕<textarea id="line" rows="2" maxlength="100"></textarea></label>
+<label>台詞の開始（カット冒頭からの秒数）<input type="number" id="cue" min="0" max="11" step="0.01"></label>
 <label>声の演技<input id="style"></label>
+<button id="listen">この台詞を試聴</button><audio controls id="previewVoice" hidden></audio><p id="voiceHint"></p>
+<details id="refDrop"><summary>人物資料 ・ 自動作成と設定画</summary><p id="refInfo"></p><div id="reference"></div><label><input type="checkbox" id="exclude"> このコマを人物資料から除く</label><button id="clearPortrait" hidden>設定画を外す</button><p>人物資料は原画を描くときに使います。「漫画を直接参照」では元のコマが使われます。</p></details>
 <div id="artpanel" hidden>
 <label>アニメ原画<select id="art"><option value="raw">漫画を直接参照 • 画像APIなし</option><option value="nano">Nano Banana 3 • 作画と色調</option><option value="gpt">GPT Image 2.6 • 人物の芝居</option><option value="duo">併用 • Nano背景＋GPT人物</option><option value="depth">Nano • 深度マップとピント</option><option value="layers">Nano • レイヤー分解と再合成</option><option value="stage">Nano • 手前の物で人物を隠す</option><option value="panorama">併用 • 360度背景＋GPT人物</option></select></label>
 <p id="reason"></p><div class="fields"><label>彩度<input type="number" id="saturation" min=".45" max="1.7" step=".05"></label><label>向き（度）<input type="number" id="yaw" min="-180" max="180"></label></div>
@@ -29,12 +34,15 @@
 </div>
 <div id="empty"><b>ここにカットが並びます</b><p>おまかせで構成を決めるか、原稿をドラッグして手動でカットを作ります。</p></div>
 <hr><label>劇伴のイメージ<input id="music" value="instrumental, bright playful anime score, piano and strings, no vocals"></label>
+<label>書き出し画質<select id="quality"><option value="anime1080">フルHD 1080p ・ AnimeSharpV2</option><option value="preview720">軽量 720p ・ 通常拡大</option></select></label>
+<p>フルHDは「環境・API設定」でAnimeSharpV2を導入してください。字幕とタイトルは高画質化の後に合成します。</p>
+<label><input type="checkbox" id="stable" checked> 線と色のちらつきを抑える</label>
 <div class="toggles"><label><input type="checkbox" id="bgm" checked> BGM</label><label><input type="checkbox" id="subs" checked> 字幕</label><label><input type="checkbox" id="three"> 立体タイトル</label></div>
 <input id="title" hidden placeholder="Blenderで冒頭に重ねる題名" maxlength="36">
 <button class="primary full" id="make">▶　アニメを書き出す</button><p>台詞と演技指示はGemini、映像とBGMはPCで生成します。</p>
 </article></section>
 <article id="result" hidden><div class="row"><h2 id="step" aria-live="polite"></h2><a id="save" hidden download="anime.mp4">MP4を保存 ↓</a></div><progress id="busy"></progress><video controls hidden playsinline></video><p id="where"></p></article>
-<footer>FURU ANIMATION STUDIO　/　0.1.0 <span>1 PAGE　 ·　 720p　 ·　 24 fps</span></footer>
+<footer>FURU ANIMATION STUDIO　/　0.1.0 <span>1 PAGE　 ·　 1080p / 720p　 ·　 24 fps</span></footer>
 </main>
 <dialog><div class="row"><h2>環境・API設定</h2><button id="close">閉じる</button></div>
 <p id="mode"></p><div id="form"><label>OpenAI API キー<input type="password" id="oa" autocomplete="off"></label><label>Gemini API キー<input type="password" id="gm" autocomplete="off"></label>

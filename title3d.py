@@ -4,7 +4,8 @@ from pathlib import Path
 d=Path(sys.argv[-1]);text=json.loads((d/'project.json').read_text())['title'][:36].strip()
 bpy.ops.wm.read_factory_settings(use_empty=True)
 s=bpy.context.scene;s.render.engine='CYCLES';s.cycles.device='CPU';s.cycles.samples=4
-s.render.resolution_x=1280;s.render.resolution_y=240;s.render.resolution_percentage=100
+hd=json.loads((d/'project.json').read_text()).get('quality')=='anime1080'
+s.render.resolution_x=1920 if hd else 1280;s.render.resolution_y=360 if hd else 240;s.render.resolution_percentage=100
 s.render.film_transparent=True;s.render.image_settings.color_mode='RGBA';s.view_settings.view_transform='Standard'
 s.world=bpy.data.worlds.new('Sky');s.world.color=(.36,.4,.5)
 bpy.ops.object.camera_add(location=(0,0,9));s.camera=bpy.context.object;s.camera.data.type='ORTHO';s.camera.data.ortho_scale=12
