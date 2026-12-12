@@ -1,0 +1,50 @@
+[
+  {
+    "group": "H3",
+    "repo": "MATLOWAI/minimax-h3-fused-turbo-int8-convrot",
+    "path": "diffusion_models/minimax_h3_fused_refdelta_r1024_turbo8_mystic07_int8_convrot.safetensors",
+    "size": 20980178976,
+    "sha256": "4262e4e9963c553fa00016bbe83961407a4fc0a888be95fd836c8d4f2304e48b",
+    "url": "https://huggingface.co/MATLOWAI/minimax-h3-fused-turbo-int8-convrot/resolve/8a8dffaa0cd99c6184833ae0a3b4e9b0089c17b3/diffusion_models/minimax_h3_fused_refdelta_r1024_turbo8_mystic07_int8_convrot.safetensors"
+  },
+  {
+    "group": "H3",
+    "repo": "Comfy-Org/MiniMax-H3",
+    "path": "text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+    "size": 15687142551,
+    "sha256": "35a88d51044231fe332301d7a62aa81e3f2cba62febeb446e2c1e3e0ef76f2c6",
+    "url": "https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/4b53a35191437de05370da548e59aeabe2a5a09a/text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors"
+  },
+  {
+    "group": "H3",
+    "repo": "Kijai/MiniMax-H3-experimental",
+    "path": "vae/minimax_h3_video_vae_int8_convrot.safetensors",
+    "size": 3171670912,
+    "sha256": "9bb2d96f218c76babd85e0611b85ca8fb330a90546c01a0005e8a58a59593410",
+    "url": "https://huggingface.co/Kijai/MiniMax-H3-experimental/resolve/43680538b2fc75274b1852b41b1e9cc7956b5dfb/minimax_h3_video_vae_int8_convrot.safetensors"
+  },
+  {
+    "group": "H3",
+    "repo": "Comfy-Org/MiniMax-H3",
+    "path": "vae/minimax_h3_audio_vae_fp32.safetensors",
+    "size": 605254808,
+    "sha256": "8e505d95dd1561d47abd43d4238fd40d9bb1ae9e147ed0a4cba778d76ae4db48",
+    "url": "https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/4b53a35191437de05370da548e59aeabe2a5a09a/vae/minimax_h3_audio_vae_fp32.safetensors"
+  },
+  {
+    "group": "ACE",
+    "repo": "Comfy-Org/ACE-Step-1.5",
+    "path": "checkpoints/ace_step_1.5_turbo_aio.safetensors",
+    "size": 10025478736,
+    "sha256": "67b0f43aa5c51c840bd0228e6a935d8ff416ec87e5df2fc0637da17a561252bc",
+    "url": "https://huggingface.co/Comfy-Org/ACE-Step-1.5/resolve/371bb1680f8c88d8c1083f6ffb6330d3d55bff76/checkpoints/ace_step_1.5_turbo_aio.safetensors"
+  },
+  {
+    "group": "Blender",
+    "repo": "Blender Foundation",
+    "path": "blender-5.2.5-linux-x64.tar.xz",
+    "size": 384243164,
+    "sha256": "6a93f1316ea794dec3027129fbc05f48b368184be25a8f993dd0301a6020a204",
+    "url": "https://download.blender.org/release/Blender5.2/blender-5.2.5-linux-x64.tar.xz"
+  }
+]

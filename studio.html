@@ -1,0 +1,37 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FURU Animation Studio</title><link rel="stylesheet" href="/ui.css">
+<header><div class="brand"><b>▶</b> FURU <span>Animation Studio</span></div><nav><button id="setup">環境・API設定</button><a href="/manual.pdf" target="_blank" rel="noopener">マニュアル ↗</a></nav></header>
+<main>
+<div class="top"><div><small>01　/　STORYBOARD</small><h1>漫画をアニメに</h1></div><div id="keys">接続確認中</div></div>
+<section class="layout">
+<article><div class="row"><h2>原稿</h2><button id="sample" hidden>作例を試す</button></div>
+<div id="drop"><div id="blank"><strong>＋</strong><b>漫画を1ページ、ここにドロップ</b><p>PNG・JPG・WebP　／　貼り付けも可能</p></div><canvas hidden></canvas></div>
+<p id="tip">原稿を読み込むと、画面上で人物の範囲を指定できます。</p>
+<label>どんなアニメにする？<textarea id="note" rows="3" placeholder="例　テンポのいい日常コメディ。最後は全員の反応を少し長めに。"></textarea></label>
+<button id="auto" class="primary full">✦　おまかせで絵コンテを作る</button>
+<p>原稿と指示をOpenAIに送信します。生成は従量課金です。</p></article>
+<article><div class="row"><h2>カット編集</h2><button id="add">＋ カット</button></div>
+<div id="strip"></div><div id="edit" hidden>
+<div class="row"><b id="num"></b><div><button id="prev">←</button> <button id="next">→</button> <button id="remove">削除</button></div></div>
+<div class="fields"><label>話者<input id="actor"></label><label>声<select id="voice"></select></label><label>秒数<input id="seconds" type="number" min="2" max="12"></label></div>
+<label>台詞・字幕<textarea id="line" rows="2" maxlength="100"></textarea></label>
+<label>声の演技<input id="style"></label>
+<label>人物の特徴<input id="subject"></label>
+<label>動き・カメラ<textarea id="action" rows="3"></textarea></label>
+<div class="row"><button id="change">この映像を別テイクに</button><button id="try">このカットだけ試す</button></div>
+</div>
+<div id="empty"><b>ここにカットが並びます</b><p>おまかせで構成を決めるか、原稿をドラッグして手動でカットを作ります。</p></div>
+<hr><label>劇伴のイメージ<input id="music" value="instrumental, bright playful anime score, piano and strings, no vocals"></label>
+<div class="toggles"><label><input type="checkbox" id="bgm" checked> BGM</label><label><input type="checkbox" id="subs" checked> 字幕</label><label><input type="checkbox" id="three"> 立体タイトル</label></div>
+<input id="title" hidden placeholder="Blenderで冒頭に重ねる題名" maxlength="36">
+<button class="primary full" id="make">▶　アニメを書き出す</button><p>台詞と演技指示はGemini、映像とBGMはPCで生成します。</p>
+</article></section>
+<article id="result" hidden><div class="row"><h2 id="step"></h2><a id="save" hidden download="anime.mp4">MP4を保存 ↓</a></div><progress id="busy"></progress><video controls hidden playsinline></video><p id="where"></p></article>
+<footer>FURU ANIMATION STUDIO　/　0.1.0 <span>1 PAGE　 ·　 720p　 ·　 24 fps</span></footer>
+</main>
+<dialog><div class="row"><h2>環境・API設定</h2><button id="close">閉じる</button></div>
+<p id="mode"></p><div id="form"><label>OpenAI API キー<input type="password" id="oa" autocomplete="off"></label><label>Gemini API キー<input type="password" id="gm" autocomplete="off"></label>
+<div class="row"><button id="reset">キーを消去</button><button class="primary" id="connect">接続を確認して登録</button></div></div>
+<hr><h2>ローカル環境</h2><p id="local"></p><div id="list"></div>
+<div id="meter" hidden><b id="stage"></b><progress id="bar"></progress><p id="stats"></p><button id="pause">一時停止</button></div><p id="error"></p></dialog>
+<div id="toast" role="status" hidden></div><script type="module" src="/ui.js"></script></html>

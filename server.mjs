@@ -1,0 +1,112 @@
+import {createServer} from 'node:http';
+import {createReadStream,existsSync} from 'node:fs';
+import {readFile,writeFile,mkdir,rm,stat} from 'node:fs/promises';
+import {fileURLToPath,pathToFileURL} from 'node:url';
+import {join,resolve} from 'node:path';
+import {randomBytes,randomUUID} from 'node:crypto';
+import {spawn} from 'node:child_process';
+import {createInterface} from 'node:readline';
+import {direct,speech,validate,voices,models,local} from './providers.mjs';
+const root=fileURLToPath(new URL('.',import.meta.url)),data=join(root,'data'),cache=join(data,'cache');
+const win=process.platform==='win32';
+const dir=win?root.replace(/^\\\\wsl(?:\.localhost|\$)\\Ubuntu\\/i,'/').replace(/^([A-Za-z]):/,(_,d)=>'/mnt/'+d.toLowerCase()).replaceAll('\\','/'):root;
+const token=()=>randomBytes(30).toString('hex');
+export function run(args,p,cb=()=>{}){
+ return new Promise((ok,bad)=>{
+ const script='set -e; export COMFY_HOME="${COMFY_HOME:-$HOME/ComfyUI}"; py="$PWD/.venv/bin/python"; if [ ! -x "$py" ]; then py="$COMFY_HOME/.venv/bin/python"; fi; if [ ! -x "$py" ]; then py=python3; fi; exec "$py" -u "$@"';
+ const params=['bash','-c',script,'studio',...args];
+ const proc=spawn(win?'wsl.exe':'bash',win?['-d','Ubuntu','--cd',dir,'--exec',...params]:params.slice(1),{windowsHide:true,...(win?{}:{cwd:root})});
+ let last;
+ proc.on('error',bad);proc.stdin.on('error',()=>{});proc.stderr.resume();
+ createInterface({input:proc.stdout}).on('line',l=>{try{last=JSON.parse(l);cb(last)}catch{}});
+ proc.on('close',c=>c||!last?bad(Error(last?.error||'実行環境を確認してください。Ubuntu、Python、ComfyUI、FFmpeg が必要です。')):ok(last));
+ proc.stdin.end(JSON.stringify(p||{}));
+ })
+}
+function image(p){
+ if(!/^data:image\/(?:png|jpeg|webp);base64,/.test(p.image))throw Error('PNG / JPG / WebP 原稿が必要です');
+ return Buffer.from(p.image.split(',')[1],'base64');
+}
+async function body(req){
+ const chunks=[];let n=0;for await(const c of req){n+=c.length;if(n>32*1024*1024)throw Error('入力が大きすぎます');chunks.push(c)}
+ return Buffer.concat(chunks).toString()
+}
+export async function start(api=local()){
+ await mkdir(cache,{recursive:true});
+ let origin,grant,valid=0,cookie=token(),task={},setup={},plan=null,review=null;
+ const key='studio_'+token().slice(0,10),auth=()=>({openai:api.hasKey('openai'),gemini:api.hasKey('gemini')});
+ function ready(){if(!auth().gemini||!auth().openai)throw Error('OpenAI と Gemini の両方を接続してください')}
+ function idle(){if(task.busy||setup.busy)throw Error('実行中の処理が完了してからお試しください')}
+ async function production(p,id){
+   const folder=join(data,id);await mkdir(folder);
+   await writeFile(join(folder,'page'),image(p));
+   const {image:_,...script}=p;
+   await writeFile(join(folder,'project.json'),JSON.stringify(script,null,2));
+   for(const [i,s] of p.shots.entries())if(s.line.trim()){
+      task.stage='Gemini TTS • '+(i+1)+' / '+p.shots.length;
+      s.audio=await speech(api,s,cache)
+   }
+   await run(['worker.py',id],script,x=>Object.assign(task,x));
+   task.url='/movie/'+id;
+ }
+ async function op(route,p){
+   switch(route){
+    case 'status':return {keys:auth(),linked:!!api.source,models,voices,task,setup,sample:existsSync(join(root,'sample.png'))&&existsSync(join(root,'sample.json')),review};
+    case 'keys':if(!api.register)throw Error('API検証パネルから登録してください');await api.register(p);return auth();
+    case 'clear':idle();api.clear?.();return auth();
+    case 'sample':return {...JSON.parse(await readFile(join(root,'sample.json'),'utf8')),image:'data:image/png;base64,'+(await readFile(join(root,'sample.png'))).toString('base64')};
+    case 'inspect':return run(['installer.py','inspect']);
+    case 'pause':if(setup.busy)await writeFile(join(data,'pause'),'');return {};
+    case 'install':{
+      idle();if(!['H3','ACE','Blender'].includes(p.group)||p.confirm!==true)throw Error('取得するモデルを確認してください');
+      setup={busy:true,stage:'準備中',group:p.group,start:Date.now()};
+      try{await rm(join(data,'pause'),{force:true})}catch(e){setup.busy=false;throw e}
+      run(['installer.py',p.group],{},x=>Object.assign(setup,x,{updated:Date.now()})).catch(e=>setup.error=e.message).finally(()=>setup.busy=false);return setup}
+    case 'plan':idle();ready();image(p);return direct(api,p);
+    case 'draft':image(p);plan=p;return {saved:true};
+    case 'render':{
+      idle();ready();image(p);validate(p);
+      if(p.shots.some(s=>s.box[2]>p.width||s.box[3]>p.height))throw Error('コマ範囲を原稿内に収めてください');
+      const id=randomUUID();task={id,stage:'準備中',busy:true,start:Date.now()};
+      production(p,id).catch(e=>task.error=e.message).finally(()=>task.busy=false);return task}
+    default:throw Error('未対応の操作');
+   }
+ }
+ const http=createServer(async(req,res)=>{
+   const route=req.url;const json=(x,status=200)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(x))};
+   res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');
+   res.setHeader('Content-Security-Policy',"default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; frame-ancestors 'none'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'");
+   try{
+    if('http://'+req.headers.host!==origin)return json({},403);
+    const set=()=>res.setHeader('Set-Cookie',key+'='+cookie+'; HttpOnly; SameSite=Strict; Path=/');
+    if(api.source&&route==='/activate'&&req.method==='POST'&&req.headers.origin===new URL(api.source).origin&&grant&&valid>Date.now()&&new URLSearchParams(await body(req)).get('grant')===grant){
+      grant=null;set();res.writeHead(303,{Location:'/'});return res.end()
+    }
+    if(!api.source&&req.method==='GET'&&route==='/'&&req.headers['sec-fetch-site']!=='cross-site')set();
+    else if(!req.headers.cookie?.split(/;\s*/).includes(key+'='+cookie))return json({error:'接続を開始してください'},403);
+    if(req.method==='POST'){
+      if(req.headers.origin!==origin||req.headers['content-type']!=='application/json')return json({},403);
+      return json(await op(route.slice(1),JSON.parse(await body(req))));
+    }
+    const types={'/':['studio.html','text/html; charset=utf-8'],'/ui.css':['ui.css','text/css'],'/ui.js':['ui.js','text/javascript'],'/manual.pdf':['manual.pdf','application/pdf']};
+    if(Object.hasOwn(types,route)){
+     const [f,t]=types[route];const b=await readFile(join(root,f));res.writeHead(200,{'Content-Type':t});return res.end(b)
+    }
+    if(/^\/movie\/[a-f0-9-]{36}$/.test(route)){
+     const f=join(data,route.slice(7),'anime.mp4'),{size}=await stat(f);
+     const r=/^bytes=(\d+)-(\d*)$/.exec(req.headers.range||''),a=r?+r[1]:0,b=r?.[2]?Math.min(size-1,+r[2]):size-1;
+     if(a>b)return json({},416);
+     res.writeHead(r?206:200,{'Accept-Ranges':'bytes','Content-Type':'video/mp4','Content-Length':b-a+1,...(r?{'Content-Range':'bytes '+a+'-'+b+'/'+size}:{})});
+     return createReadStream(f,{start:a,end:b}).pipe(res)
+    }
+    json({},404);
+   }catch(e){if(!res.headersSent)json({error:e instanceof SyntaxError?'入力形式エラー':e.message},400)}
+ });
+ await new Promise((ok,bad)=>http.once('error',bad).listen(api.source?0:Number(process.env.STUDIO_PORT||18748),'127.0.0.1',ok));
+ origin='http://127.0.0.1:'+http.address().port;
+ return {origin,issue(){grant=token();valid=Date.now()+60000;return {action:origin+'/activate',grant}},revoke(){grant=null;cookie=token()},close(){api.clear?.();http.close()},op,getDraft:()=>plan,propose:x=>review=x};
+}
+if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.url){
+ const s=await start();console.log(s.origin);
+ if(process.argv.includes('--mcp')){const {serve}=await import('./mcp.mjs');serve(s)}
+}
