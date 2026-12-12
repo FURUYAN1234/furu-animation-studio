@@ -46,7 +46,7 @@ export async function start(api=local()){
    }
    const folder=join(data,id);await mkdir(folder);
    await writeFile(join(folder,'page'),image(p));
-   const script=Object.fromEntries(['width','height','title','note','music','subtitles','blender','quality','stabilize','showTitle','watermark','shots'].map(k=>[k,p[k]]));
+   const script=Object.fromEntries(['width','height','title','note','music','subtitles','blender','quality','stabilize','showTitle','author','showAuthor','showWatermark','showFooter','footer1','footer2','thumbnailCut','watermark','shots'].map(k=>[k,p[k]]));
    await writeFile(join(folder,'project.json'),JSON.stringify(script,null,2));
    for(const [i,s] of p.shots.entries())if(s.line.trim()){
       task.stage='Gemini TTS • '+(i+1)+' / '+p.shots.length;
@@ -59,6 +59,7 @@ export async function start(api=local()){
    }
    await run(['worker.py',id],script,x=>Object.assign(task,x));
    task.url='/movie/'+id;
+   task.thumbnail='/thumbnail/'+id;
  }
  async function op(route,p){
    switch(route){
@@ -100,7 +101,7 @@ export async function start(api=local()){
       idle();ready();image(p);validate(p);
       if(p.shots.some(s=>s.line.trim()&&s.voiceGroup==='unknown'))throw Error('声の区分を選択してください');
       if(p.shots.some(s=>s.box[2]>p.width||s.box[3]>p.height))throw Error('コマ範囲を原稿内に収めてください');
-      if(p.blender&&!String(p.title||'').trim())throw Error('立体タイトルを入力してください');
+      if(p.showTitle!==false&&p.blender&&!String(p.title||'').trim())throw Error('立体タイトルを入力してください');
       const id=randomUUID();task={id,stage:'準備中',busy:true,start:Date.now()};
       production(p,id).catch(e=>task.error=e.message).finally(()=>task.busy=false);return task}
     default:throw Error('未対応の操作');
@@ -125,6 +126,11 @@ export async function start(api=local()){
     const types={'/':['studio.html','text/html; charset=utf-8'],'/ui.css':['ui.css','text/css'],'/ui.js':['ui.js','text/javascript'],'/manual.pdf':['manual.pdf','application/pdf']};
     if(Object.hasOwn(types,route)){
      const [f,t]=types[route];const b=await readFile(join(root,f));res.writeHead(200,{'Content-Type':t});return res.end(b)
+    }
+    if(/^\/thumbnail\/[a-f0-9-]{36}$/.test(route)){
+     const b=await readFile(join(data,route.slice(11),'thumbnail.png'));
+     res.writeHead(200,{'Content-Type':'image/png','Content-Length':b.length});
+     return res.end(b)
     }
     if(/^\/movie\/[a-f0-9-]{36}$/.test(route)){
      const f=join(data,route.slice(7),'anime.mp4'),{size}=await stat(f);

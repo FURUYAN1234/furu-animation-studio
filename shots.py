@@ -12,6 +12,7 @@ def still(image,s):
     im=a.crop((x,y,r,b));im.thumbnail((1280,1280))
     buf=io.BytesIO();im.save(buf,format='PNG');return buf.getvalue()
 def prepare(image,s,seconds):
+    if (s.get('motionAction') or '').strip():s={**s,'action':s['motionAction'].strip()}
     art=s.get('keyframe')
     if art:
         if not re.fullmatch('[0-9a-f]{64}',art):raise ValueError('原画の識別子が不正です')

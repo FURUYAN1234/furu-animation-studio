@@ -1,6 +1,6 @@
 const $=id=>document.getElementById(id),q=s=>document.querySelector(s);
 const page=q('canvas'),ctx=page.getContext('2d'),img=new Image(),dialog=q('dialog');
-const fields=['timing','lead','tail','speechMode','cue','art','yaw','location','saturation','actor','voice','seconds','line','style','subject','action'];
+const fields=['motionAction','screenText','timing','lead','tail','speechMode','cue','art','yaw','location','saturation','actor','voice','seconds','line','style','subject','action'];
 let cuts=[],idx=0,origin,state,timer,toast,refresh=false,planning=false,seen='',revision=0;
 const fmt=b=>b>=1e9?(b/1e9).toFixed(2)+' GB':(b/1e6).toFixed(1)+' MB';
 const clock=s=>Math.floor(s/60)+'分 '+Math.floor(s%60)+'秒';
@@ -11,7 +11,7 @@ async function api(k,v={}){
 function say(t){if(dialog.open){$('error').textContent=t;return}
  $('toast').textContent=t;$('toast').hidden=false;clearTimeout(toast);toast=setTimeout(()=>$('toast').hidden=true,7000)}
 window.onunhandledrejection=e=>say(e.reason.message);
-function draft(){return {image:img.src,width:page.width,height:page.height,shots:cuts,note:$('note').value+' '+($('pace').value==='fast'?'短くテンポよく。無言の独立カットは控え、同じ話者の連続台詞はまとめ、4〜6カットを目安にする。台詞を保つための超過可。':'表情の変化と相手の反応を独立したカットとして丁寧に描く。'),music:$('bgm').checked?$('music').value:'',stabilize:$('stable').checked,quality:$('quality').value,subtitles:$('subs').checked,title:$('title').value,showTitle:$('showTitle').checked,watermark:$('watermark').value,blender:$('three').checked}}
+function draft(){return {image:img.src,width:page.width,height:page.height,shots:cuts,note:$('note').value+' '+($('pace').value==='fast'?'短くテンポよく。無言の独立カットは控え、同じ話者の連続台詞はまとめ、4〜6カットを目安にする。台詞を保つための超過可。':'表情の変化と相手の反応を独立したカットとして丁寧に描く。'),music:$('bgm').checked?$('music').value:'',stabilize:$('stable').checked,quality:$('quality').value,subtitles:$('subs').checked,title:$('title').value,...credits(),blender:$('three').checked&&$('showTitle').checked}}
 const colors={female:['Aoede','Kore','Zephyr','Leda','Callirrhoe'],male:['Puck','Charon','Fenrir','Orus','Achird']};
 const timbre={Aoede:'軽やか',Kore:'凛とした',Zephyr:'明るい',Leda:'若々しい',Callirrhoe:'柔らかい',Puck:'快活',Charon:'落ち着き',Fenrir:'力強い',Orus:'芯がある',Achird:'親しみやすい'};
 const voiceGroup=v=>colors.female.includes(v)?'female':colors.male.includes(v)?'male':'unknown';
@@ -101,6 +101,10 @@ function artInfo(){
  $('seconds').disabled=auto;$('timing').disabled=!voice;
  $('cueLabel').hidden=!voice||auto;$('lead').parentElement.hidden=!auto;
  $('tail').parentElement.hidden=!voice;$('speechMode').disabled=!voice||$('art').value==='raw';
+ const allowed=voice&&$('art').value!=='raw'&&$('speechMode').value==='drive';
+ $('detail').disabled=!allowed;
+ $('detail').checked=allowed&&!!cuts[idx]?.detail;
+ if(!allowed&&cuts[idx])delete cuts[idx].detail;
  $('timingHint').textContent=!voice?'無言の芝居は秒数で指定します。':$('art').value==='raw'?'漫画の直接参照では声を後から重ねます。口を合わせるにはアニメ原画を選択してください。':auto?'実際の音声に前後の間を足します。':'台詞が入りきらないときはカットを延長します。';
  const a=$('art').value;$('reason').textContent=[cuts[idx]?.reason,'画像API 最大 '+(a==='raw'?0:['nano','gpt'].includes(a)?1:2)+' 回'].filter(Boolean).join('　');
  $('paint').disabled=a==='raw';$('yaw').disabled=a!=='panorama';$('saturation').disabled=a==='raw'
@@ -128,6 +132,7 @@ function paint(box=cuts[idx]?.box){
  ctx.drawImage(img,x,y,r-x,b-y,x,y,r-x,b-y);ctx.lineWidth=Math.max(3,page.width/120);ctx.strokeStyle='#bafa42';ctx.strokeRect(x,y,r-x,b-y);
 }
 function edit(){
+ thumbCuts($('thumbnailCut').value);
  idx=Math.min(Math.max(idx,0),Math.max(0,cuts.length-1));
  const s=cuts[idx];$('edit').hidden=!!(!s);$('empty').hidden=!!s;$('strip').replaceChildren();
  cuts.forEach((a,i)=>{
@@ -144,7 +149,7 @@ function edit(){
 function append(box){
  if(!img.naturalWidth)return say('先に原稿をドロップしてください');
  if(cuts.length>=24)return say('24カットまでです');
- const s=cuts[idx];cuts.push({...s,label:'カット',actor:s?.actor||'主人公',voice:s?.voice||'Aoede',voiceGroup:s?(s.voiceGroup??voiceGroup(s.voice)):'unknown',line:'',style:'自然な日本語の会話',seconds:5,subject:s?.subject||'the main character in the picture, matching hair, face and costume',action:'The character turns to the side, speaks softly, then smiles. Hair follows through.',box:box||s?.box||[0,0,page.width,page.height],seed:Math.floor(Math.random()*1e9)});idx=cuts.length-1;edit()
+ const s=cuts[idx];cuts.push({...s,label:'カット',detail:false,screenText:'',motionAction:'',actor:s?.actor||'主人公',voice:s?.voice||'Aoede',voiceGroup:s?(s.voiceGroup??voiceGroup(s.voice)):'unknown',line:'',style:'自然な日本語の会話',seconds:5,subject:s?.subject||'the main character in the picture, matching hair, face and costume',action:'The character turns to the side, speaks softly, then smiles. Hair follows through.',box:box||s?.box||[0,0,page.width,page.height],seed:Math.floor(Math.random()*1e9)});idx=cuts.length-1;edit()
 }
 function position(e){const r=page.getBoundingClientRect();return [Math.round(Math.min(1,Math.max(0,(e.clientX-r.left)/r.width))*page.width),Math.round(Math.min(1,Math.max(0,(e.clientY-r.top)/r.height))*page.height)]}
 function rect(e){const [x,y]=origin,[r,b]=position(e);return [Math.min(x,r),Math.min(y,b),Math.max(x,r),Math.max(y,b)]}
@@ -162,7 +167,7 @@ async function load(p){
   if(!/^data:image\/(png|jpeg|webp);base64,/.test(url))throw Error('設定画の形式を確認してください');
   const photo=new Image();photo.src=url;await photo.decode();if(photo.width*photo.height>2000000)throw Error('設定画が大きすぎます');portraits.set(k,photo)
  }
- idx=0;cuts=p.shots||[];$('title').value=p.title||'';$('showTitle').checked=p.showTitle!==false;$('watermark').value=p.watermark??'FURU Animation Studio';if(p.music)$('music').value=p.music;edit();return true
+ idx=0;cuts=p.shots||[];$('title').value=p.title||'';restoreCredits(p);if(p.music)$('music').value=p.music;edit();return true
 }
 $('export').onclick=()=>{
  if(!img.naturalWidth)return say('先に原稿を読み込んでください');
@@ -172,7 +177,7 @@ async function read(f){
  if(f?.name.toLowerCase().endsWith('.json')&&f.size<=32*1024*1024){
   let p;try{p=JSON.parse(await f.text())}catch{return say('編集データを読み取れません')}
   if(p.format!=='furu-studio-1'||!/^data:image\/(png|jpeg|webp);base64,/.test(p.image)||!Array.isArray(p.shots)||p.shots.length>24||p.shots.some(s=>!s||!Array.isArray(s.box)||s.box.length!==4||!s.box.every(Number.isInteger)||!Number.isFinite(s.seconds)||typeof s.line!=='string'||!state.voices.includes(s.voice)))return say('このアプリで保存した編集JSONを指定してください');
-  if(await load(p)){ $('note').value=p.note||'';$('pace').value=p.pace==='full'?'full':'fast';$('stable').checked=p.stabilize!==false;$('quality').value=p.quality||'preview720';$('subs').checked=p.subtitles!==false;$('bgm').checked=!!p.music;$('three').checked=!!p.blender;$('showTitle').checked=p.showTitle!==false;$('watermark').value=p.watermark??'FURU Animation Studio';changed() }
+  if(await load(p)){ $('note').value=p.note||'';$('pace').value=p.pace==='full'?'full':'fast';$('stable').checked=p.stabilize!==false;$('quality').value=p.quality||'preview720';$('subs').checked=p.subtitles!==false;$('bgm').checked=!!p.music;$('three').checked=!!p.blender;restoreCredits(p);changed() }
   return
  }
  if(!f||!/^image\/(png|jpeg|webp)$/.test(f.type)||f.size>22e6)return say('22MB以下のPNG・JPG・WebPを1枚指定してください');
@@ -188,15 +193,37 @@ $('actor').onchange=()=>{
 $('sample').onclick=async()=>load(await api('sample'));
 $('add').onclick=()=>append();$('remove').onclick=()=>{cuts.splice(idx,1);edit()};
 for(const [id,k]of [['prev',-1],['next',1]])$(id).onclick=()=>{if(cuts[idx+k]){[cuts[idx],cuts[idx+k]]=[cuts[idx+k],cuts[idx]];idx+=k;edit()}};
+$('detail').onchange=()=>{cuts[idx].detail=$('detail').checked;$('still').hidden=true;changed()};
 for(const k of fields)$(k).oninput=()=>{if(k==='voice')return syncVoice(cuts[idx],{voice:$(k).value,voiceGroup:voiceGroup($(k).value)});cuts[idx][k]=['seconds','yaw','saturation','cue','lead','tail'].includes(k)?Number($(k).value):$(k).value;if(['actor','subject'].includes(k))showSheet(cuts[idx]);if(k==='line')options(cuts[idx]);$('still').hidden=true;artInfo();changed()};
-for(const k of ['note','music','title','showTitle','watermark','subs','bgm','three','quality','stable'])$(k).oninput=()=>{$('showTitle').disabled=$('three').checked;changed()};
+const creditFields={showTitle:['title','three'],showAuthor:['author'],showWatermark:['watermark'],showFooter:['footer1','footer2']};
+const creditText=['author','watermark','footer1','footer2'];
+function credits(){
+ const p={thumbnailCut:Number($('thumbnailCut').value)||1};
+ for(const k of Object.keys(creditFields))p[k]=$(k).checked;
+ for(const k of creditText)p[k]=$(k).value;
+ return p
+}
+function syncCredits(){
+ for(const [key,fields] of Object.entries(creditFields))for(const id of fields)$(id).disabled=!$(key).checked;
+}
+function thumbCuts(value){
+ const e=$('thumbnailCut'),n=Math.max(1,cuts.length);
+ e.replaceChildren(...Array.from({length:n},(_,i)=>new Option('カット '+(i+1),String(i+1))));
+ e.value=String(Math.max(1,Math.min(Number(value)||1,n)))
+}
+function restoreCredits(p){
+ for(const k of Object.keys(creditFields))$(k).checked=p[k]!==false;
+ for(const k of creditText)$(k).value=p[k]??$(k).defaultValue;
+ thumbCuts(p.thumbnailCut);syncCredits()
+}
+for(const k of ['note','music','title',...Object.keys(creditFields),...creditText,'thumbnailCut','subs','bgm','three','quality','stable'])$(k).oninput=()=>{syncCredits();changed()};
 $('change').onclick=()=>{cuts[idx].seed=Math.floor(Math.random()*1e9);changed();say('次回はこのカットを新しく生成します')};
 function connected(){return state.keys.openai&&state.keys.gemini}
 async function request(single,auto=false){
  if(!img.naturalWidth)return say('原稿を1ページ読み込んでください');
  if(!connected())return settings();
- if(!auto&&$('three').checked&&!$('title').value.trim())return say('立体タイトルを入力してください');
- const p=draft();if(single)p.shots=[cuts[idx]];
+ if(!auto&&$('showTitle').checked&&$('three').checked&&!$('title').value.trim())return say('立体タイトルを入力してください');
+ const p=draft();if(single){p.shots=[cuts[idx]];p.thumbnailCut=1}
  if(!auto&&p.shots.some(s=>s.line&&s.voiceGroup==='unknown'))return say('声の区分を選択してください');
  if(!auto&&p.shots.some(s=>s.art&&s.art!=='raw')&&!confirm('指定した原画と台詞を生成します。対象カットの原稿・指示を使用する画像APIに送信します。続けますか？'))return;
  if(!auto&&!p.shots.length)return say('先にカットを作成してください');
@@ -225,7 +252,7 @@ async function settings(){
 async function poll(){
  state=await api('status');const {task:t,setup:s,keys:k}=state;
  $('proposal').hidden=!state.review;
- if(state.review){const a=state.review.proposal;$('summary').textContent=a.shots.map((v,i)=>(i+1)+' '+v.actor+'「'+v.line+'」 '+v.action).join(' ／ ')}
+ if(state.review){const a=state.review.proposal;$('summary').textContent=['タイトル '+(a.showTitle===false?'非表示':a.title||'未入力'),'作者 '+(a.showAuthor===false?'非表示':a.author||'未入力'),'透かし '+(a.showWatermark===false?'非表示':a.watermark||'なし'),'サムネイル '+(a.showFooter===false?'説明なし':[a.footer1,a.footer2].filter(Boolean).join(' / '))].join(' ｜ ')+' ／ '+a.shots.map((v,i)=>(i+1)+' '+v.actor+'「'+v.line+'」 '+(v.motionAction||v.action)+(v.screenText?' ［'+v.screenText+'］':'')).join(' ／ ')}
  if(!$('voice').options.length)state.voices.forEach(x=>$('voice').add(new Option(x,x)));
  $('artpanel').hidden=!state.imageModels;$('sample').hidden=!state.sample;
  $('keys').textContent=['openai','gemini'].map((n,i)=>(i?'Gemini':'OpenAI')+(k[n]?' ● 接続済み':' ○ 未接続')).join('　');
@@ -233,7 +260,8 @@ async function poll(){
  $('form').hidden=state.linked;
  for(const i of ['try','make','auto'])$(i).disabled=!!(planning||t.busy||s.busy);
  if(t.id){$('result').hidden=false;$('step').textContent=t.error||t.stage+(t.busy?'　'+clock((Date.now()-t.start)/1000):'');$('busy').hidden=!t.busy;
- $('where').textContent=[t.audit,t.busy&&t.job&&t.phase,t.file||t.job].filter(Boolean).join('　');const v=q('video');v.hidden=$('save').hidden=!t.url;if(t.url&&seen!==t.url){v.src=$('save').href=seen=t.url}}
+ $('where').textContent=[t.audit,t.busy&&t.job&&t.phase,t.file||t.job].filter(Boolean).join('　');const v=q('video');$('saveThumb').hidden=!t.thumbnail;if(t.thumbnail)$('saveThumb').href=t.thumbnail;
+ v.hidden=$('save').hidden=!t.url;if(t.url&&seen!==t.url){if(t.thumbnail)v.poster=t.thumbnail;else v.removeAttribute('poster');v.src=$('save').href=seen=t.url}}
  if(s.stage){$('meter').hidden=false;$('stage').textContent=s.error||s.group+'　'+s.stage+(s.busy?'　'+clock((Date.now()-s.start)/1000):'');
  $('pause').hidden=!s.busy;$('bar').max=s.size||1;$('bar').value=s.bytes||0;
  $('stats').textContent=s.size?[s.index+'/'+s.count,Math.floor(100*s.bytes/s.size)+'%',fmt(s.bytes)+' / '+fmt(s.size),s.speed?fmt(s.speed)+'/秒　このファイル 残り約'+clock(s.eta):'',s.busy&&Date.now()-s.updated>10000?'応答待ち':'',s.name].join('　'):'';
@@ -242,6 +270,6 @@ async function poll(){
  for(const el of document.querySelectorAll('.model button'))el.disabled=!!(s.busy||t.busy);
  if(s.busy)refresh=true;else if(refresh){refresh=false;if(dialog.open)await settings()}}
 }
-$('accept').onclick=async()=>{const p=state.review.proposal;cuts=p.shots;idx=0;$('music').value=p.music;$('bgm').checked=!!p.music;$('stable').checked=p.stabilize!==false;$('quality').value=p.quality||'preview720';$('subs').checked=p.subtitles!==false;$('three').checked=!!p.blender;$('showTitle').checked=p.showTitle!==false;$('watermark').value=p.watermark??'FURU Animation Studio';$('title').value=p.title||'';edit();await api('reviewed')};
+$('accept').onclick=async()=>{const p=state.review.proposal;cuts=p.shots;idx=0;$('music').value=p.music;$('bgm').checked=!!p.music;$('stable').checked=p.stabilize!==false;$('quality').value=p.quality||'preview720';$('subs').checked=p.subtitles!==false;$('three').checked=!!p.blender;restoreCredits(p);$('title').value=p.title||'';edit();await api('reviewed')};
 $('decline').onclick=()=>api('reviewed');
 await poll();setInterval(()=>poll().catch(()=>say('ローカルサーバーへの再接続を待っています')),1500)

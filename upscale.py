@@ -21,12 +21,17 @@ def enhance(src,out,label):
     info=json.loads(subprocess.check_output(['ffprobe','-v','error','-select_streams','v:0','-show_streams','-of','json',str(src)]))['streams'][0]
     w,h=info['width'],info['height'];fps=info['r_frame_rate']
     total=int(info.get('nb_frames',0));n=0
+    # H3 uses multiples of 32. Remove the 8 extra pixels per edge before 2x inference.
+    crop=[]
+    if (w,h)==(1280,736):
+        h=720
+        crop=['-vf','crop=1280:720:0:8']
     if w*h>1280*720:raise ValueError('H3の元動画サイズを確認してください')
     opts=['ffmpeg','-nostdin','-v','error','-xerror','-threads','3']
     temp=out.with_name(str(uuid.uuid4())+'.mp4')
     start=time.monotonic()
     try:
-        with subprocess.Popen(opts+['-i',str(src),'-an','-f','rawvideo','-pix_fmt','rgb24','pipe:1'],stdout=subprocess.PIPE) as inp, subprocess.Popen(opts+['-f','rawvideo','-pix_fmt','rgb24','-s',f'{w*2}x{h*2}','-framerate',fps,'-i','pipe:0','-an','-c:v','libx264','-threads','4','-crf','12','-preset','veryfast','-pix_fmt','yuv420p',str(temp)],stdin=subprocess.PIPE) as enc:
+        with subprocess.Popen(opts+['-i',str(src),*crop,'-an','-f','rawvideo','-pix_fmt','rgb24','pipe:1'],stdout=subprocess.PIPE) as inp, subprocess.Popen(opts+['-f','rawvideo','-pix_fmt','rgb24','-s',f'{w*2}x{h*2}','-framerate',fps,'-i','pipe:0','-an','-c:v','libx264','-threads','4','-crf','12','-preset','veryfast','-pix_fmt','yuv420p',str(temp)],stdin=subprocess.PIPE) as enc:
             try:
                 with torch.inference_mode():
                     while True:

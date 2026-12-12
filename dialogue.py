@@ -15,7 +15,8 @@ def driven(s,wav,frames,offset):
     art=s['keyframe']
     if not re.fullmatch('[0-9a-f]{64}',art):raise ValueError('原画IDが不正です')
     data=(CACHE/'art'/(art+'.png')).read_bytes()
-    key=digest('talk1',hashlib.sha256(data).hexdigest(),s['action'],s['subject'],s['line'],s['seed'],s['audio'],offset,frames)
+    motion=(s.get('motionAction') or '').strip() or s['action']
+    key=digest('talkHD2' if s.get('detail') else 'talk1',hashlib.sha256(data).hexdigest(),motion,s['subject'],s['line'],s['seed'],s['audio'],offset,frames)
     pic='furu_'+key+'.png'
     sound='furu_'+key+'.wav'
     dst=OUTPUT.parent/'input'/sound
@@ -26,7 +27,7 @@ def driven(s,wav,frames,offset):
     speaker=s['subject'].split('|')[0][:280]
     prompt=('For the target video, at 0.00 seconds into the target video, <Picture 1> (from [Shot 1]) is fully referenced.\n\n'
        'integrated_multimodal_description: [Shot 1]\n00:00.000-00:'+format(length/24,'06.3f')+'\n'
-       'A continuous Japanese cel anime shot, acting immediately. '+s['action']+
+       'A continuous Japanese cel anime shot, acting immediately. '+motion+
        ' The sole speaker is '+speaker+'. Precise Japanese lip movements driven by the provided voice. Lips meet in the pauses and stay closed after the last syllable. Other faces are listening silently. Natural small acting gestures. Both pupils aligned, consistent line weight, hair and eye color. Preserve the original framing. No text, no cuts.\n'
        'overall_soundscape: One clean Japanese voice says 「'+s['line']+'」.\nnon_diegetic_music: None.')
     base=json.loads((ROOT/'h3.json').read_text())
@@ -34,7 +35,7 @@ def driven(s,wav,frames,offset):
     g['165']['inputs']['image']=pic
     g['92']['inputs'].update(filename_prefix='FURU_Animation/cuts/'+key,video=['14',0])
     g.update({
-     '6':node('MiniMaxH3ImageToVideo',clip=['128',0],vae=['119',0],prompt=prompt,width=1024,height=576,length=length,first_frame=['165',0]),
+     '6':node('MiniMaxH3ImageToVideo',clip=['128',0],vae=['119',0],prompt=prompt,width=1280 if s.get("detail") else 1024,height=736 if s.get("detail") else 576,length=length,first_frame=['165',0]),
      '7':node('BasicGuider',model=['161',0],conditioning=['6',0]),
      '8':node('RandomNoise',noise_seed=s['seed']),
      '11':node('SamplerCustomAdvanced',noise=['8',0],guider=['7',0],sampler=['123',0],sigmas=['124',0],latent_image=['17',0]),

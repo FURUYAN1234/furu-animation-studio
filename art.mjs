@@ -22,7 +22,7 @@ export async function keyArt(api,p,s,dir,run,progress){
  const cache=join(dir,'art');await mkdir(cache,{recursive:true});
  const transform=async props=>(await run(['art.py'],props)).image;
  const crop=await transform({mode:'crop',box:s.box,image:p.image});
- const key=hash(['v1',mode,s.box,s.subject,s.action,s.seed,s.yaw,s.saturation,hash(p.image),s.location,imageModels]);
+ const key=hash([s.detail?'detail-1':'v1',mode,s.box,s.subject,s.action,s.seed,s.yaw,s.saturation,hash(p.image),s.location,imageModels]);
  const file=join(cache,key+'.png');
  try{
     if(mode==='stage')await readFile(join(cache,key+'.overlay.png'));
@@ -69,7 +69,7 @@ export async function keyArt(api,p,s,dir,run,progress){
        const result=await run(['art.py'],{mode,images:layers});base=result.image;overlay=result.overlay
     }
  }
- const output=await transform({mode:'grade',images:[base],saturation:s.saturation??1.06});
+ const output=await transform({mode:'grade',detail:s.detail===true,images:[base],saturation:s.saturation??1.06});
  if(overlay)await writeFile(join(cache,key+'.overlay.png'),Buffer.from(overlay.split(',')[1],'base64'));
  await writeFile(dest+'.'+process.pid,Buffer.from(output.split(',')[1],'base64'));await rename(dest+'.'+process.pid,dest);
  return {key,image:output,mode,overlay:!!overlay}

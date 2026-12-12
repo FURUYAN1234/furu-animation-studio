@@ -7,3 +7,12 @@
   .fields:has(#voice)>label:last-child{grid-area:1/2}
 }
 .pauseFields{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pauseFields label{min-width:0}
+
+.credits{min-width:0;margin:16px 0;padding:12px 14px 14px;border:1px solid #bcc9c4;border-radius:12px}
+.credits legend{font-weight:700;padding:0 6px}
+.credits>input{width:100%;min-width:0;margin:4px 0 7px}
+.credits>label{margin:6px 0}
+.credits>p{margin:4px 0 8px}
+.credits input:disabled{opacity:.58}
+#result .row{flex-wrap:wrap;gap:10px}
+#step{overflow-wrap:anywhere}

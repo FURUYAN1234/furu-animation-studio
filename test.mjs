@@ -80,3 +80,15 @@ test('cue limits and distinct character voices',()=>{
  p.shots[0].tail=0;p.shots[0].timing='manual';p.watermark='';p.showTitle=false;validate(p);
  p.shots[0].speechMode='bad';assert.throws(()=>validate(p),/動き/);
 });
+test('credits remain editable when hidden; validate two-line notices and thumbnail',async()=>{
+ const app=await start();
+ try{
+  const values={author:'作家',showAuthor:false,showTitle:true,showWatermark:false,watermark:'工房',showFooter:true,footer1:'原作',footer2:'制作',thumbnailCut:1};
+  await app.op('draft',structuredClone(board));
+  await invoke(app,'studio_propose',values);
+  const prop=(await app.op('status')).review.proposal;
+  for(const [key,v] of Object.entries(values))assert.equal(prop[key],v);
+  for(const arg of [{showAuthor:1},{author:'文'.repeat(73)},{showFooter:'off'},{thumbnailCut:0},{footer1:123},{footer2:'行\n行'}])assert.throws(()=>validate({...board,...arg}));
+  assert.throws(()=>validate({...board,shots:[{...board.shots[0],screenText:'1\n2\n3'}]}));
+ }finally{app.close()}
+});

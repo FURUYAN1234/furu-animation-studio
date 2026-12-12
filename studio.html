@@ -18,11 +18,13 @@
 <div class="fields"><label>話者<input id="actor"></label><label>声<select id="voice"></select></label><label>秒数<input id="seconds" type="number" min="0.25" max="30" step="0.01"></label></div>
 <label>声の区分<select id="range"><option value="female">女性声</option><option value="male">男性声</option><option value="unknown">要確認</option></select></label>
 <label>この話者の声質と話し方<input id="profile" maxlength="160" placeholder="例　澄んだ中高音。落ち着いた速さ"></label>
+<label>画面内の文字（任意）<textarea id="screenText" rows="2" maxlength="65" placeholder="見出しと本文を各32文字まで。字幕とは別に表示します。"></textarea></label>
 <label>台詞・字幕<textarea id="line" rows="2" maxlength="100"></textarea></label>
 <label>カットの長さ<select id="timing"><option value="auto">台詞に合わせる</option><option value="manual">秒数を指定（台詞は最後まで）</option></select></label>
 <div class="pauseFields"><label>話す前（秒）<input id="lead" min="0" max="11" step="0.01" type="number"></label><label>話した後（秒）<input id="tail" min="0" max="11" step="0.01" type="number"></label></div>
 <label id="cueLabel">台詞の開始（手動・秒）<input type="number" id="cue" min="0" max="11" step="0.01"></label>
 <label>口の動き<select id="speechMode"><option value="drive">Geminiの声に合わせてH3を動かす</option><option value="off">後から声を重ねる（ナレーションなど）</option></select></label>
+<label><input type="checkbox" id="detail"> 精細モード（このカットの台詞と原画）</label><p>音声で口を動かすカットで使用できます。H3を1280×736で生成します。時間とGPUメモリの消費が増えます。</p>
 <p id="timingHint"></p>
 <label>声の演技<input id="style"></label>
 <button id="listen">この台詞を試聴</button><audio controls id="previewVoice" hidden></audio><p id="voiceHint"></p>
@@ -34,6 +36,7 @@
 <p>原稿と指示を選択した画像APIに送ります。生成は従量課金です。</p><button id="paint">原画を生成・確認</button><img id="still" alt="アニメ原画" hidden><hr></div>
 <label>人物の特徴（複数人は | で区切る）<input id="subject"></label>
 <label>動き・カメラ<textarea id="action" rows="3"></textarea></label>
+<label>動きの再指定（任意）<textarea id="motionAction" rows="2" maxlength="1600" placeholder="原画を変えずにH3の演技だけ変える。空欄なら上の指示を使用。"></textarea></label>
 <div class="row"><button id="change">この映像を別テイクに</button><button id="try">このカットだけ試す</button></div>
 </div>
 <div id="empty"><b>ここにカットが並びます</b><p>おまかせで構成を決めるか、原稿をドラッグして手動でカットを作ります。</p></div>
@@ -42,12 +45,25 @@
 <p>フルHDは「環境・API設定」でAnimeSharpV2を導入してください。字幕とタイトルは高画質化の後に合成します。</p>
 <label><input type="checkbox" id="stable" checked> 線と色のちらつきを抑える</label>
 <div class="toggles"><label><input type="checkbox" id="bgm" checked> BGM</label><label><input type="checkbox" id="subs" checked> 字幕</label><label><input type="checkbox" id="three"> 立体タイトル</label></div>
-<label><input id="showTitle" type="checkbox" checked> 冒頭の左上に題名を表示</label>
-<label>題名<input id="title" placeholder="作品のタイトル" maxlength="72"></label>
-<label>最後の右下の透かし<input id="watermark" value="FURU Animation Studio" placeholder="空欄で非表示" maxlength="72"></label>
+<fieldset class="credits"><legend>タイトルとクレジット</legend>
+<label><input id="showTitle" type="checkbox" checked> タイトルを表示</label>
+<input id="title" aria-label="タイトル" placeholder="作品のタイトル" maxlength="72">
+<label><input id="showAuthor" type="checkbox" checked> 作者名を表示</label>
+<input id="author" aria-label="作者名" maxlength="72" placeholder="作者名を入力">
+<p>冒頭とサムネイルの左上に表示します。作者名はタイトルの下に入ります。</p>
+<label><input id="showWatermark" type="checkbox" checked> 最後の右下に透かしを表示</label>
+<input id="watermark" aria-label="透かし" value="FURU Animation Studio" placeholder="空欄で非表示" maxlength="72">
+</fieldset>
+<fieldset class="credits"><legend>サムネイル PNG</legend>
+<label>使うカット<select id="thumbnailCut"><option value="1">カット 1</option></select></label>
+<label><input type="checkbox" id="showFooter" checked> 下部に2行の説明を表示</label>
+<input id="footer1" aria-label="説明 1行目" placeholder="1行目　作品の紹介やURL" maxlength="100">
+<input id="footer2" aria-label="説明 2行目" placeholder="2行目　制作情報" maxlength="100" value="FURU Animation Studio">
+<p>空欄の行は表示されません。MP4と一緒に保存できます。</p>
+</fieldset>
 <button class="primary full" id="make">▶　アニメを書き出す</button><p>台詞と演技指示はGemini、映像とBGMはPCで生成します。</p>
 </article></section>
-<article id="result" hidden><div class="row"><h2 id="step" aria-live="polite"></h2><a id="save" hidden download="anime.mp4">MP4を保存 ↓</a></div><progress id="busy"></progress><video controls hidden playsinline></video><p id="where"></p></article>
+<article id="result" hidden><div class="row"><h2 id="step" aria-live="polite"></h2><a id="saveThumb" hidden download="thumbnail.png">サムネイルを保存 ↓</a><a id="save" hidden download="anime.mp4">MP4を保存 ↓</a></div><progress id="busy"></progress><video controls hidden playsinline></video><p id="where"></p></article>
 <footer>FURU ANIMATION STUDIO　/　0.1.0 <span>1 PAGE　 ·　 1080p / 720p　 ·　 24 fps</span></footer>
 </main>
 <dialog><div class="row"><h2>環境・API設定</h2><button id="close">閉じる</button></div>

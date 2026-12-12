@@ -38,9 +38,13 @@ def marks(path,p,at,t,total):
         style=rf'{{\an{anchor}\pos({x},{y})\fs{font}\bord2.5\shad1.3\1c&H{color}&\3c&H241B17&\fad(0,{min(230,int((b-a)*500)) if end<=at+t+.001 else 0})}}'
         with path.open('a') as f:
             f.write(f'Dialogue: 1,{timestamp(a)},{timestamp(b)},Dialogue,,0,0,0,,{style}{text}\n')
-    if not p.get('blender') and p.get('showTitle',True):
-        label(p.get('title',''),0,min(3.7,total),7,38,28,45,'E7FBFF')
-    label(p.get('watermark','FURU Animation Studio'),max(0,total-2.15),total,3,1243,704,24,'FFFFFF')
+    title=p.get('showTitle',True) and str(p.get('title') or '').strip()
+    if title and not p.get('blender'):
+        label(title,0,min(3.7,total),7,38,23,60,'E7FBFF')
+    if p.get('showAuthor',True):
+        label(p.get('author',''),0,min(3.7,total),7,42, (222 if p.get('blender') else 90) if title else 28,36,'83DEFF')
+    if p.get('showWatermark',True):
+        label(p.get('watermark','FURU Animation Studio'),max(0,total-2.15),total,3,1243,692,25,'FFFFFF')
 
 
 def enhanced(src,label):
@@ -83,6 +87,13 @@ def stabilized(src,label):
 
 def movie(p,d):
     shots=p['shots']
+    # Restore saved display options separately from the generated media keys.
+    project=d/'project.json'
+    if project.exists():
+        saved=json.loads(project.read_text())
+        for key in ('title','author','showTitle','showAuthor','showWatermark','watermark','showFooter','footer1','footer2','thumbnailCut'):
+            if key in saved:p[key]=saved[key]
+    (d/'render-input.json').write_text(json.dumps(p,ensure_ascii=False))
     hd=p.get('quality')=='anime1080'
     W,H=(1920,1080) if hd else (1280,720)
     if hd:
@@ -130,13 +141,17 @@ def movie(p,d):
         line=s['line'] if p.get('subtitles',True) else ''
         subtitle(ass,line,max(0,offset-.07),min(t,voice+offset+.13) if voice else t-.12)
         marks(ass,p,starts[i],t,total)
+        from credits import message,cover
+        message(ass,s,t,starts[i],timestamp)
+        if i==min(len(shots),max(1,p.get('thumbnailCut',1)))-1:
+            cover(d,p,moviefile,ff,subtitle,ROOT,W,H)
         filt+=',ass='+str(ass.relative_to(ROOT))
         aux=['-i',wav] if wav else ['-f','lavfi','-i','anullsrc=r=48000:cl=stereo']
         extra=[];layers=[];stream='scene'
         if s.get('overlay') and s.get('keyframe'):
             extra+=['-i',CACHE/'art'/(s['keyframe']+'.overlay.png')]
             layers+=[f'[2:v]scale={W}:{H}[fg]','[scene][fg]overlay=0:0[occluded]'];stream='occluded'
-        if i==0 and p.get('blender'):
+        if i==0 and p.get('blender') and p.get('showTitle',True):
             from installer import blender
             if not blender() or not str(p.get('title','')).strip():raise ValueError('Blenderとタイトルを確認してください')
             report(stage='Blender • 立体タイトル')
@@ -162,6 +177,7 @@ def movie(p,d):
     ff('-i',d/'joined.mkv',*extra,'-c:v','copy','-c:a','aac','-b:a','192k','-movflags','+faststart',dest)
     if abs(duration(dest)-length)>.25:raise ValueError('書き出しの長さを確認できません')
     if cmd('ffprobe','-v','error','-select_streams','v:0','-show_entries','stream=width,height','-of','csv=p=0',dest).strip()!=f'{W},{H}':raise ValueError('出力解像度を確認してください')
+    shutil.copyfile(d/'thumbnail.png',dest.with_name('thumbnail.png'))
     shutil.copyfile(dest,d/'anime.mp4')
     for f in d.glob('*.mkv'): f.unlink()
     report(stage='書き出し完了'+(' • 要確認 '+','.join(warnings) if warnings else ''),file=str(dest),seconds=round(length,2))

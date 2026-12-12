@@ -30,3 +30,16 @@ class Dialogue(unittest.TestCase):
             dst=fit_hd(f)
             self.assertEqual(cmd('ffprobe','-v','error','-select_streams','v:0','-show_entries','stream=width,height','-of','csv=p=0',dst).strip(),'1920,1080')
             self.assertEqual(fit_hd(dst),dst)
+ def test_independent_author_and_persistent_text(self):
+    from credits import message
+    from worker import timestamp
+    with tempfile.TemporaryDirectory() as tmp:
+        f=Path(tmp)/'m.ass'
+        for title in (True,False):
+            for author in (True,False):
+                subtitle(f,'',0,3)
+                marks(f,dict(title='作品',showTitle=title,author='作家',showAuthor=author,watermark='工房',showWatermark=False),0,3,3)
+                message(f,dict(screenText='速報\n名前{\\pos(0,0)}'),3,0,timestamp)
+                s=f.read_text()
+                self.assertEqual('作品' in s,title);self.assertEqual('作家' in s,author)
+                self.assertNotIn('工房',s);self.assertIn('速報',s);self.assertNotIn(r'\pos(0,0)',s)

@@ -50,7 +50,7 @@ def process(p):
         for x in front:a.alpha_composite(x.convert('RGBA').resize(a.size))
         a=a.convert('RGB')
     if p['mode']=='grade':a=ImageEnhance.Color(a).enhance(max(.45,min(1.7,float(p.get('saturation',1.08)))))
-    a=ImageOps.fit(a,(1152,648),method=Image.Resampling.LANCZOS)
+    a=ImageOps.fit(a,(1536,864) if p.get('detail') and p['mode']=='grade' else (1152,648),method=Image.Resampling.LANCZOS)
     return {'image':encode(a)}
 if __name__=='__main__':
     try:report(**process(json.load(sys.stdin)))

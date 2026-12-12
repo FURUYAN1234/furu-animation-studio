@@ -9,7 +9,8 @@ export function playerPage(clips,index){
  return '<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+escape(clip.title)+'｜FURU Animation Studio</title>'+
  '<style>*{box-sizing:border-box}body{margin:0;background:#101317;color:#fff;font:16px system-ui}main{max-width:1160px;margin:auto;padding:20px}header,nav{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{justify-content:space-between;margin-bottom:14px}h1{font-size:clamp(16px,2.5vw,23px);margin:0}a{display:inline-block;text-decoration:none;background:#262d35;padding:10px 14px;border-radius:9px;color:#fff;font-size:14px}a[aria-current],a:hover{background:#c7fa61;color:#131812}video{display:block;width:100%;max-height:70vh;aspect-ratio:16/9;background:#050607;border-radius:12px}nav{margin-top:14px}p{color:#bec5cd;font-size:14px}</style>'+
  '<main><header><h1>'+escape(clip.title)+'</h1><a download="FURU-'+(index+1)+'.mp4" href="'+escape(clip.src)+'">MP4を保存</a></header>'+
- '<video controls playsinline preload="auto" src="'+escape(clip.src)+'"></video>'+
+ (clip.poster?'<a style="display:inline-block;margin-bottom:10px" download="thumbnail.png" href="'+escape(clip.poster)+'">サムネイルを保存</a>':'')+
+ '<video controls playsinline preload="auto" '+(clip.poster?'poster="'+escape(clip.poster)+'" ':'')+'src="'+escape(clip.src)+'"></video>'+
  (clips.length>1?'<nav>'+clips.map((c,i)=>'<a '+(index===i?'aria-current="page" ':'')+'href="'+escape(c.page)+'">'+escape(c.label)+'</a>').join('')+'</nav>':'')+
  '<p>▶ で再生できます。音が出ない場合は、動画右下の音量をご確認ください。</p></main></html>'
 }
@@ -20,7 +21,11 @@ export async function openPlayer(items,port=0){
  const clips=await Promise.all(items.map(async(item,i)=>{
    const info=await stat(item.file);
    if(!info.isFile()||info.size<1)throw Error('動画を確認できません');
-   return {...item,size:info.size,page:base+(i+1),src:base+(i+1)+'.mp4'}
+   const posterFile=join(item.file,'..','thumbnail.png');
+  const thumb=item.file.endsWith('anime.mp4')?await stat(posterFile).catch(()=>null):null;
+  const poster=thumb?.isFile()?base+(i+1)+'.png':null;
+  if(poster)routes.set(poster,{file:posterFile,size:thumb.size,type:'image/png'});
+  return {...item,poster,size:info.size,page:base+(i+1),src:base+(i+1)+'.mp4'}
  }));
  for(const [i,c] of clips.entries()){
    routes.set(c.page,{html:Buffer.from(playerPage(clips,i))});
@@ -32,7 +37,7 @@ export async function openPlayer(items,port=0){
   res.setHeader('Cache-Control','private, no-store');
   res.setHeader('Referrer-Policy','no-referrer');
   res.setHeader('X-Content-Type-Options','nosniff');
-  res.setHeader('Content-Security-Policy',"default-src 'none'; media-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'");
+  res.setHeader('Content-Security-Policy',"default-src 'none'; media-src 'self'; img-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'");
   if(req.headers.host!==host+':'+server.address().port||!entry||!['GET','HEAD'].includes(req.method)){res.writeHead(404);return res.end()}
   if(entry.html){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Content-Length':entry.html.length});return res.end(entry.html)}
   const {size,file}=entry,range=req.headers.range;
@@ -40,7 +45,7 @@ export async function openPlayer(items,port=0){
   const start=m?(m[1]?Number(m[1]):Math.max(0,size-Number(m[2]))):0;
   const end=m&&m[1]&&m[2]?Math.min(size-1,Number(m[2])):size-1;
   if(range&&(!m||start>end)){res.writeHead(416,{'Content-Range':'bytes */'+size});return res.end()}
-  res.writeHead(m?206:200,{'Content-Type':'video/mp4','Accept-Ranges':'bytes','Content-Length':end-start+1,...(m?{'Content-Range':'bytes '+start+'-'+end+'/'+size}:{})});
+  res.writeHead(m?206:200,{'Content-Type':entry.type||'video/mp4','Accept-Ranges':'bytes','Content-Length':end-start+1,...(m?{'Content-Range':'bytes '+start+'-'+end+'/'+size}:{})});
   if(req.method==='HEAD')return res.end();
   const stream=createReadStream(file,{start,end});
   stream.on('error',()=>res.destroy());res.on('close',()=>stream.destroy());stream.pipe(res)

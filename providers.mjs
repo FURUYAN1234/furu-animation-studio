@@ -34,9 +34,19 @@ export function validate(p){
  if(!Array.isArray(p.shots)||!p.shots.length||p.shots.length>24)throw Error('1〜24カットで構成してください');
  if(p.watermark!==undefined&&(typeof p.watermark!=='string'||p.watermark.length>72))throw Error('透かしは72文字以内です');
  if(p.showTitle!==undefined&&typeof p.showTitle!=='boolean')throw Error('題名の設定を確認してください');
+ for(const key of ['showAuthor','showWatermark','showFooter']){
+    if(p[key]!==undefined&&typeof p[key]!=='boolean')throw Error('クレジットの表示設定を確認してください');
+ }
+ for(const key of ['title','author','footer1','footer2']){
+    if(p[key]!==undefined&&(typeof p[key]!=='string'||p[key].length>(key.startsWith('footer')?100:72)||/[\r\n]/.test(p[key])))throw Error('題名・作者・サムネイルの文面を確認してください');
+ }
+ if(p.thumbnailCut!==undefined&&(!Number.isInteger(p.thumbnailCut)||p.thumbnailCut<1||p.thumbnailCut>24))throw Error('サムネイルのカット番号を確認してください');
  const roles=new Map();
  p.shots.forEach((s,i)=>{
    if(!Array.isArray(s.box)||s.box.length!==4||!s.box.every(Number.isInteger)||s.box[0]<0||s.box[1]<0||s.box[2]-s.box[0]<40||s.box[3]-s.box[1]<40||!Number.isFinite(s.seconds)||s.seconds<.25||s.seconds>30||!Number.isSafeInteger(s.seed)||s.seed<0||!voices.includes(s.voice)||['line','actor','style','action','subject','label'].some(k=>typeof s[k]!=='string'||s[k].length>1600)||s.line.length>100||!s.action.trim()||s.subject.split('|').some(person=>!person.trim()))throw Error('カット '+(i+1)+' の範囲、秒数、人物、演技、声と台詞（100字以内）を確認してください');
+   if(s.detail!==undefined&&typeof s.detail!=='boolean')throw Error('精細モードの設定を確認してください');
+   if(s.motionAction!==undefined&&(typeof s.motionAction!=='string'||s.motionAction.length>1600))throw Error('動きの再指定は1600文字以内です');
+   if(s.screenText!==undefined&&(typeof s.screenText!=='string'||s.screenText.split(/\r?\n/).length>2||s.screenText.split(/\r?\n/).some(x=>x.length>32)))throw Error('画面内の文字は各32文字、2行までです');
    if(s.timing!==undefined&&!['auto','manual'].includes(s.timing))throw Error('尺の設定を確認してください');
    if(s.speechMode!==undefined&&!['drive','off'].includes(s.speechMode))throw Error('口の動きの設定を確認してください');
    for(const k of ['lead','tail'])if(s[k]!==undefined&&(!Number.isFinite(s[k])||s[k]<0||s[k]>11))throw Error('台詞前後の間を確認してください');
