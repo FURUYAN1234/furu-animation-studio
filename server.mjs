@@ -1,3 +1,4 @@
+import {keyArt,pick,imageModels} from './art.mjs';
 import {createServer} from 'node:http';
 import {createReadStream,existsSync} from 'node:fs';
 import {readFile,writeFile,mkdir,rm,stat} from 'node:fs/promises';
@@ -24,6 +25,7 @@ export function run(args,p,cb=()=>{}){
  })
 }
 function image(p){
+ if(!Number.isInteger(p.width)||!Number.isInteger(p.height)||p.width<40||p.height<40||p.width*p.height>36000000)throw Error('画像サイズを確認してください');
  if(!/^data:image\/(?:png|jpeg|webp);base64,/.test(p.image))throw Error('PNG / JPG / WebP 原稿が必要です');
  return Buffer.from(p.image.split(',')[1],'base64');
 }
@@ -40,18 +42,23 @@ export async function start(api=local()){
  async function production(p,id){
    const folder=join(data,id);await mkdir(folder);
    await writeFile(join(folder,'page'),image(p));
-   const {image:_,...script}=p;
+   const script=Object.fromEntries(['width','height','title','note','music','subtitles','blender','shots'].map(k=>[k,p[k]]));
    await writeFile(join(folder,'project.json'),JSON.stringify(script,null,2));
    for(const [i,s] of p.shots.entries())if(s.line.trim()){
       task.stage='Gemini TTS • '+(i+1)+' / '+p.shots.length;
       s.audio=await speech(api,s,cache)
+   }
+   for(const [i,s] of p.shots.entries()){
+     delete s.keyframe;delete s.overlay;
+     const art=await keyArt(api,p,s,cache,run,n=>task.stage=n+' • 原画 '+(i+1)+' / '+p.shots.length);
+     if(art){s.keyframe=art.key;s.overlay=art.overlay}
    }
    await run(['worker.py',id],script,x=>Object.assign(task,x));
    task.url='/movie/'+id;
  }
  async function op(route,p){
    switch(route){
-    case 'status':return {keys:auth(),linked:!!api.source,models,voices,task,setup,sample:existsSync(join(root,'sample.png'))&&existsSync(join(root,'sample.json')),review};
+    case 'status':return {keys:auth(),linked:!!api.source,imageModels,models,voices,task,setup,sample:existsSync(join(root,'sample.png'))&&existsSync(join(root,'sample.json')),review};
     case 'keys':if(!api.register)throw Error('API検証パネルから登録してください');await api.register(p);return auth();
     case 'clear':idle();api.clear?.();return auth();
     case 'sample':return {...JSON.parse(await readFile(join(root,'sample.json'),'utf8')),image:'data:image/png;base64,'+(await readFile(join(root,'sample.png'))).toString('base64')};
@@ -62,11 +69,25 @@ export async function start(api=local()){
       setup={busy:true,stage:'準備中',group:p.group,start:Date.now()};
       try{await rm(join(data,'pause'),{force:true})}catch(e){setup.busy=false;throw e}
       run(['installer.py',p.group],{},x=>Object.assign(setup,x,{updated:Date.now()})).catch(e=>setup.error=e.message).finally(()=>setup.busy=false);return setup}
-    case 'plan':idle();ready();image(p);return direct(api,p);
-    case 'draft':image(p);plan=p;return {saved:true};
+    case 'plan':{
+     idle();ready();image(p);
+     task.busy=true;
+     let board;
+     try{board=await direct(api,p)}finally{task.busy=false}
+     board.shots.forEach((s,i)=>s.art=pick(s,i,board.shots.length));return board
+    }
+    case 'art':{
+     idle();ready();image(p);validate(p);if(p.shots.length!==1)throw Error('1カットを選択してください');
+     const lastTask=task;task={busy:true,stage:'原画を準備中'};
+     try{return await keyArt(api,p,p.shots[0],cache,run,n=>task.stage=n)||{mode:'raw'}}
+     finally{task=lastTask}
+    }
+    case 'reviewed':review=null;return {};
+    case 'draft':image(p);if(plan?.image!==p.image)review=null;plan=p;return {saved:true};
     case 'render':{
       idle();ready();image(p);validate(p);
       if(p.shots.some(s=>s.box[2]>p.width||s.box[3]>p.height))throw Error('コマ範囲を原稿内に収めてください');
+      if(p.blender&&!String(p.title||'').trim())throw Error('立体タイトルを入力してください');
       const id=randomUUID();task={id,stage:'準備中',busy:true,start:Date.now()};
       production(p,id).catch(e=>task.error=e.message).finally(()=>task.busy=false);return task}
     default:throw Error('未対応の操作');
@@ -107,6 +128,9 @@ export async function start(api=local()){
  return {origin,issue(){grant=token();valid=Date.now()+60000;return {action:origin+'/activate',grant}},revoke(){grant=null;cookie=token()},close(){api.clear?.();http.close()},op,getDraft:()=>plan,propose:x=>review=x};
 }
 if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.url){
- const s=await start();console.log(s.origin);
+ const mcp=process.argv.includes('--mcp');
+ const s=await start();
+ if(mcp)console.error(s.origin);else console.log(s.origin);
+ if(win&&!mcp&&process.argv.includes('--open'))spawn('rundll32.exe',['url.dll,FileProtocolHandler',s.origin],{windowsHide:true,stdio:'ignore'}).unref();
  if(process.argv.includes('--mcp')){const {serve}=await import('./mcp.mjs');serve(s)}
 }

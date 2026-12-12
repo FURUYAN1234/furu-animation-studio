@@ -19,3 +19,11 @@ __pycache__/
 node_modules/
 .venv/
 *.local.*
+!requirements.txt
+!manual.pdf
+!skill/
+!skill/furu-animation-studio/
+!skill/furu-animation-studio/SKILL.md
+!skill/furu-animation-studio/agents/
+!skill/furu-animation-studio/agents/openai.yaml
+!.gitattributes

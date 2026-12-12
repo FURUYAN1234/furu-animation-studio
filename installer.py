@@ -114,7 +114,7 @@ def run(group):
             install(m,tick);done+=m['size']
         if group=='Blender':
             import tempfile,subprocess
-            emit(stage='展開中')
+            emit(stage='展開中',speed=0,eta=None)
             with tempfile.TemporaryDirectory(dir=TOOLS) as tmp:
                 subprocess.run(['/usr/bin/python3','unpack.py',str(TOOLS/items[0]['path']),tmp],check=True)
                 check()
@@ -122,7 +122,7 @@ def run(group):
                 subprocess.run([folder/'blender','--version'],check=True,capture_output=True)
                 if BLENDER.parent.exists():raise ValueError('既存のBlenderフォルダーを確認してください')
                 folder.rename(BLENDER.parent)
-        emit(stage='導入完了',done=done,total=total)
+        emit(stage='導入完了',done=done,total=total,speed=0,eta=None)
 if __name__=='__main__':
     try:
         if sys.argv[1]=='inspect':emit(**inventory())

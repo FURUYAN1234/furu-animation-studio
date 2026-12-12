@@ -35,14 +35,21 @@ def movie(p,d):
         k=digest('music-v1',music)
         if music==DEFAULT_MUSIC and (CACHE/'score-test.job').exists(): k='score-test'
         bgm=render(k,score(music,k))
-    parts=[]
+    parts=[];warnings=[]
     for i,s in enumerate(shots):
         report(stage=f'H3 • カット {i+1} / {len(shots)}',job='')
         wav=CACHE/(s['audio']+'.wav') if s.get('audio') else None
         voice=duration(wav) if wav else 0
         t=math.ceil(max(s['seconds'],voice+0.65)*24)/24
         if t>12:raise ValueError(f'カット{i+1} は台詞を分けてください（音声 {voice:.1f} 秒）')
-        moviefile=render(*prepare(d/'page',s,max(5,math.ceil(t))))
+        args=prepare(d/'page',s,max(5,math.ceil(t)))
+        moviefile=render(*args)
+        reports=sorted((OUTPUT/'h3_long_video/FURU_Animation').glob(args[0]+'*/manifest.json'),key=lambda f:f.stat().st_mtime)
+        try:verdict=json.loads(reports[-1].read_text()).get('status','unknown')
+        except (OSError,IndexError,ValueError):verdict='unknown'
+        if verdict not in ('complete','completed','success'):
+            warnings.append(str(i+1))
+            report(audit='要確認 • H3 自動検査で合格を確認できないカット '+', '.join(warnings))
         part=d/f'cut{i}.mp4'
         filt=f'setpts={max(1,t/duration(moviefile))}*PTS,fps=24,scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720,setsar=1'
         if p.get('subtitles',True) and s['line']:
@@ -50,7 +57,25 @@ def movie(p,d):
             subtitle(ass,s['line'],.16,voice+.36 if voice else t-.12)
             filt+=',ass='+str(ass.relative_to(ROOT))
         aux=['-i',wav] if wav else ['-f','lavfi','-i','anullsrc=r=48000:cl=stereo']
-        ff('-i',moviefile,*aux,'-map','0:v','-map','1:a','-vf',filt,'-af','aresample=48000,adelay=230:all=1,apad','-ac',2,'-t',t,'-c:v','libx264','-threads',4,'-preset','fast','-crf',17,'-pix_fmt','yuv420p','-c:a','pcm_s16le','-f','matroska',part.with_suffix('.mkv'))
+        extra=[];layers=[];stream='scene'
+        if s.get('overlay') and s.get('keyframe'):
+            extra+=['-i',CACHE/'art'/(s['keyframe']+'.overlay.png')]
+            layers+=['[2:v]scale=1280:720[fg]','[scene][fg]overlay=0:0[occluded]'];stream='occluded'
+        if i==0 and p.get('blender'):
+            from installer import blender
+            if not blender() or not str(p.get('title','')).strip():raise ValueError('Blenderとタイトルを確認してください')
+            report(stage='Blender • 立体タイトル')
+            cmd(blender(),'-b','--factory-startup','--disable-autoexec','-t','3','--python-exit-code','1','-P',ROOT/'title3d.py','--',d)
+            j=3 if layers else 2
+            extra+=['-framerate',24,'-start_number',1,'-i',d/'title-%04d.png']
+            layers+=[f"[{stream}][{j}:v]overlay=0:0:enable='lt(t,2.4)'[title]"];stream='title'
+        if layers:
+            chain=['[0:v]'+filt.split(',ass=')[0]+'[scene]',*layers]
+            if ',ass=' in filt:
+                chain.append(f'[{stream}]ass='+filt.split(',ass=')[1]+'[subbed]');stream='subbed'
+            video=[*extra,'-filter_complex',';'.join(chain),'-map',f'[{stream}]','-map','1:a']
+        else:video=['-map','0:v','-map','1:a','-vf',filt]
+        ff('-i',moviefile,*aux,*video,'-af','aresample=48000,adelay=230:all=1,apad','-ac',2,'-t',t,'-c:v','libx264','-threads',4,'-preset','fast','-crf',17,'-pix_fmt','yuv420p','-c:a','pcm_s16le','-f','matroska',part.with_suffix('.mkv'))
         parts.append(f"file 'cut{i}.mkv'\n")
     report(stage='音声ミックス・MP4書き出し',job='')
     (d/'parts').write_text(''.join(parts))
@@ -63,7 +88,7 @@ def movie(p,d):
     if abs(duration(dest)-length)>.25:raise ValueError('書き出しの長さを確認できません')
     shutil.copyfile(dest,d/'anime.mp4')
     for f in d.glob('*.mkv'): f.unlink()
-    report(stage='完成',file=str(dest),seconds=round(length,2))
+    report(stage='書き出し完了'+(' • 要確認 '+','.join(warnings) if warnings else ''),file=str(dest),seconds=round(length,2))
 if __name__=='__main__':
     try:
         p=json.load(sys.stdin)

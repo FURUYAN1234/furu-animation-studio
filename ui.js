@@ -1,6 +1,6 @@
 const $=id=>document.getElementById(id),q=s=>document.querySelector(s);
 const page=q('canvas'),ctx=page.getContext('2d'),img=new Image(),dialog=q('dialog');
-const fields=['actor','voice','seconds','line','style','subject','action'];
+const fields=['art','yaw','location','saturation','actor','voice','seconds','line','style','subject','action'];
 let cuts=[],idx=0,origin,state,timer,toast,refresh=false,planning=false,seen='',revision=0;
 const fmt=b=>b>=1e9?(b/1e9).toFixed(2)+' GB':(b/1e6).toFixed(1)+' MB';
 const clock=s=>Math.floor(s/60)+'分 '+Math.floor(s%60)+'秒';
@@ -11,8 +11,22 @@ async function api(k,v={}){
 function say(t){if(dialog.open){$('error').textContent=t;return}
  $('toast').textContent=t;$('toast').hidden=false;clearTimeout(toast);toast=setTimeout(()=>$('toast').hidden=true,7000)}
 window.onunhandledrejection=e=>say(e.reason.message);
-function draft(){return {image:img.src,width:page.width,height:page.height,shots:cuts,note:$('note').value,music:$('bgm').checked?$('music').value:'',subtitles:$('subs').checked,title:$('title').value,blender:$('three').checked}}
-function changed(){revision++;clearTimeout(timer);if(img.naturalWidth)timer=setTimeout(()=>api('draft',draft()),550)}
+function draft(){return {image:img.src,width:page.width,height:page.height,shots:cuts,note:$('note').value+' '+($('pace').value==='fast'?'短くテンポよく。無言の独立カットは控え、同じ話者の連続台詞はまとめ、4〜6カットを目安にする。台詞を保つための超過可。':'表情の変化と相手の反応を独立したカットとして丁寧に描く。'),music:$('bgm').checked?$('music').value:'',subtitles:$('subs').checked,title:$('title').value,blender:$('three').checked}}
+function artInfo(){
+ const a=$('art').value;$('reason').textContent=[cuts[idx]?.reason,'画像API 最大 '+(a==='raw'?0:['nano','gpt'].includes(a)?1:2)+' 回'].filter(Boolean).join('　');
+ $('paint').disabled=a==='raw';$('yaw').disabled=a!=='panorama';$('saturation').disabled=a==='raw'
+}
+$('paint').onclick=async()=>{
+ if(!connected())return settings();
+ const s=cuts[idx],p=draft();p.shots=[s];const rev=revision;
+ if(s.art==='stage'&&!confirm('前景に人物が含まれていないか確認してください。原画と前景の分離を開始しますか？'))return;
+ $('paint').disabled=true;$('paint').textContent='原画を生成中…';
+ try{const a=await api('art',p);if(rev===revision&&a.image){$('still').src=a.image;$('still').hidden=false}}
+ finally{$('paint').textContent='原画を生成・確認';artInfo()}
+};
+function changed(){
+ $('cost').textContent=cuts.length?cuts.length+' カット　約 '+cuts.reduce((n,x)=>n+x.seconds,0)+' 秒　／　台詞 '+cuts.filter(s=>s.line.trim()).length+' 件　／　画像API 最大 '+cuts.reduce((n,x)=>n+(!x.art||x.art==='raw'?0:['nano','gpt'].includes(x.art)?1:2),0)+' 回':'';
+ revision++;clearTimeout(timer);if(img.naturalWidth)timer=setTimeout(()=>api('draft',draft()),550)}
 function paint(box=cuts[idx]?.box){
  if(!img.naturalWidth)return;
  ctx.drawImage(img,0,0);
@@ -29,7 +43,8 @@ function edit(){
   c.getContext('2d').drawImage(img,x,y,r-x,d-y,(91-w)/2,(62-h)/2,w,h);
   b.append(c,document.createTextNode(String(i+1).padStart(2,'0')));b.onclick=()=>{idx=i;edit()};b.title=a.actor;b.className=i===idx?'active':'';$('strip').append(b)
  });
- if(s){$('num').textContent='CUT '+String(idx+1).padStart(2,'0')+' / '+cuts.length;for(const k of fields)$(k).value=s[k];
+ if(s){$('num').textContent='CUT '+String(idx+1).padStart(2,'0')+' / '+cuts.length;for(const k of fields)$(k).value=s[k]??({art:'raw',yaw:0,saturation:1.06}[k]??'');
+ $('still').hidden=true;artInfo();
  const a=$('strip').children[idx];$('strip').scrollLeft=Math.max(0,a.offsetLeft-$('strip').offsetLeft-60)}
  paint();changed()
 }
@@ -49,9 +64,19 @@ async function load(p){
  const tmp=new Image();tmp.src=p.image;await tmp.decode();if(tmp.naturalWidth*tmp.naturalHeight>36000000)throw Error('原稿を縮小してください');
  img.src=p.image;await img.decode();page.width=img.naturalWidth;page.height=img.naturalHeight;
  $('blank').hidden=true;page.hidden=false;$('tip').textContent='ドラッグで選択中のカット範囲を変更。＋ カットで次の範囲を追加できます。';
- idx=0;cuts=p.shots||[];$('title').value=p.title||'';if(p.music)$('music').value=p.music;edit()
+ idx=0;cuts=p.shots||[];$('title').value=p.title||'';if(p.music)$('music').value=p.music;edit();return true
 }
-function read(f){
+$('export').onclick=()=>{
+ if(!img.naturalWidth)return say('先に原稿を読み込んでください');
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({...draft(),note:$('note').value,pace:$('pace').value,format:'furu-studio-1'})],{type:'application/json'}));a.download='storyboard.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+};
+async function read(f){
+ if(f?.name.toLowerCase().endsWith('.json')&&f.size<=32*1024*1024){
+  let p;try{p=JSON.parse(await f.text())}catch{return say('編集データを読み取れません')}
+  if(p.format!=='furu-studio-1'||!/^data:image\/(png|jpeg|webp);base64,/.test(p.image)||!Array.isArray(p.shots)||p.shots.length>24||p.shots.some(s=>!s||!Array.isArray(s.box)||s.box.length!==4||!s.box.every(Number.isInteger)||!Number.isFinite(s.seconds)||typeof s.line!=='string'||!state.voices.includes(s.voice)))return say('このアプリで保存した編集JSONを指定してください');
+  if(await load(p)){ $('note').value=p.note||'';$('pace').value=p.pace==='full'?'full':'fast';$('subs').checked=p.subtitles!==false;$('bgm').checked=!!p.music;$('three').checked=!!p.blender;$('title').hidden=!p.blender;changed() }
+  return
+ }
  if(!f||!/^image\/(png|jpeg|webp)$/.test(f.type)||f.size>22e6)return say('22MB以下のPNG・JPG・WebPを1枚指定してください');
  const r=new FileReader();r.onload=()=>load({image:r.result});r.readAsDataURL(f)
 }
@@ -60,14 +85,16 @@ document.onpaste=e=>{if(e.clipboardData.files.length&&!dialog.open){e.preventDef
 $('sample').onclick=async()=>load(await api('sample'));
 $('add').onclick=()=>append();$('remove').onclick=()=>{cuts.splice(idx,1);edit()};
 for(const [id,k]of [['prev',-1],['next',1]])$(id).onclick=()=>{if(cuts[idx+k]){[cuts[idx],cuts[idx+k]]=[cuts[idx+k],cuts[idx]];idx+=k;edit()}};
-for(const k of fields)$(k).oninput=()=>{cuts[idx][k]=k==='seconds'?Number($(k).value):$(k).value;changed()};
+for(const k of fields)$(k).oninput=()=>{cuts[idx][k]=['seconds','yaw','saturation'].includes(k)?Number($(k).value):$(k).value;$('still').hidden=true;artInfo();changed()};
 for(const k of ['note','music','title','subs','bgm','three'])$(k).oninput=()=>{$('title').hidden=!$('three').checked;changed()};
 $('change').onclick=()=>{cuts[idx].seed=Math.floor(Math.random()*1e9);changed();say('次回はこのカットを新しく生成します')};
 function connected(){return state.keys.openai&&state.keys.gemini}
 async function request(single,auto=false){
  if(!img.naturalWidth)return say('原稿を1ページ読み込んでください');
  if(!connected())return settings();
+ if(!auto&&$('three').checked&&!$('title').value.trim())return say('立体タイトルを入力してください');
  const p=draft();if(single)p.shots=[cuts[idx]];
+ if(!auto&&p.shots.some(s=>s.art&&s.art!=='raw')&&!confirm('指定した原画と台詞を生成します。対象カットの原稿・指示を使用する画像APIに送信します。続けますか？'))return;
  if(!auto&&!p.shots.length)return say('先にカットを作成してください');
  if(auto){
   if(cuts.length&&!confirm('おまかせでカットを再構成しますか？'))return;
@@ -93,17 +120,24 @@ async function settings(){
  }}
 async function poll(){
  state=await api('status');const {task:t,setup:s,keys:k}=state;
+ $('proposal').hidden=!state.review;
+ if(state.review){const a=state.review.proposal;$('summary').textContent=a.shots.map((v,i)=>(i+1)+' '+v.actor+'「'+v.line+'」 '+v.action).join(' ／ ')}
  if(!$('voice').options.length)state.voices.forEach(x=>$('voice').add(new Option(x,x)));
- $('sample').hidden=!state.sample;
+ $('artpanel').hidden=!state.imageModels;$('sample').hidden=!state.sample;
  $('keys').textContent=['openai','gemini'].map((n,i)=>(i?'Gemini':'OpenAI')+(k[n]?' ● 接続済み':' ○ 未接続')).join('　');
  $('mode').textContent=$('keys').textContent+'　'+(state.linked?'ローカルAPI検証画面で登録・解除できます。':'両方のキーが必要です。キーは起動中のメモリだけに保持します。');
  $('form').hidden=state.linked;
  for(const i of ['try','make','auto'])$(i).disabled=!!(planning||t.busy||s.busy);
  if(t.id){$('result').hidden=false;$('step').textContent=t.error||t.stage+(t.busy?'　'+clock((Date.now()-t.start)/1000):'');$('busy').hidden=!t.busy;
- $('where').textContent=t.file||t.job||'';const v=q('video');v.hidden=$('save').hidden=!t.url;if(t.url&&seen!==t.url){v.src=$('save').href=seen=t.url}}
+ $('where').textContent=[t.audit,t.busy&&t.job&&t.phase,t.file||t.job].filter(Boolean).join('　');const v=q('video');v.hidden=$('save').hidden=!t.url;if(t.url&&seen!==t.url){v.src=$('save').href=seen=t.url}}
  if(s.stage){$('meter').hidden=false;$('stage').textContent=s.error||s.group+'　'+s.stage+(s.busy?'　'+clock((Date.now()-s.start)/1000):'');
  $('pause').hidden=!s.busy;$('bar').max=s.size||1;$('bar').value=s.bytes||0;
  $('stats').textContent=s.size?[s.index+'/'+s.count,Math.floor(100*s.bytes/s.size)+'%',fmt(s.bytes)+' / '+fmt(s.size),s.speed?fmt(s.speed)+'/秒　このファイル 残り約'+clock(s.eta):'',s.busy&&Date.now()-s.updated>10000?'応答待ち':'',s.name].join('　'):'';
+ const prev=document.getElementById('overall');if(prev)prev.remove();
+ if(s.count>1&&s.total){const info=document.createElement('p');info.id='overall';const cumulative=Math.min(s.total,s.done+(s.bytes||0));info.textContent='全体 '+s.index+' / '+s.count+' ファイル　処理済み '+fmt(s.done)+' / '+fmt(s.total)+'　'+(s.stage==='ダウンロード中'&&s.speed?'取得中のファイルを含めた進捗 '+Math.floor(100*cumulative/s.total)+'%':'');$('bar').before(info)}
+ for(const el of document.querySelectorAll('.model button'))el.disabled=!!(s.busy||t.busy);
  if(s.busy)refresh=true;else if(refresh){refresh=false;if(dialog.open)await settings()}}
 }
+$('accept').onclick=async()=>{const p=state.review.proposal;cuts=p.shots;idx=0;$('music').value=p.music;$('bgm').checked=!!p.music;$('subs').checked=p.subtitles!==false;$('three').checked=!!p.blender;$('title').hidden=!p.blender;$('title').value=p.title||'';edit();await api('reviewed')};
+$('decline').onclick=()=>api('reviewed');
 await poll();setInterval(()=>poll().catch(()=>say('ローカルサーバーへの再接続を待っています')),1500)

@@ -1,0 +1,57 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {start} from './server.mjs';
+import {invoke} from './mcp.mjs';
+import {direct,validate} from './providers.mjs';
+import {spawn} from 'node:child_process';
+import {createInterface} from 'node:readline';
+process.env.STUDIO_PORT='0';
+const board={image:'data:image/png;base64,AAAA',width:1200,height:1600,subtitles:true,music:'pop',shots:[{box:[0,0,500,500],label:'test',actor:'A',voice:'Kore',seconds:5,seed:1,line:'こんにちは',style:'明るく',subject:'woman',action:'turn'}]};
+test('standalone guards, editing, MCP proposal and consent',async()=>{
+ const app=await start();try{
+ const r=await fetch(app.origin);
+ assert.equal(r.status,200);
+ const cookie=r.headers.get('Set-Cookie').split(';')[0];
+ const post=(route,origin)=>fetch(app.origin+'/'+route,{method:'POST',headers:{cookie,origin,'content-type':'application/json'},body:JSON.stringify(board)});
+ assert.equal((await post('render','http://bad.local')).status,403);
+ assert.equal((await post('render',app.origin)).status,400);
+ assert.equal((await post('draft',app.origin)).status,200);
+ const draft=await invoke(app,'studio_storyboard');
+ assert(!draft.image);assert.equal(draft.shots[0].voice,'Kore');
+ await assert.rejects(invoke(app,'studio_render',{}),/承認/);
+ await assert.rejects(invoke(app,'studio_plan',{}),/承認/);
+ await invoke(app,'studio_propose',{music:'jazz'});
+ assert.equal((await app.op('status')).review.proposal.music,'jazz');
+ assert.equal((await invoke(app,'studio_storyboard')).music,'pop')
+ }finally{app.close()}
+});
+test('one-use verifier activation, forbidden origins, no session in URLs',async()=>{
+ const a=await start({source:'http://127.0.0.1:12345',hasKey:()=>true});
+ try{
+ const {action,grant}=a.issue();
+ const send=origin=>fetch(action,{method:'POST',headers:{origin},body:new URLSearchParams({grant}),redirect:'manual'});
+ assert.equal((await send('https://invalid.test')).status,403);
+ assert.equal((await send('http://127.0.0.1:12345')).status,303);
+ assert.equal((await send('http://127.0.0.1:12345')).status,403)
+ }finally{a.close()}
+});
+test('panel coordinates, consistent casting, bad bounds',async()=>{
+ const p=await direct({send:async()=>({output:[{content:[{type:'output_text',text:JSON.stringify(board)}]}]})},board);
+ assert.deepEqual(p.shots[0].box,[0,0,600,800]);p.shots[0].box[2]=1;
+ assert.throws(()=>validate(p))
+});
+test('stdio initialization, six tools and live status',async()=>{
+ const cp=spawn(process.execPath,['server.mjs','--mcp'],{windowsHide:true});
+ const it=createInterface({input:cp.stdout})[Symbol.asyncIterator]();
+ async function rpc(id,method,params){
+ cp.stdin.write(JSON.stringify({jsonrpc:'2.0',id,method,params})+'\n');
+ if(id)return JSON.parse((await it.next()).value).result
+ }
+ try{
+ assert.equal((await rpc(1,'initialize',{protocolVersion:'2025-06-18'})).protocolVersion,'2025-06-18');
+ await rpc(undefined,'notifications/initialized',{});
+ assert.equal((await rpc(2,'tools/list',{})).tools.length,6);
+ const out=await rpc(3,'tools/call',{name:'studio_status',arguments:{}});
+ assert.equal(JSON.parse(out.content[0].text).keys.openai,false)
+ }finally{cp.stdin.end()}
+});
