@@ -71,4 +71,12 @@ test('speaker type, consistency and uncertainty',async()=>{
 test('cue limits and distinct character voices',()=>{
  const b=structuredClone(board);b.shots[0].cue=-1;assert.throws(()=>validate(b),/開始/);
  b.shots[0].cue=2.19;assert.equal(validate(b).shots[0].cue,2.19)
+});test('automatic speech beats, silent reaction and user timing',async()=>{
+ const p=structuredClone(board);Object.assign(p.shots[0],{lead:.12,tail:.26,seconds:1.5});
+ p.shots.push({...p.shots[0],line:'',seconds:.75});
+ const plan=await direct({send:async()=>({output:[{content:[{type:'output_text',text:JSON.stringify(p)}]}]})},p);
+ assert.equal(plan.shots[0].lead,.12);assert.equal(plan.shots[0].timing,'auto');assert.equal(plan.shots[1].seconds,.75);
+ p.shots[0].tail=-1;assert.throws(()=>validate(p),/前後/);
+ p.shots[0].tail=0;p.shots[0].timing='manual';p.watermark='';p.showTitle=false;validate(p);
+ p.shots[0].speechMode='bad';assert.throws(()=>validate(p),/動き/);
 });

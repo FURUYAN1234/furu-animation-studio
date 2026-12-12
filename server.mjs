@@ -46,7 +46,7 @@ export async function start(api=local()){
    }
    const folder=join(data,id);await mkdir(folder);
    await writeFile(join(folder,'page'),image(p));
-   const script=Object.fromEntries(['width','height','title','note','music','subtitles','blender','quality','stabilize','shots'].map(k=>[k,p[k]]));
+   const script=Object.fromEntries(['width','height','title','note','music','subtitles','blender','quality','stabilize','showTitle','watermark','shots'].map(k=>[k,p[k]]));
    await writeFile(join(folder,'project.json'),JSON.stringify(script,null,2));
    for(const [i,s] of p.shots.entries())if(s.line.trim()){
       task.stage='Gemini TTS • '+(i+1)+' / '+p.shots.length;

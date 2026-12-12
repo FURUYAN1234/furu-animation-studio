@@ -33,7 +33,7 @@ def inventory():
         if r.ok:nodes=set(r.json())
     except (ValueError,requests.RequestException):pass
     required={n['class_type'] for n in json.loads((ROOT/'h3.json').read_text()).values()}
-    required.update(['TextEncodeAceStepAudio1.5','EmptyAceStep1.5LatentAudio','SaveAudioMP3','ModelSamplingAuraFlow'])
+    required.update(['VRGDG_MiniMaxH3AudioDrive','LoadAudio','MiniMaxH3ImageToVideo','BasicGuider','RandomNoise','SamplerCustomAdvanced','VAEDecode','CreateVideo','TextEncodeAceStepAudio1.5','EmptyAceStep1.5LatentAudio','SaveAudioMP3','ModelSamplingAuraFlow'])
     return dict(items=list(map(inspect,CAT)),folder=str(BASE),free=shutil.disk_usage(BASE).free if BASE.is_dir() else 0,online=bool(nodes),missing=sorted(required-nodes),tools=[x for x in ['ffmpeg','ffprobe'] if not shutil.which(x)])
 def source(url,start):
     for _ in range(8):

@@ -1,5 +1,6 @@
 import math, tempfile, textwrap, uuid
 from shots import *
+from dialogue import timing,driven
 
 def cmd(*args):
     return subprocess.check_output(list(map(str,args)),stdin=subprocess.DEVNULL,text=True)
@@ -27,6 +28,21 @@ Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text
         for i in range(0,len(words),2):
             a=start+(end-start)*i/len(words);b=min(end,start+(end-start)*(i+2)/len(words))
             f.write(f'Dialogue: 0,{timestamp(a)},{timestamp(b)},Dialogue,,0,0,0,,'+r'\N'.join(words[i:i+2])+'\n')
+
+def marks(path,p,at,t,total):
+    def label(text,begin,end,anchor,x,y,size,color):
+        text=' '.join(re.sub(r'[\\{}]+','',str(text)).split())[:72]
+        a=max(0,begin-at);b=min(t,end-at)
+        if not text or b<=a:return
+        font=min(size,int(900/max(1,len(text))))
+        style=rf'{{\an{anchor}\pos({x},{y})\fs{font}\bord2.5\shad1.3\1c&H{color}&\3c&H241B17&\fad(0,{min(230,int((b-a)*500)) if end<=at+t+.001 else 0})}}'
+        with path.open('a') as f:
+            f.write(f'Dialogue: 1,{timestamp(a)},{timestamp(b)},Dialogue,,0,0,0,,{style}{text}\n')
+    if not p.get('blender') and p.get('showTitle',True):
+        label(p.get('title',''),0,min(3.7,total),7,38,28,45,'E7FBFF')
+    label(p.get('watermark','FURU Animation Studio'),max(0,total-2.15),total,3,1243,704,24,'FFFFFF')
+
+
 def enhanced(src,label):
     import os
     target=CACHE/('v2-'+digest(str(src),src.stat().st_size,src.stat().st_mtime_ns)+'.mp4')
@@ -42,7 +58,21 @@ def enhanced(src,label):
                 raise ValueError('AnimeSharpV2 の処理に失敗しました。ComfyUIのPyTorch、spandrelとGPUの空き容量を確認してください')
     return target
 
+def fit_hd(src):
+    size=cmd('ffprobe','-v','error','-select_streams','v:0','-show_entries','stream=width,height','-of','csv=p=0',src).strip()
+    w,h=map(int,size.split(','))
+    if w*h<=1920*1080:return src
+    target=CACHE/('fit-'+digest(str(src),src.stat().st_size,src.stat().st_mtime_ns)+'.mp4')
+    with target.with_suffix('.lock').open('a') as lock:
+        fcntl.flock(lock,fcntl.LOCK_EX)
+        if not target.exists():
+            temp=target.with_suffix('.part.mp4')
+            ff('-i',src,'-an','-vf','scale=1920:1080:force_original_aspect_ratio=increase:flags=lanczos,crop=1920:1080,setsar=1','-threads',4,'-preset','veryfast','-crf','13','-pix_fmt','yuv420p',temp)
+            temp.replace(target)
+    return target
+
 def stabilized(src,label):
+    src=fit_hd(src)
     from temporal import stabilize
     from shots import fcntl
     target=CACHE/('stable-'+digest(str(src),src.stat().st_size,src.stat().st_mtime_ns)+'.mp4')
@@ -69,32 +99,38 @@ def movie(p,d):
         report(stage=f'H3 • カット {i+1} / {len(shots)}',job='')
         wav=CACHE/(s['audio']+'.wav') if s.get('audio') else None
         voice=duration(wav) if wav else 0
-        offset=float(s.get('cue',.23)) if voice else 0
-        if not 0<=offset<=11:raise ValueError('台詞の開始は0〜11秒で指定してください')
-        t=math.ceil(max(s['seconds'],voice+offset+.42)*24)/24
-        if t>12:raise ValueError(f'カット{i+1} は台詞を分けてください（音声 {voice:.1f} 秒）')
-        args=prepare(d/'page',s,max(5,math.ceil(t)))
+        frames,offset=timing(s,voice)
+        t=frames/24
+        sync=bool(wav and s.get('keyframe') and s.get('speechMode','drive')=='drive')
+        args=driven(s,wav,frames,offset) if sync else prepare(d/'page',s,max(5,math.ceil(t)))
         moviefile=render(*args)
         reports=sorted((OUTPUT/'h3_long_video/FURU_Animation').glob(args[0]+'*/manifest.json'),key=lambda f:f.stat().st_mtime)
         try:verdict=json.loads(reports[-1].read_text()).get('status','unknown')
         except (OSError,IndexError,ValueError):verdict='unknown'
-        if (CACHE/(args[0]+'.review.json')).is_file():
+        if sync:
+            warnings.append(str(i+1)+'（音声駆動・目視確認）')
+            report(audit='音声駆動は口の動きと顔を再生して確認してください。')
+        elif (CACHE/(args[0]+'.review.json')).is_file():
             warnings.append(str(i+1)+'（候補を選択）')
             report(audit='要確認 • H3 自動検査で合格を確認できないカット '+', '.join(warnings))
         elif verdict not in ('complete','completed','success'):
             warnings.append(str(i+1))
             report(audit='要確認 • H3 自動検査で合格を確認できないカット '+', '.join(warnings))
         sources.append((s,wav,voice,t,moviefile,offset))
+    total=sum(x[3] for x in sources)
+    starts=[round(sum(x[3] for x in sources[:i]),5) for i in range(len(sources))]
+    (d/'timeline.json').write_text(json.dumps([dict(shot=i+1,start=starts[i],seconds=t,voiceStart=offset,voiceLength=voice,source=moviefile.name) for i,(s,wav,voice,t,moviefile,offset) in enumerate(sources)],indent=2))
     for i,(s,wav,voice,t,moviefile,offset) in enumerate(sources):
         if hd:moviefile=enhanced(moviefile,f'{i+1}/{len(shots)}')
         if p.get('stabilize',hd):moviefile=stabilized(moviefile,f'{i+1}/{len(shots)}')
         report(stage=f'合成 • {i+1}/{len(shots)}',job='')
         part=d/f'cut{i}.mp4'
         filt=f'setpts={max(1,t/duration(moviefile))}*PTS,fps=24,scale={W}:{H}:force_original_aspect_ratio=increase:flags=lanczos,crop={W}:{H},setsar=1'
-        if p.get('subtitles',True) and s['line']:
-            ass=d/f'line{i}.ass'
-            subtitle(ass,s['line'],max(0,offset-.07),voice+offset+.13 if voice else t-.12)
-            filt+=',ass='+str(ass.relative_to(ROOT))
+        ass=d/f'line{i}.ass'
+        line=s['line'] if p.get('subtitles',True) else ''
+        subtitle(ass,line,max(0,offset-.07),min(t,voice+offset+.13) if voice else t-.12)
+        marks(ass,p,starts[i],t,total)
+        filt+=',ass='+str(ass.relative_to(ROOT))
         aux=['-i',wav] if wav else ['-f','lavfi','-i','anullsrc=r=48000:cl=stereo']
         extra=[];layers=[];stream='scene'
         if s.get('overlay') and s.get('keyframe'):
