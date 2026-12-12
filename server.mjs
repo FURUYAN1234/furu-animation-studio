@@ -150,6 +150,6 @@ if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.u
  const mcp=process.argv.includes('--mcp');
  const s=await start();
  if(mcp)console.error(s.origin);else console.log(s.origin);
- if(win&&!mcp&&process.argv.includes('--open'))spawn('rundll32.exe',['url.dll,FileProtocolHandler',s.origin],{windowsHide:true,stdio:'ignore'}).unref();
+ if(win&&!mcp&&process.argv.includes('--open')&&process.env.STUDIO_NO_OPEN!=='1')spawn('rundll32.exe',['url.dll,FileProtocolHandler',s.origin],{windowsHide:true,stdio:'ignore'}).unref();
  if(process.argv.includes('--mcp')){const {serve}=await import('./mcp.mjs');serve(s)}
 }
