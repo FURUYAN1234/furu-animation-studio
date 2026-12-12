@@ -25,6 +25,15 @@ class Art(unittest.TestCase):
         self.assertEqual(decode(out['overlay']).getpixel((700,10))[-1],0)
         self.assertEqual(decode(process(dict(mode='layers',images=[self.url,encode(m)]))['image']).getpixel((5,10)),(0,128,0))
         with self.assertRaises(ValueError):process(dict(mode='layers',images=[self.url]))
+    def test_ensemble(self):
+        for size in [2,5]:
+            people=[f"person with coat {i}" for i in range(size)]
+            text=reference('a.png',' | '.join(people),'turn',5,1,'one')['138']['inputs']['external_h3_prompt']
+            self.assertIn(f'Exactly {size} distinct people',text)
+            for i in range(size):
+                self.assertEqual(text.count(f'<Subject {i+1}> is {people[i]} in <Picture 1>'),1)
+            self.assertNotIn(f'<Subject {size+1}>',text)
+        with self.assertRaises(ValueError):reference('a.png','a | | b','turn',5,1,'one')
     def test_opening(self):
         for seconds in [5,12]:
             text=reference('a.png','actor','sits down',seconds,1,'one')['138']['inputs']['external_h3_prompt']

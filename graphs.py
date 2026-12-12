@@ -39,18 +39,27 @@ def reference(pic,actor,action,seconds,seed,prefix):
     graph=animate(pic,action,seconds,seed,prefix)
     sampler=graph['150']['inputs']
     sampler['ref_images.ref_image_0']=sampler.pop('first_frame')
+    cast=[person.strip() for person in actor.split('|')]
+    if any(not person for person in cast):
+        raise ValueError('人物の特徴を区切りごとに入力してください')
+    labels=[f'<Subject {n+1}>' for n in range(len(cast))]
+    definitions='\n'.join(f"{label} is {person} in <Picture 1>. Preserve this character's proportions, expression design, costume, eye color and hair silhouette." for label,person in zip(labels,cast))
+    mapping='\n'.join(f"<Picture 1> provides the visual reference for {label} in [Shot 1]. Use the illustrated character and setting only. Exclude printed elements." for label in labels)
+    retention='\n'.join(f"{label} (appears in [Shot 1]): fully_preserved - same face, costume and color design." for label in labels)
+    names=', '.join(labels)
+    layout='' if len(cast)==1 else f'Exactly {len(cast)} distinct people, each present once in the same seating or standing arrangement as in Picture 1. Keep all other positions empty. '
     graph['138']['inputs'].update(mode='Ref2VA (R2V)',external_h3_prompt=f"""subject_definitions:
-<Subject 1> is {actor} in <Picture 1>. Preserve this character's proportions, expression design, costume, eye color and hair silhouette.
+{definitions}
 reference_mapping:
-<Picture 1> provides the visual reference for <Subject 1> in [Shot 1]. Use the illustrated character and setting only. Exclude printed elements.
+{mapping}
 summary:
-A single cinematic hand-drawn anime shot of <Subject 1> acting in real time, adapted from the illustration.
+A single cinematic hand-drawn anime shot of {names} acting in real time, adapted from the illustration. {layout}
 retention_analysis:
-<Subject 1> (appears in [Shot 1]): fully_preserved - same face, costume and color design.
+{retention}
 detailed_description:
 [Shot 1]
 00:00.000-00:01.000
-Open directly on <Subject 1> in the story location, already brought to life in a full-screen anime scene, with a natural breath and gaze shift. The establishing frame contains no page or typography.
+{layout}Open directly on {names} in the story location, already brought to life in a full-screen anime scene, with a natural breath and gaze shift. The establishing frame contains no page or typography.
 00:01.000-00:{seconds:06.3f}
 Wide 16:9 full-frame Japanese TV anime, clean cel shadows, fine line art and warm light. {action} Animate genuine joint movement and subtle breathing, with hair following the head motion. Hold the final expression briefly. Natural physical movement, legible silhouettes. The picture fills the camera frame without speech bubbles, text, writing, captions or panel borders.
 overall_soundscape:
