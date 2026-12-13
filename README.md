@@ -163,6 +163,8 @@ Node.js で node --test を実行します。Python の依存を用意した環�
 
 ## 作例　街が、声を覚える。
 
+[▶ 短編ホラーアニメ『街が、声を覚える。』本編をYouTubeで観る（67.5秒・作／FURU）](https://www.youtube.com/watch?v=ZAGqyrKSq_s)
+
 [▶ 短編ホラーアニメ『街が、声を覚える。』本編をXで観る（67.5秒・作／FURU）](https://x.com/FURUYAN123456/status/2132059499527590116)
 
 [▶ 短編ホラーアニメ『街が、声を覚える。』の抜粋を観る（本編67.5秒・作／FURU）](https://www.youtube.com/watch?v=WMRwHJHddio&t=334s)
