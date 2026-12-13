@@ -167,6 +167,12 @@ In Thumbnail PNG, choose the shot. Its first frame carries the same title and au
 - For shots where fine hair or clothing patterns matter, use redrawn key art, enable audio-driven mouth animation, and turn on High Detail. The app passes 1536×864 key art through without intermediate downscaling and crops 8 pixels from the top and bottom of H3's output for 16:9. Full HD applies another 2× pass with AnimeSharpV2. This uses more time and GPU memory. Detail reproduction varies by shot. / 細い髪や服の柄が重要なカットは、描き直した原画と音声で口を動かす設定で「精細モード」をオンにします。1536×864の原画を中間処理で縮小せずに渡し、H3で生成した映像を上下8ピクセルずつ切って16対9に整えます。フルHDではさらにAnimeSharpV2で2倍に処理します。時間とGPUメモリの使用量が増えます。細部の再現にはカットごとに差があります。
 
 
+## Anime opening music video / 作例　はみだせ！
+
+<p><a href="https://www.youtube.com/watch?v=pQdQaXCT3Xs"><img src="assets/guide/super-furu-opening.jpg" alt="Watch the Super FURU AI 4-koma System opening music video on YouTube / Super FURU AI 4-koma SystemのアニメOP『はみだせ！』をYouTubeで観る"><br>▶ Watch the 54-second opening music video on YouTube / 54秒のアニメOP『はみだせ！』をYouTubeで観る</a></p>
+
+Five characters from FURU’s manga appear in this opening music video for Super FURU AI 4-koma System. The animation was made with MiniMax H3 and the song with ACE-Step. / FURUの漫画に登場する5人による、Super FURU AI 4-koma SystemのアニメOP風ミュージックビデオです。映像はMiniMax H3、楽曲はACE-Stepで制作しました。
+
 ## The City Remembers Voices (sample film) / 作例　街が、声を覚える。
 
 <p><a href="https://www.youtube.com/watch?v=ZAGqyrKSq_s"><img src="assets/guide/the-city-remembers-voices-youtube.png" alt="YouTube thumbnail for The City Remembers Voices / 『街が、声を覚える。』のYouTubeサムネイル"><br>▶ Watch the full animated horror short The City Remembers Voices on YouTube (67.5 seconds, by FURU) / 短編ホラーアニメ『街が、声を覚える。』本編をYouTubeで観る（67.5秒・作／FURU）</a></p>
