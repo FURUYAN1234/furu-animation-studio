@@ -7,12 +7,24 @@ for tool in python3 ffmpeg ffprobe; do
   command -v "$tool" >/dev/null || { echo "Missing $tool. Install python3-venv, ffmpeg and fonts-noto-cjk in Ubuntu."; exit 1; }
 done
 echo '[2/3] Python libraries'
-if [ -x "$COMFY_HOME/.venv/bin/python" ] && "$COMFY_HOME/.venv/bin/python" -c 'import PIL,requests,cv2' && [ ! -d .venv ]; then
+if [ -x .venv/bin/python ] && .venv/bin/python -c 'import PIL,requests,cv2' >/dev/null 2>&1; then
+  py=.venv/bin/python
+elif [ -x "$COMFY_HOME/.venv/bin/python" ] && "$COMFY_HOME/.venv/bin/python" -c 'import PIL,requests,cv2' && [ ! -d .venv ]; then
   py="$COMFY_HOME/.venv/bin/python"
 else
-  python3 -m venv .venv
+  if [ "${1:-}" = "--check" ]; then echo "Missing Python dependencies. Run Setup.cmd."; exit 1; fi
   py=.venv/bin/python
-  "$py" -m pip install --disable-pip-version-check -r requirements.txt
+  if python3 -c 'import ensurepip' >/dev/null 2>&1; then
+    python3 -m venv .venv
+  elif command -v uv >/dev/null 2>&1 && [ ! -e .venv ]; then
+    uv venv --seed --python /usr/bin/python3 .venv
+  elif python3 -m pip --help 2>/dev/null | grep -q -- '--python'; then
+    python3 -m venv --without-pip .venv
+    python3 -m pip --isolated --python "$py" install --disable-pip-version-check 'pip>=24'
+  else
+    echo "Ubuntu に python3-venv を導入してから再実行してください。既存のPython環境は変更しません。"; exit 1
+  fi
+  "$py" -m pip --isolated install --disable-pip-version-check --only-binary=:all: 'pip>=24' -r requirements.txt
 fi
-echo '[3/3] Local models'
-"$py" -c 'import installer; x=installer.inventory(); print(x["folder"],"online:",x["online"]);print("Missing nodes:", x["missing"]); [print(m["group"],m["status"],m["path"]) for m in x["items"]]'
+echo '[3/3] ComfyUI / H3 / ACE-Step / AnimeSharpV2'
+"$py" -u bootstrap.py "$@"

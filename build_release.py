@@ -10,9 +10,12 @@ def build(tag):
         files={p.name:tf.extractfile(p).read() for p in tf if p.isfile()}
     assert all(not p.startswith(('data/','sample','.env','adapter','register')) for p in files)
     assert b'\r\n' in files['Start.cmd']
-    assert json.loads(files['package.json'])['version']=='0.1.0'
+    version=json.loads(files['package.json'])['version']
+    if tag!='v'+version:raise ValueError('Tag does not match package version')
+    for required in ['studio-nodes.zip','hardware.py','bootstrap.py','studio_runtime.py','finish.py','sound.py','effects.py','manual.pdf','skill/furu-animation-studio/SKILL.md']:
+        if not files.get(required):raise ValueError('Missing '+required)
     files['SHA256SUMS.json']=(json.dumps({k:digest(v) for k,v in files.items()},sort_keys=True,indent=2)+'\n').encode()
-    dest=out/'FURU-Animation-Studio-v0.1.0.zip'
+    dest=out/f'FURU-Animation-Studio-v{version}.zip'
     with zipfile.ZipFile(dest,'x',compression=zipfile.ZIP_DEFLATED) as z:
         for name,data in sorted(files.items()):
             entry=zipfile.ZipInfo(dest.stem+'/'+name)

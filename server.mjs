@@ -1,7 +1,7 @@
 import {keyArt,pick,imageModels} from './art.mjs';
 import {createServer} from 'node:http';
 import {createReadStream,existsSync} from 'node:fs';
-import {readFile,writeFile,mkdir,rm,stat} from 'node:fs/promises';
+import {readFile,writeFile,mkdir,rm,stat,rename} from 'node:fs/promises';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {join,resolve} from 'node:path';
 import {randomBytes,randomUUID} from 'node:crypto';
@@ -46,8 +46,10 @@ export async function start(api=local()){
    }
    const folder=join(data,id);await mkdir(folder);
    await writeFile(join(folder,'page'),image(p));
-   const script=Object.fromEntries(['width','height','title','note','music','subtitles','blender','quality','stabilize','showTitle','author','showAuthor','showWatermark','showFooter','footer1','footer2','thumbnailCut','watermark','shots'].map(k=>[k,p[k]]));
+   const script=Object.fromEntries(['pages','pageOrder','fixedOrder','width','height','title','note','music','seEnabled','subtitles','blender','quality','stabilize','showTitle','author','showAuthor','showWatermark','showFooter','footer1','footer2','thumbnailCut','watermark','finish','shots'].map(k=>[k,p[k]]));
    await writeFile(join(folder,'project.json'),JSON.stringify(script,null,2));
+   const temp=join(data,id+'.recent')
+   await writeFile(temp,id);await rename(temp,join(data,'recent.txt'))
    for(const [i,s] of p.shots.entries())if(s.line.trim()){
       task.stage='Gemini TTS • '+(i+1)+' / '+p.shots.length;
       s.audio=await speech(api,s,cache)
@@ -63,14 +65,23 @@ export async function start(api=local()){
  }
  async function op(route,p){
    switch(route){
-    case 'status':return {voicePreview:true,keys:auth(),linked:!!api.source,imageModels,models,voices,task,setup,sample:existsSync(join(root,'sample.png'))&&existsSync(join(root,'sample.json')),review};
+    case 'restore':{
+      const id=(await readFile(join(data,'recent.txt'),'utf8')).trim()
+      if(!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(id))throw Error('保存済みの作品番号が不正です')
+      const folder=join(data,id)
+      const a=JSON.parse(await readFile(join(folder,'project.json'),'utf8'))
+      const page=await readFile(join(folder,'page'))
+      const mime=page[0]===255?'jpeg':page[0]===137?'png':'webp'
+      return {project:{...a,image:'data:image/'+mime+';base64,'+page.toString('base64')},movie:existsSync(join(folder,'anime.mp4'))?'/movie/'+id:null}
+    }
+    case 'status':return {recent:existsSync(join(data,'recent.txt')),voicePreview:true,installDefaults:true,generationAllowed:api.allowWrite!==false,keys:auth(),linked:!!api.source,imageModels,models,voices,task,setup,sample:existsSync(join(root,'sample.png'))&&existsSync(join(root,'sample.json')),review};
     case 'keys':if(!api.register)throw Error('API検証パネルから登録してください');await api.register(p);return auth();
     case 'clear':idle();api.clear?.();return auth();
     case 'sample':return {...JSON.parse(await readFile(join(root,'sample.json'),'utf8')),image:'data:image/png;base64,'+(await readFile(join(root,'sample.png'))).toString('base64')};
     case 'inspect':return run(['installer.py','inspect']);
     case 'pause':if(setup.busy)await writeFile(join(data,'pause'),'');return {};
     case 'install':{
-      idle();if(!['H3','ACE','Blender','AnimeSharpV2'].includes(p.group)||p.confirm!==true)throw Error('取得するモデルを確認してください');
+      idle();if(!['Studio','Runtime','Music','Start','Required','H3','ACE','Blender','AnimeSharpV2'].includes(p.group)||p.confirm!==true)throw Error('取得するモデルを確認してください');
       setup={busy:true,stage:'準備中',group:p.group,start:Date.now()};
       try{await rm(join(data,'pause'),{force:true})}catch(e){setup.busy=false;throw e}
       run(['installer.py',p.group],{},x=>Object.assign(setup,x,{updated:Date.now()})).catch(e=>setup.error=e.message).finally(()=>setup.busy=false);return setup}
@@ -85,7 +96,7 @@ export async function start(api=local()){
       idle();validate(p);if(p.shots.length!==1||!p.shots[0].line.trim())throw Error('試聴する台詞を選んでください');
       const last=task;task={busy:true,stage:'試聴用の音声を準備中'};
       try{
-        const id=await speech({send:(...args)=>{ready();return api.send(...args)}},p.shots[0],cache);
+        const id=await speech({send:(...args)=>{if(!auth().gemini)throw Error('Geminiを接続してください');return api.send(...args)}},p.shots[0],cache);
         return {audio:'data:audio/wav;base64,'+(await readFile(join(cache,id+'.wav'))).toString('base64')}
       }finally{task=last}
     }

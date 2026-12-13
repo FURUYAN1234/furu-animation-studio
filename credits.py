@@ -32,7 +32,29 @@ def message(ass, shot, length, at, timestamp):
     if not lines:
         return
     top = 158 if at < 3.7 else 62
-    rect, text = layout(ass, timestamp(min(length*.2, .42)), timestamp(length))
+    start = 0 if len(lines) == 1 else min(length*.2, .42)
+    rect, text = layout(ass, timestamp(start), timestamp(length))
+    if len(lines) == 1:
+        # Single captions have no heading. Keep short Japanese time/place labels
+        # vertical, and preserve horizontal writing for Latin text and punctuation.
+        value = lines[0]
+        vertical = len(value) <= 8 and bool(re.fullmatch(r'[一-鿿々〇ぁ-ゖァ-ヺ]+', value))
+        count = len(value) if vertical else 1
+        step = 51 if count <= 4 else 43
+        units = sum(1 if unicodedata.east_asian_width(c) in 'WFA' else .74 for c in value)
+        size = step+5 if vertical else min(45, 860/max(1, units))
+        width = 88 if vertical else max(86, round(units*size)+40)
+        height = count*step+38 if vertical else 80
+        left = 46
+        rect(left, top, width, height, '241D19')
+        rect(left+2, top+2, width-4, height-4, 'ECF7FF')
+        rows = list(value) if vertical else [value]
+        with ass.open('a', encoding='utf8') as fp:
+            for i, row in enumerate(rows):
+                y = top+height/2+(i-(count-1)/2)*step
+                style = rf'{{\an5\pos({left+width/2:.1f},{y:.1f})\fnNoto Serif CJK JP\fs{size:.2f}\bord0\shad0\1c&H201913&}}'
+                fp.write(f'Dialogue: 3,{timestamp(0)},{timestamp(length)},Dialogue,,0,0,0,,{style}{row}\n')
+        return
     rect(43, top+6, 443, 123, '241610', '68')
     rect(38, top, 443, 123, 'FFFFFF')
     rect(38, top, 443, 46, '78491C')

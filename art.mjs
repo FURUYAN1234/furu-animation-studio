@@ -30,6 +30,11 @@ export async function keyArt(api,p,s,dir,run,progress){
     if(a.length>200)return {key,image:'data:image/png;base64,'+a.toString('base64'),mode,overlay:mode==='stage'}
  }catch{}
  const dest=file;
+ // Keep high-resolution panel detail, but never submit a whole tall contact sheet as the setting.
+ const pages=p.pages||[];
+ const page=pages[s.page-1]||pages.find(a=>a.y<=s.box[1]&&a.y+a.height>=s.box[3]);
+ const context=pages.length>1||Math.max(p.width,p.height)>2048
+    ?await transform({mode:'context',image:p.image,page}):p.image;
  const render=async(engine,prompt,refs,kind='normal')=>{
     const model=imageModels[engine],name=hash([model,prompt,refs,kind]),path=join(cache,name+'.json');
     try{return JSON.parse(await readFile(path,'utf8'))}catch{}
@@ -55,11 +60,11 @@ export async function keyArt(api,p,s,dir,run,progress){
  const actor='Make ONE cinematic 16:9 opening keyframe. Reference 1 defines the actor. Preserve identity, facial proportions, hair including glasses and clothing. '+scene+' Character: '+s.subject+'. Compose the initial pose just before this action: '+s.action+'. Keep faces and hands away from the lower subtitle zone. '+room;
  let base,overlay;
  if(mode==='panorama'||mode==='duo'){
-    let [bg]=await render('nano',scene+' Use the supplied page to reconstruct a single coherent empty environment. '+room+(mode==='panorama'?' A seamless 360 by 180 degree equirectangular panorama. Match the left/right edges and keep the horizon straight at midheight, showing ceiling and floor.':' Establish the setting, three distinct depth planes, strong directional light, room for the actor at center. No people.'),[p.image],mode==='panorama'?'sphere':'normal');
+    let [bg]=await render('nano',scene+' Use the supplied page to reconstruct a single coherent empty environment. '+room+(mode==='panorama'?' A seamless 360 by 180 degree equirectangular panorama. Match the left/right edges and keep the horizon straight at midheight, showing ceiling and floor.':' Establish the setting, three distinct depth planes, strong directional light, room for the actor at center. No people.'),[context],mode==='panorama'?'sphere':'normal');
     if(mode==='panorama')bg=await transform({mode:'panorama',images:[bg],yaw:s.yaw||0});
     [base]=await render('gpt',actor+' Reference 2 is the background. Keep the architecture, perspective and lighting of that location.',[crop,bg]);
  }else{
-    [base]=await render(mode==='gpt'?'gpt':'nano',actor+(mode==='stage'?' Place a distinct stationary foreground object along one edge of the scene, with the actor unobstructed.':'')+' The second image is only setting context.',[crop,p.image]);
+    [base]=await render(mode==='gpt'?'gpt':'nano',actor+(mode==='stage'?' Place a distinct stationary foreground object along one edge of the scene, with the actor unobstructed.':'')+' The second image is only setting context.',[crop,context]);
     if(mode==='depth'){
        const [depth]=await render('nano','Output only a registered grayscale inverse-depth image of this exact frame. White is nearest. Black is farthest. No shift, text or legend.',[base]);
        base=await transform({mode:'depth',images:[base,depth]})

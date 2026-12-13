@@ -25,6 +25,16 @@ def project(src,yaw):
             mesh.append(((i,j,i+24,j+24),uv(i,j)+uv(i,j+24)+uv(i+24,j+24)+uv(i+24,j)))
     return triple.transform((w,h),Image.Transform.MESH,mesh,Image.Resampling.BICUBIC)
 def process(p):
+    if p['mode']=='context':
+        im=decode(p['image'])
+        page=p.get('page')
+        if page:
+            w,h,y=(page[k] for k in ('width','height','y'))
+            if not (all(type(v) is int for v in (w,h,y)) and 0<w<=im.width and 0<h<=im.height and 0<=y<=im.height-h):
+                raise ValueError('原稿のページ範囲が不正です')
+            im=im.crop((0,y,w,y+h))
+        im.thumbnail((2048,2048),Image.Resampling.LANCZOS)
+        return {'image':encode(im)}
     if p['mode']=='crop':
         b=BytesIO(base64.b64decode(p['image'].split(',')[1]))
         return {'image':'data:image/png;base64,'+base64.b64encode(still(b,p)).decode()}

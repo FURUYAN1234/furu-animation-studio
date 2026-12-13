@@ -12,6 +12,7 @@
 !package.json
 !h3.json
 !models.json
+!studio-nodes.zip
 adapter.mjs
 register.py
 data/

@@ -1,0 +1,69 @@
+"""Console setup for the same verified model installer used by Studio."""
+import sys
+from pathlib import Path
+import installer as inst
+
+def fmt(n):
+    return f'{n/1e9:.2f} GB' if n>=1e9 else f'{n/1e6:.1f} MB'
+
+def progress(**p):
+    size=p.get('size',0)
+    if not size:
+        print(p.get('stage',''),flush=True)
+        return
+    current=p['bytes']
+    percent=100*(p['done']+current)/p['total']
+    remaining=max(0,p['total']-p['done']-current)
+    speed=f"  {fmt(p['speed'])}/s  このファイル 残り約{p['eta']}秒" if p.get('speed') else ''
+    print(f"[{p['index']}/{p['count']}] {percent:5.1f}% {p['stage']} {Path(p['name']).name} {fmt(current)} / {fmt(size)}  処理残り {fmt(remaining)}{speed}",flush=True)
+
+def setup(check_only=False):
+    view=inst.inventory()
+    print('ローカル動画生成の目安（WSL側・速度保証なし）')
+    for row in view.get('hardware',[]):
+        print(f"[{row['rank']}] {row['name']}  {row['value']}  {row['guide']}")
+        if row['advice']:print('  '+row['advice'])
+    print('モデル保存先',view['folder'],' 空き',fmt(view['free']))
+    runtime=view.get('runtime',{})
+    if runtime.get('blocked'):
+        print('指定先が空でなく、ComfyUIを識別できません。内容を保持しました。')
+        return
+    if view['online'] and view['missing']:print('不足ノード:',', '.join(view['missing']))
+    if runtime.get('absent'):print('追加対象:',', '.join(runtime['absent']))
+    fresh=bool(runtime) and not runtime['core']
+    if fresh:print('ComfyUI未導入。固定版と専用Python環境を新規導入できます。')
+    if not view['online']:print('ComfyUI 未接続。既存の外部環境は通常の方法で起動してください。')
+    files=inst.missing_defaults(view['items'])
+    provision=fresh or runtime.get('absent') or (runtime.get('managed') and not runtime['ready'])
+    start=runtime.get('managed') and not view['online']
+    if not files and not provision and not start:
+        print('既定モデルは配置済み。アプリでハッシュを検証できます。')
+        return
+    for m in files:
+        print(m['group'],Path(m['path']).name,fmt(m['size']-m['partial']))
+    need=sum(m['size']-m['partial'] for m in files)
+    print('既定の動画用モデルの残り',fmt(need),'。Blenderは任意で追加できます。')
+    if check_only or not sys.stdin.isatty():
+        print('確認のみ。取得する場合はアプリの「環境・API設定」を使ってください。')
+        return
+    group='Studio' if provision or (files and start) else 'Required' if files else 'Start'
+    if provision:print('本体はGitHub、依存ライブラリはPyPI、追加ノードは同梱ソース。新規環境の空き容量目安はモデルに加えて25GBです。')
+    action='Studio管理のComfyUIを起動' if group=='Start' else '不足分を取得・検証・配置し、Studio管理の本体をローカルで起動' if group=='Studio' else '不足モデルを取得・検証・配置'
+    if input(action+'しますか？ [y/N] ').strip().lower() not in ('y','yes'):
+        print('保留しました。アプリからも追加できます。')
+        return
+    print('Ctrl+C で中断。大容量モデルは次回、途中から再開できます。')
+    inst.STOP.unlink(missing_ok=True)
+    inst.emit=progress
+    inst.run(group)
+
+if __name__=='__main__':
+    try:
+        setup('--check' in sys.argv)
+    except (InterruptedError,KeyboardInterrupt):
+        print('\n一時停止しました。次回またはアプリから再開できます。')
+    except Exception as exc:
+        print('導入を保留しました。',str(exc)[:210])
+        if '--check' in sys.argv:
+            sys.exit(1)
+        print('起動後に「環境・API設定」で確認してください。')

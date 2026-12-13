@@ -8,6 +8,15 @@ class Art(unittest.TestCase):
         d=ImageDraw.Draw(self.a)
         for i in range(0,640,4):d.line((i,0,i,360),fill='red')
         self.url=encode(self.a)
+    def test_page_context(self):
+        im=Image.new('RGB',(400,12132),'navy')
+        im.paste('yellow',(0,3000,400,6000))
+        payload=dict(mode='context',image=encode(im),page=dict(width=400,height=3000,y=3000))
+        context=decode(process(payload)['image'])
+        self.assertEqual(context.height,2048)
+        self.assertEqual(context.getpixel((1,1)),(255,255,0))
+        payload['page']['y']=12000
+        with self.assertRaises(ValueError):process(payload)
     def test_depth(self):
         m=Image.new('L',(640,360));ImageDraw.Draw(m).rectangle((320,0,640,360),fill=255)
         out=decode(process(dict(mode='depth',images=[self.url,encode(m)]))['image'])

@@ -1,0 +1,56 @@
+from pathlib import Path
+import tempfile,unittest,zipfile,hashlib
+from unittest.mock import patch
+import studio_runtime as rt, installer, worker
+from finish import options,mix
+from graphs import score
+
+class SetupRuntime(unittest.TestCase):
+    def setUp(self):
+        t=tempfile.TemporaryDirectory()
+        self.addCleanup(t.cleanup)
+        self.home=Path(t.name)/'ComfyUI'
+        self.home.mkdir()
+        self.log=[]
+    def emit(self,**kw):self.log.append(kw)
+    def test_pack(self):
+        rt.add_nodes(self.home,list(rt.NODES),self.emit,lambda:None)
+        self.assertEqual(rt.status(self.home)['absent'],[])
+        with self.assertRaisesRegex(ValueError,'同名'):
+            rt.add_nodes(self.home,list(rt.NODES),self.emit,lambda:None)
+        with zipfile.ZipFile(rt.ROOT/'studio-nodes.zip') as z:
+            for s in z.namelist():
+                self.assertFalse(s.endswith(('.bak','.json','.pem','.env')))
+                if s.endswith('.py'):compile(z.read(s),s,'exec')
+    def test_preserve_installation(self):
+        (self.home/'model').write_bytes(b'old')
+        with patch.object(rt,'core') as create,self.assertRaisesRegex(ValueError,'別のデータ'):
+            rt.prepare(self.home,self.emit,lambda:None,{'online':False})
+        create.assert_not_called()
+        self.assertEqual((self.home/'model').read_bytes(),b'old')
+    def test_pause_hash_storage(self):
+        with self.assertRaises(InterruptedError):
+            rt.add_nodes(self.home,list(rt.NODES),self.emit,lambda:(_ for _ in ()).throw(InterruptedError()))
+        self.assertFalse(list((self.home/'custom_nodes').iterdir()))
+        with patch.object(rt,'PACK','invalid'),self.assertRaisesRegex(ValueError,'SHA'):
+            rt.add_nodes(self.home,list(rt.NODES),self.emit,lambda:None)
+        with patch.object(rt,'disk',return_value=1),self.assertRaisesRegex(ValueError,'容量'):
+            rt.prepare(self.home.parent/'new',self.emit,lambda:None,{'online':False})
+    def test_ace_only(self):
+        view=dict(online=True,items=[dict(group='ACE',size=21,status='未導入',partial=1)],live=sorted(installer.ace_nodes()))
+        with patch.object(installer,'inventory',return_value=view),patch.object(rt,'prepare') as prep,patch.object(installer,'models') as models,patch.object(installer,'emit',self.emit):
+            installer.run('Music')
+        models.assert_called_once_with('ACE')
+        self.assertEqual(prep.call_args.args[-2:],(False,20))
+        self.assertEqual(len(installer.ace_nodes()),8)
+        self.assertFalse(installer.ace_nodes()-installer.required_nodes())
+    def test_controls(self):
+        p=dict(title='題名',author='作者',finish=dict(creditSide='right',captionSize=52,captionColor='#331100',captionPosition='top',markSide='left',markTime=.5,fadeIn=.5,fadeOut=0,musicGain=9))
+        s=self.home.parent/'line.ass';o=options(p)
+        worker.subtitle(s,'テスト',0,2,o)
+        worker.marks(s,p,0,3,3)
+        for t in ('JP,52,&H00001133',',8,38,38,36,1','1242,23','37,692','0:00:02.50'):self.assertIn(t,s.read_text())
+        self.assertIn('volume=0.09,afade=t=in:st=0:d=0.5',mix(o,4))
+        self.assertNotIn('afade=t=out',mix(o,4))
+        data=score('abc','tt',48,90,135)['2']['inputs']
+        self.assertEqual([data[k] for k in ('duration','seed','bpm')],[48,90,135])

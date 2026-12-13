@@ -3,20 +3,38 @@
 <header><div class="brand"><b>▶</b> FURU <span>Animation Studio</span></div><nav><button id="setup">環境・API設定</button><a href="/manual.pdf#page=4" target="_blank" rel="noopener">API設定ガイド ↗</a><a href="/manual.pdf" target="_blank" rel="noopener">マニュアル ↗</a></nav></header>
 <main>
 <div class="top"><div><small>01　/　STORYBOARD</small><h1>漫画をアニメに</h1></div><div id="keys">接続確認中</div></div>
+<details id="hardware"><summary id="hwSummary">PC環境を確認しています…</summary>
+<div id="hwRows"></div><p>WSLでローカル生成する際の目安です。VRAMは搭載量で判定します。空きが少ない場合はほかのGPU処理が終わるまでお待ちください。</p><button type="button" id="hwRefresh">再確認</button></details>
 <article id="proposal" hidden><h2>MCPからの提案</h2><p id="summary"></p><button id="accept">反映</button> <button id="decline">見送る</button></article>
 <section class="layout">
-<article><div class="row"><h2>原稿</h2><div><button id="sample" hidden>作例を試す</button> <button id="export">編集データを保存</button></div></div>
-<div id="drop"><div id="blank"><strong>＋</strong><b>漫画を1ページ、ここにドロップ</b><p>PNG・JPG・WebP ／ 画像の貼り付け・編集JSONも可</p></div><canvas hidden></canvas></div>
+<article><div class="row"><h2>原稿</h2><div><button type="button" hidden id="recent">前回の生成設定を開く</button> <button id="sample" hidden>作例を試す</button> <button id="export">編集データを保存</button></div></div>
+<div id="drop"><div id="blank"><strong>＋</strong><b>漫画や資料をまとめてドロップ</b><p>漫画は PNG・JPG・WebP など。指示メモや人物資料も一緒に。未対応ファイルは保留します。</p></div><canvas hidden></canvas></div>
 <p id="tip">原稿を読み込むと、画面上で人物の範囲を指定できます。</p>
+<div id="assets"></div>
+<p id="orderInfo" role="status"></p>
+<label>作り方<select id="method"><option value="auto">おまかせ</option><option value="text">自由入力</option><option value="category">カテゴリ指定</option><option value="manual">手動で作成・編集</option></select></label>
+<fieldset id="direction"><label>ジャンル<select id="genre"><option>日常コメディ</option><option>歴史・古典</option><option>青春</option><option>ファンタジー</option><option>ドラマ</option><option>ホラー・サスペンス</option><option>アクション</option><option>解説</option></select></label>
+<label>構成<select id="format"><option>漫画の読順に沿う</option><option>4コマの起承転結</option><option>ショートアニメ</option><option>音楽を軸にした映像</option></select></label>
 <label>どんなアニメにする？<textarea id="note" rows="3" placeholder="例　テンポのいい日常コメディ。最後は全員の反応を少し長めに。"></textarea></label>
 <label>カット構成<select id="pace"><option value="fast">お手軽 • 4〜6カットを目安にまとめる</option><option value="full">じっくり • 台詞とリアクションを細かく描く</option></select></label>
-<button id="auto" class="primary full">✦　おまかせで絵コンテを作る</button>
+</fieldset><button id="auto" class="primary full">①　シナリオ自動作成</button>
 <p>原稿と指示をOpenAIに送信します。生成は従量課金です。</p></article>
-<article><div class="row"><h2>カット編集</h2><button id="add">＋ カット</button></div>
+<article><h2>シナリオ確認</h2><p id="reviewHint">解析結果を確認し、カットを選んで手直しできます。動画は生成開始を押すまで作りません。</p>
+<fieldset id="editor"><div id="quickRender" hidden></div><div id="lines"></div><div class="row"><h2>カット編集</h2><button id="add">＋ カット</button></div>
 <div id="strip"></div><p id="cost"></p><div id="edit" hidden>
 <div class="row"><b id="num"></b><div><button id="prev">←</button> <button id="next">→</button> <button id="remove">削除</button></div></div>
+<label>カット名<input id="label" maxlength="120"></label>
+<label>テイク番号（シード）<input type="number" min="0" step="1" id="seed"></label>
 <div class="fields"><label>話者<input id="actor"></label><label>声<select id="voice"></select></label><label>秒数<input id="seconds" type="number" min="0.25" max="30" step="0.01"></label></div>
 <label>声の区分<select id="range"><option value="female">女性声</option><option value="male">男性声</option><option value="unknown">要確認</option></select></label>
+<section class="audition" aria-label="声の試聴">
+<div class="auditionHead"><strong id="voiceName">声の試聴</strong>
+<div class="modes"><button id="voiceDemo" type="button" aria-pressed="true">例文</button><button id="listen" type="button" aria-pressed="false">この台詞</button></div></div>
+<div class="transport">
+<button id="playSample" type="button" aria-label="声を試聴"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path id="playIcon" d="M7 4L20 12L7 20Z"/></svg></button>
+<input id="scrub" type="range" aria-label="試聴位置" step=".01" value="0" min="0" max="1" disabled>
+<output id="counter">0:00 / 0:00</output></div>
+<audio id="previewVoice" hidden></audio><p id="voiceHint" role="status"></p></section>
 <label>この話者の声質と話し方<input id="profile" maxlength="160" placeholder="例　澄んだ中高音。落ち着いた速さ"></label>
 <label>画面内の文字（任意）<textarea id="screenText" rows="2" maxlength="65" placeholder="見出しと本文を各32文字まで。字幕とは別に表示します。"></textarea></label>
 <label>台詞・字幕<textarea id="line" rows="2" maxlength="100"></textarea></label>
@@ -27,7 +45,6 @@
 <label><input type="checkbox" id="detail"> 精細モード（このカットの台詞と原画）</label><p>音声で口を動かすカットで使用できます。H3を1280×736で生成します。時間とGPUメモリの消費が増えます。</p>
 <p id="timingHint"></p>
 <label>声の演技<input id="style"></label>
-<button id="listen">この台詞を試聴</button><audio controls id="previewVoice" hidden></audio><p id="voiceHint"></p>
 <details id="refDrop"><summary>人物資料 ・ 自動作成と設定画</summary><p id="refInfo"></p><div id="reference"></div><label><input type="checkbox" id="exclude"> このコマを人物資料から除く</label><button id="clearPortrait" hidden>設定画を外す</button><p>人物資料は原画を描くときに使います。「漫画を直接参照」では元のコマが使われます。</p></details>
 <div id="artpanel" hidden>
 <label>アニメ原画<select id="art"><option value="raw">漫画を直接参照 • 画像APIなし</option><option value="nano">Nano Banana 3 • 作画と色調</option><option value="gpt">GPT Image 2.6 • 人物の芝居</option><option value="duo">併用 • Nano背景＋GPT人物</option><option value="depth">Nano • 深度マップとピント</option><option value="layers">Nano • レイヤー分解と再合成</option><option value="stage">Nano • 手前の物で人物を隠す</option><option value="panorama">併用 • 360度背景＋GPT人物</option></select></label>
@@ -37,6 +54,17 @@
 <label>人物の特徴（複数人は | で区切る）<input id="subject"></label>
 <label>動き・カメラ<textarea id="action" rows="3"></textarea></label>
 <label>動きの再指定（任意）<textarea id="motionAction" rows="2" maxlength="1600" placeholder="原画を変えずにH3の演技だけ変える。空欄なら上の指示を使用。"></textarea></label>
+<details class="sceneAudio"><summary>カット別の音と動き</summary>
+<label>劇伴の相対音量（％）<input id="musicLevel" type="number" min="0" max="100" step="1"></label>
+<label>声の響き<select id="voiceSpace"><option value="dry">自然</option><option value="pa">館内放送</option><option value="drain">こもった反響</option><option value="surround">周囲から響く</option></select></label>
+<fieldset id="seTools"><legend>効果音と環境音</legend><label>環境音<select id="ambience"><option value="">なし</option><option value="rain">雨</option></select></label>
+<label>環境音の音量（％）<input id="ambienceLevel" type="number" min="0" max="200" value="100"></label>
+<div class="seActions"><select id="effect" aria-label="追加する効果音"></select><button id="addFx" type="button">＋ 追加</button></div>
+<p>位置はカット先頭を0％、終わりを100％として指定。左右は左 −100、中央 0、右 100。各音の音量は0〜200％です。</p>
+<p id="oldFx" hidden>以前の自動タイミングを使用中です。編集すると下の位置に切り替わります。</p>
+<div id="fxList"></div><div class="seActions"><button type="button" id="guessFx">動きから選び直す</button><button type="button" id="clearFx">すべて外す</button></div></fieldset>
+<label>無言・別録りの動作<select id="animation"><option value="auto">標準（自動検査）</option><option value="action">短い動作（描き直し原画・要動画確認）</option></select></label>
+</details>
 <div class="row"><button id="change">この映像を別テイクに</button><button id="try">このカットだけ試す</button></div>
 </div>
 <div id="empty"><b>ここにカットが並びます</b><p>おまかせで構成を決めるか、原稿をドラッグして手動でカットを作ります。</p></div>
@@ -44,27 +72,34 @@
 <label>書き出し画質<select id="quality"><option value="anime1080">フルHD 1080p ・ AnimeSharpV2</option><option value="preview720">軽量 720p ・ 通常拡大</option></select></label>
 <p>フルHDは「環境・API設定」でAnimeSharpV2を導入してください。字幕とタイトルは高画質化の後に合成します。</p>
 <label><input type="checkbox" id="stable" checked> 線と色のちらつきを抑える</label>
-<div class="toggles"><label><input type="checkbox" id="bgm" checked> BGM</label><label><input type="checkbox" id="subs" checked> 字幕</label><label><input type="checkbox" id="three"> 立体タイトル</label></div>
-<fieldset class="credits"><legend>タイトルとクレジット</legend>
+<label><input id="seEnabled" type="checkbox" checked> SE（効果音・環境音）</label><p id="seStatus"></p>
+<div class="toggles"><label><input type="checkbox" id="bgm"  checked> BGM</label><label><input type="checkbox" id="subs" checked> 字幕</label><label><input type="checkbox" id="three"> 立体タイトル</label></div>
+<fieldset class="credits"><legend>動画の冒頭　タイトルと作者名</legend>
 <label><input id="showTitle" type="checkbox" checked> タイトルを表示</label>
 <input id="title" aria-label="タイトル" placeholder="作品のタイトル" maxlength="72">
 <label><input id="showAuthor" type="checkbox" checked> 作者名を表示</label>
 <input id="author" aria-label="作者名" maxlength="72" placeholder="作者名を入力">
-<p>冒頭とサムネイルの左上に表示します。作者名はタイトルの下に入ります。</p>
-<label><input id="showWatermark" type="checkbox" checked> 最後の右下に透かしを表示</label>
-<input id="watermark" aria-label="透かし" value="FURU Animation Studio" placeholder="空欄で非表示" maxlength="72">
+<p>タイトルと作者名はサムネイルにも入ります。動画の位置と表示時間は「詳細調整」で変更できます。</p></fieldset>
+<fieldset class="credits"><legend>動画の最後　ウォーターマーク</legend><p id="markHint"></p>
+<label><input id="showWatermark" type="checkbox" checked> 動画の最後にウォーターマークを表示</label>
+<input id="watermark" aria-label="動画末尾のウォーターマーク" value="FURU Animation Studio" placeholder="空欄で非表示" maxlength="72">
 </fieldset>
 <fieldset class="credits"><legend>サムネイル PNG</legend>
 <label>使うカット<select id="thumbnailCut"><option value="1">カット 1</option></select></label>
-<label><input type="checkbox" id="showFooter" checked> 下部に2行の説明を表示</label>
-<input id="footer1" aria-label="説明 1行目" placeholder="1行目　作品の紹介やURL" maxlength="100">
-<input id="footer2" aria-label="説明 2行目" placeholder="2行目　制作情報" maxlength="100" value="FURU Animation Studio">
-<p>空欄の行は表示されません。MP4と一緒に保存できます。</p>
+<label><input type="checkbox" id="showFooter" checked> サムネイル画像だけに説明文を表示</label>
+<input id="footer1" aria-label="サムネイルの説明 1行目" placeholder="1行目　作品の紹介やURL" maxlength="100">
+<input id="footer2" aria-label="サムネイルの説明 2行目" placeholder="2行目　制作情報" maxlength="100" value="FURU Animation Studio">
+<button type="button" id="copyMark">動画末尾の文言を2行目にコピー</button>
+<p>画像下部に最大2行。空欄は省きます。コピー後は個別に編集できます。動画には入りません。</p>
 </fieldset>
-<button class="primary full" id="make">▶　アニメを書き出す</button><p>台詞と演技指示はGemini、映像とBGMはPCで生成します。</p>
-</article></section>
+<details id="fine"><summary>詳細調整　音声・字幕・クレジット・圧縮</summary>
+<p>変更は動画に反映します。大きさと余白は720p基準です。立体タイトルの文字演出はBlender側で固定です。</p>
+<div id="finishFields"></div><button id="finishReset" type="button">詳細調整を初期値に戻す</button>
+</details>
+<div id="normalRender"><div id="renderAction"><button class="primary full" id="make" aria-describedby="renderCost">動画作成</button><p id="renderCost">押すと原稿・台詞・指示を使用するAPI（OpenAI・Gemini）に送信し、従量課金の生成を開始します。映像とBGMはPCで生成します。</p></div></div>
+</fieldset></article></section>
 <article id="result" hidden><div class="row"><h2 id="step" aria-live="polite"></h2><a id="saveThumb" hidden download="thumbnail.png">サムネイルを保存 ↓</a><a id="save" hidden download="anime.mp4">MP4を保存 ↓</a></div><progress id="busy"></progress><video controls hidden playsinline></video><p id="where"></p></article>
-<footer>FURU ANIMATION STUDIO　/　0.1.0 <span>1 PAGE　 ·　 1080p / 720p　 ·　 24 fps</span></footer>
+<footer>FURU ANIMATION STUDIO　/　1.0.0 <span>MULTI PAGE　 ·　 1080p / 720p　 ·　 24 fps</span></footer>
 </main>
 <dialog><div class="row"><h2>環境・API設定</h2><button id="close">閉じる</button></div>
 <p id="mode"></p><div id="form"><label>OpenAI API キー<input type="password" id="oa" autocomplete="off"></label><label>Gemini API キー<input type="password" id="gm" autocomplete="off"></label>

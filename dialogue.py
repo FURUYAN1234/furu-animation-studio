@@ -16,11 +16,12 @@ def driven(s,wav,frames,offset):
     if not re.fullmatch('[0-9a-f]{64}',art):raise ValueError('原画IDが不正です')
     data=(CACHE/'art'/(art+'.png')).read_bytes()
     motion=(s.get('motionAction') or '').strip() or s['action']
-    key=digest('talkHD2' if s.get('detail') else 'talk1',hashlib.sha256(data).hexdigest(),motion,s['subject'],s['line'],s['seed'],s['audio'],offset,frames)
+    action=wav is None
+    key=digest('action2',hashlib.sha256(data).hexdigest(),motion,s['subject'],s['seed'],frames,bool(s.get('detail'))) if action else digest('talkHD2' if s.get('detail') else 'talk1',hashlib.sha256(data).hexdigest(),motion,s['subject'],s['line'],s['seed'],s['audio'],offset,frames)
     pic='furu_'+key+'.png'
     sound='furu_'+key+'.wav'
     dst=OUTPUT.parent/'input'/sound
-    if not dst.is_file():
+    if not action and not dst.is_file():
         tmp=dst.with_suffix('.part.wav')
         subprocess.run(['ffmpeg','-nostdin','-loglevel','error','-y','-i',str(wav),'-af',f'aresample=48000,adelay={round(offset*1000)}:all=1,apad','-t',str(length/24+.25),'-ac','2',str(tmp)],check=True)
         tmp.replace(dst)
@@ -30,6 +31,8 @@ def driven(s,wav,frames,offset):
        'A continuous Japanese cel anime shot, acting immediately. '+motion+
        ' The sole speaker is '+speaker+'. Precise Japanese lip movements driven by the provided voice. Lips meet in the pauses and stay closed after the last syllable. Other faces are listening silently. Natural small acting gestures. Both pupils aligned, consistent line weight, hair and eye color. Preserve the original framing. No text, no cuts.\n'
        'overall_soundscape: One clean Japanese voice says 「'+s['line']+'」.\nnon_diegetic_music: None.')
+    if action:
+        prompt=prompt.split(' The sole speaker is ')[0]+' Continuous physical motion from frame one, with full body weight and follow-through. Faces stay on model. No spoken lines, no lip syncing, no typography, no cuts.\noverall_soundscape: Ambient only.\nnon_diegetic_music: None.'
     base=json.loads((ROOT/'h3.json').read_text())
     g={i:base[i] for i in ['127','128','119','120','123','124','161','92','165']}
     g['165']['inputs']['image']=pic
@@ -43,4 +46,7 @@ def driven(s,wav,frames,offset):
      '14':node('CreateVideo',images=['12',0],fps=24,audio=['17',1]),
      '16':node('LoadAudio',audio=sound),
      '17':node('VRGDG_MiniMaxH3AudioDrive',av_latent=['6',1],source_audio=['16',0],audio_vae=['120',0])})
+    if action:
+        g['11']['inputs']['latent_image']=['6',1]
+        del g['14']['inputs']['audio'],g['16'],g['17'],g['120']
     return key,g,(pic,data)

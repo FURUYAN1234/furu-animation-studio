@@ -11,17 +11,21 @@ def ff(*args):
 def timestamp(t):
     c=round(t*100)
     return f'{c//360000}:{c//6000%60:02}:{c//100%60:02}.{c%100:02}'
-def subtitle(path,line,start,end):
-    words=textwrap.wrap(re.sub(r'[\\{}]+','',line),24)
+from finish import color,options,mix
+def subtitle(path,line,start,end,o=None):
+    o=o or options({})
+    size=o['captionSize']
+    align=8 if o['captionPosition']=='top' else 2
+    words=textwrap.wrap(re.sub(r'[\\{}]+','',line),min(o['captionChars'],int(1160/size)))
     with path.open('w') as f:
-        f.write("""[Script Info]
+        f.write(f"""[Script Info]
 ScriptType: v4.00+
 PlayResX: 1280
 PlayResY: 720
 WrapStyle: 2
 [V4+ Styles]
 Format: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,Bold,Italic,Underline,StrikeOut,ScaleX,ScaleY,Spacing,Angle,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding
-Style: Dialogue,Noto Sans CJK JP,43,&H00FFFFFF,&H00FFFFFF,&H001F1422,&H70000000,-1,0,0,0,100,100,0,0,1,3,2,2,38,38,36,1
+Style: Dialogue,Noto Sans CJK JP,{size},&H00{color(o['captionColor'])},&H00FFFFFF,&H001F1422,&H70000000,-1,0,0,0,100,100,0,0,1,{o['captionBorder']},2,{align},38,38,{o['captionMargin']},1
 [Events]
 Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text
 """)
@@ -38,13 +42,19 @@ def marks(path,p,at,t,total):
         style=rf'{{\an{anchor}\pos({x},{y})\fs{font}\bord2.5\shad1.3\1c&H{color}&\3c&H241B17&\fad(0,{min(230,int((b-a)*500)) if end<=at+t+.001 else 0})}}'
         with path.open('a') as f:
             f.write(f'Dialogue: 1,{timestamp(a)},{timestamp(b)},Dialogue,,0,0,0,,{style}{text}\n')
+    o=options(p)
+    right=o['creditSide']=='right' and not p.get('blender')
+    left=o['markSide']=='left'
+    credit=min(o['creditTime'],total)
     title=p.get('showTitle',True) and str(p.get('title') or '').strip()
     if title and not p.get('blender'):
-        label(title,0,min(3.7,total),7,38,23,60,'E7FBFF')
+        label(title,0,credit,9 if right else 7,1242 if right else 38,23,o['titleSize'],color(o['titleColor']))
     if p.get('showAuthor',True):
-        label(p.get('author',''),0,min(3.7,total),7,42, (222 if p.get('blender') else 90) if title else 28,36,'83DEFF')
+        label(p.get('author',''),0,credit,9 if right else 7,1238 if right else 42, (222 if p.get('blender') else 30+o['titleSize']) if title else 28,o['authorSize'],color(o['authorColor']))
+    card=(p.get('shots') or [{}])[-1].get('endCard')
+    if card:label(card,max(0,total-1.05),total,5,640,360,62,'FFFFFF')
     if p.get('showWatermark',True):
-        label(p.get('watermark','FURU Animation Studio'),max(0,total-2.15),total,3,1243,692,25,'FFFFFF')
+        label(p.get('watermark','FURU Animation Studio'),max(0,total-o['markTime']),total,1 if left else 3,37 if left else 1243,692,o['markSize'],color(o['markColor']))
 
 
 def enhanced(src,label):
@@ -91,9 +101,10 @@ def movie(p,d):
     project=d/'project.json'
     if project.exists():
         saved=json.loads(project.read_text())
-        for key in ('title','author','showTitle','showAuthor','showWatermark','watermark','showFooter','footer1','footer2','thumbnailCut'):
+        for key in ('title','author','showTitle','showAuthor','showWatermark','watermark','showFooter','footer1','footer2','thumbnailCut','finish'):
             if key in saved:p[key]=saved[key]
     (d/'render-input.json').write_text(json.dumps(p,ensure_ascii=False))
+    o=options(p)
     hd=p.get('quality')=='anime1080'
     W,H=(1920,1080) if hd else (1280,720)
     if hd:
@@ -102,23 +113,44 @@ def movie(p,d):
     music=p.get('music','').strip()
     if music:
         report(stage='ACE-Step • BGM')
-        k=digest('music-v1',music)
-        if music==DEFAULT_MUSIC and (CACHE/'score-test.job').exists(): k='score-test'
-        bgm=render(k,score(music,k))
+        values=(o['musicLength'],o['musicSeed'],o['bpm'])
+        default=values==(32,13579,118)
+        k=digest('music-v1',music) if default else digest('music-v2',music,*values)
+        if default and music==DEFAULT_MUSIC and (CACHE/'score-test.job').exists(): k='score-test'
+        scale=shots[0].get('musicKey')
+        if scale:
+            if not re.fullmatch(r'[A-G](?:#|b)? (?:minor|major)',scale):raise ValueError('調を確認してください')
+            k=digest('music-v3',music,*values,scale)
+        g=score(music,k,*values)
+        if scale:g['2']['inputs']['keyscale']=scale
+        bgm=render(k,g)
     parts=[];warnings=[];sources=[]
     for i,s in enumerate(shots):
         report(stage=f'H3 • カット {i+1} / {len(shots)}',job='')
         wav=CACHE/(s['audio']+'.wav') if s.get('audio') else None
+        if wav and o['voiceRate']!=100:
+            new_id=digest('tempo',s['audio'],o['voiceRate'])
+            changed=CACHE/(new_id+'.wav')
+            if not changed.is_file():
+                tmp=d/(new_id+'.wav')
+                ff('-i',wav,'-af','atempo='+str(o['voiceRate']/100),tmp)
+                tmp.replace(changed)
+            wav=changed
+            s={**s,'audio':new_id}
         voice=duration(wav) if wav else 0
         frames,offset=timing(s,voice)
         t=frames/24
         sync=bool(wav and s.get('keyframe') and s.get('speechMode','drive')=='drive')
-        args=driven(s,wav,frames,offset) if sync else prepare(d/'page',s,max(5,math.ceil(t)))
+        action=not sync and s.get('animation')=='action' and s.get('keyframe')
+        args=driven(s,wav,frames,offset) if sync else driven(s,None,frames,0) if action else prepare(d/'page',s,max(5,math.ceil(t)))
         moviefile=render(*args)
         reports=sorted((OUTPUT/'h3_long_video/FURU_Animation').glob(args[0]+'*/manifest.json'),key=lambda f:f.stat().st_mtime)
         try:verdict=json.loads(reports[-1].read_text()).get('status','unknown')
         except (OSError,IndexError,ValueError):verdict='unknown'
-        if sync:
+        if action:
+            warnings.append(str(i+1)+'（動作・目視確認）')
+            report(audit='人物と物の動きを再生して確認してください。')
+        elif sync:
             warnings.append(str(i+1)+'（音声駆動・目視確認）')
             report(audit='音声駆動は口の動きと顔を再生して確認してください。')
         elif (CACHE/(args[0]+'.review.json')).is_file():
@@ -139,12 +171,20 @@ def movie(p,d):
         filt=f'setpts={max(1,t/duration(moviefile))}*PTS,fps=24,scale={W}:{H}:force_original_aspect_ratio=increase:flags=lanczos,crop={W}:{H},setsar=1'
         ass=d/f'line{i}.ass'
         line=s['line'] if p.get('subtitles',True) else ''
-        subtitle(ass,line,max(0,offset-.07),min(t,voice+offset+.13) if voice else t-.12)
+        subtitle(ass,line,max(0,offset-o['captionLead']),min(t,voice+offset+o['captionTail']) if voice else t-.12,o)
         marks(ass,p,starts[i],t,total)
         from credits import message,cover
         message(ass,s,t,starts[i],timestamp)
         if i==min(len(shots),max(1,p.get('thumbnailCut',1)))-1:
             cover(d,p,moviefile,ff,subtitle,ROOT,W,H)
+        if i==len(sources)-1 and s.get('endCard'):
+            filt+=f',fade=t=out:st={max(0,t-1.22)}:d=0.45'
+        volume,delay=o['voiceGain']/100,round(offset*1000)
+        if s.get('events') or s.get('ambience') or s.get('fx') or s.get('voiceSpace','dry')!='dry':
+            from sound import soundtrack
+            mixfile=d/f'audio{i}.wav'
+            soundtrack({**s,'seEnabled':p.get('seEnabled',True)},wav,t,offset,volume,mixfile)
+            wav,volume,delay=mixfile,1,0
         filt+=',ass='+str(ass.relative_to(ROOT))
         aux=['-i',wav] if wav else ['-f','lavfi','-i','anullsrc=r=48000:cl=stereo']
         extra=[];layers=[];stream='scene'
@@ -165,16 +205,16 @@ def movie(p,d):
                 chain.append(f'[{stream}]ass='+filt.split(',ass=')[1]+'[subbed]');stream='subbed'
             video=[*extra,'-filter_complex',';'.join(chain),'-map',f'[{stream}]','-map','1:a']
         else:video=['-map','0:v','-map','1:a','-vf',filt]
-        ff('-i',moviefile,*aux,*video,'-af',f'aresample=48000,adelay={round(offset*1000)}:all=1,apad','-ac',2,'-t',t,'-c:v','libx264','-threads',4,'-preset','fast','-crf',17,'-pix_fmt','yuv420p','-c:a','pcm_s16le','-f','matroska',part.with_suffix('.mkv'))
+        ff('-i',moviefile,*aux,*video,'-af',f"aresample=48000,volume={volume},adelay={delay}:all=1,apad",'-ac',2,'-t',t,'-c:v','libx264','-threads',4,'-preset',o['preset'],'-crf',o['crf'],'-pix_fmt','yuv420p','-c:a','pcm_s16le','-f','matroska',part.with_suffix('.mkv'))
         parts.append(f"file 'cut{i}.mkv'\n")
     report(stage='音声ミックス・MP4書き出し',job='')
     (d/'parts').write_text(''.join(parts))
     ff('-f','concat','-safe','1','-i',d/'parts','-c','copy',d/'joined.mkv')
     length=duration(d/'joined.mkv')
-    extra=['-stream_loop','-1','-i',bgm,'-filter_complex',f'[1:a]volume=0.12,afade=t=out:st={max(0,length-1.4)}:d=1.4[b];[0:a][b]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.95[m]','-map','0:v','-map','[m]'] if music else ['-map','0:v','-map','0:a']
+    extra=['-stream_loop','-1','-i',bgm,'-filter_complex',mix(o,length,[(at,s.get('musicLevel',100)) for at,s in zip(starts,shots)]),'-map','0:v','-map','[m]'] if music else ['-map','0:v','-map','0:a']
     dest=OUTPUT/'FURU_Animation'/d.name/'anime.mp4'
     dest.parent.mkdir(parents=True,exist_ok=True)
-    ff('-i',d/'joined.mkv',*extra,'-c:v','copy','-c:a','aac','-b:a','192k','-movflags','+faststart',dest)
+    ff('-i',d/'joined.mkv',*extra,'-c:v','copy','-c:a','aac','-b:a',o['audioKbps']+'k','-movflags','+faststart',dest)
     if abs(duration(dest)-length)>.25:raise ValueError('書き出しの長さを確認できません')
     if cmd('ffprobe','-v','error','-select_streams','v:0','-show_entries','stream=width,height','-of','csv=p=0',dest).strip()!=f'{W},{H}':raise ValueError('出力解像度を確認してください')
     shutil.copyfile(d/'thumbnail.png',dest.with_name('thumbnail.png'))

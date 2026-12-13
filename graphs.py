@@ -7,10 +7,10 @@ ACE='ace_step_1.5_turbo_aio.safetensors'
 DEFAULT_MUSIC='instrumental Japanese anime comedy underscore, pizzicato strings, light brushed snare, muted marimba, playful bass, short pauses, gentle mischievous resolution, clean studio mix, no vocals'
 def node(kind,**inputs):
     return dict(class_type=kind,inputs=inputs)
-def score(tag,prefix,seconds=32,seed=13579):
+def score(tag,prefix,seconds=32,seed=13579,bpm=118):
     return {
       '1':node('CheckpointLoaderSimple',ckpt_name=ACE),
-      '2':node('TextEncodeAceStepAudio1.5',clip=['1',1],tags=tag,lyrics='[Instrumental]',seed=seed,bpm=118,duration=seconds,timesignature='4',language='en',keyscale='C major',generate_audio_codes=True,cfg_scale=2.,temperature=0.85,top_p=0.9,top_k=0,min_p=0.),
+      '2':node('TextEncodeAceStepAudio1.5',clip=['1',1],tags=tag,lyrics='[Instrumental]',seed=seed,bpm=bpm,duration=seconds,timesignature='4',language='en',keyscale='C major',generate_audio_codes=True,cfg_scale=2.,temperature=0.85,top_p=0.9,top_k=0,min_p=0.),
       '3':node('ConditioningZeroOut',conditioning=['2',0]),
       '4':node('EmptyAceStep1.5LatentAudio',seconds=seconds,batch_size=1),
       '5':node('ModelSamplingAuraFlow',model=['1',0],shift=3.),

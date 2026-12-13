@@ -26,15 +26,31 @@ def inspect(m):
     status='配置済み' if f.is_file() and f.stat().st_size==m['size'] else 'サイズ不一致' if f.exists() else '未導入'
     if m['group']=='Blender' and blender():status='配置済み'
     return dict(m,status=status,partial=part.stat().st_size if part.exists() else 0)
+import studio_runtime as rt
+from graphs import score
+def ace_nodes():
+    return {x['class_type'] for x in score('','').values()}
+def required_nodes():
+    return ({n['class_type'] for n in json.loads((ROOT/'h3.json').read_text()).values()}
+            | ace_nodes() | {v for types in rt.NODES.values() for v in types}
+            | {'LoadAudio','MiniMaxH3ImageToVideo','BasicGuider','RandomNoise','SamplerCustomAdvanced','VAEDecode','CreateVideo'})
 def inventory():
     nodes=set()
     try:
-        r=requests.get('http://127.0.0.1:8188/object_info',timeout=8,allow_redirects=False)
-        if r.ok:nodes=set(r.json())
+        with requests.Session() as s:
+            s.trust_env=False
+            r=s.get('http://127.0.0.1:8188/object_info',timeout=8,allow_redirects=False)
+            if r.status_code==200 and isinstance(r.json(),dict):nodes=set(r.json())
     except (ValueError,requests.RequestException):pass
-    required={n['class_type'] for n in json.loads((ROOT/'h3.json').read_text()).values()}
-    required.update(['VRGDG_MiniMaxH3AudioDrive','LoadAudio','MiniMaxH3ImageToVideo','BasicGuider','RandomNoise','SamplerCustomAdvanced','VAEDecode','CreateVideo','TextEncodeAceStepAudio1.5','EmptyAceStep1.5LatentAudio','SaveAudioMP3','ModelSamplingAuraFlow'])
-    return dict(items=list(map(inspect,CAT)),folder=str(BASE),free=shutil.disk_usage(BASE).free if BASE.is_dir() else 0,online=bool(nodes),missing=sorted(required-nodes),tools=[x for x in ['ffmpeg','ffprobe'] if not shutil.which(x)])
+    req=required_nodes()
+    import hardware
+    items=list(map(inspect,CAT))
+    free=rt.disk(BASE)
+    runtime=rt.status(HOME,nodes)
+    return dict(items=items,folder=str(BASE),free=free,online=bool(nodes),
+                hardware=hardware.report(items,free,runtime),
+                missing=sorted(req-nodes),live=sorted(req&nodes),runtime=runtime,
+                tools=[x for x in ['ffmpeg','ffprobe'] if not shutil.which(x)])
 def source(url,start):
     for _ in range(8):
         u=urlparse(url)
@@ -91,7 +107,33 @@ def install(m,tick,fetch=source):
     if not existing:
         tick('配置中',size,0);os.link(part,f);part.unlink()
     tick('検証済み',size,0)
+def missing_defaults(items):
+    required=[m for m in items if m['group'] in ('H3','ACE','AnimeSharpV2')]
+    if any(m['status']=='サイズ不一致' for m in required):
+        raise ValueError('サイズの異なる既存モデルがあります。上書きせず保留します。環境・API設定を確認してください。')
+    return [m for m in required if m['status']=='未導入']
+
 def run(group):
+    if group not in ('Studio','Runtime','Music','Start'):return models(group)
+    view=inventory()
+    if group=='Start':
+        if view['online']:return emit(stage='ComfyUI 接続済み')
+        return rt.start(HOME,required_nodes() if not view['runtime']['absent'] else ace_nodes(),emit,check)
+    want=missing_defaults(view['items']) if group=='Studio' else [x for x in view['items'] if x['group']=='ACE'] if group=='Music' else []
+    if any(m['status']=='サイズ不一致' for m in want):raise ValueError('サイズの異なる既存モデルを保持しました')
+    need=sum(max(0,m['size']-m['partial']) for m in want if m['status']=='未導入')
+    rt.prepare(HOME,emit,check,view,group!='Music',need)
+    if group=='Studio':models('Required')
+    elif group=='Music':models('ACE')
+    check()
+    required=ace_nodes() if group=='Music' else required_nodes()
+    if not view['online'] and rt.status(HOME)['managed']:return rt.start(HOME,required,emit,check)
+    current=inventory()
+    if not current['online']:return emit(stage='配置済み。既存のComfyUIを起動してください',size=0,count=0)
+    if required-set(current['live']):return emit(stage='配置後に既存のComfyUIの再起動が必要です。不足 '+', '.join(sorted(required-set(current['live']))),size=0,count=0)
+    emit(stage='導入・ノード確認済み',size=0,count=0)
+
+def models(group):
     global BASE
     if group=='Blender':
         if blender():
@@ -103,7 +145,12 @@ def run(group):
     if not BASE.is_dir():raise ValueError('ComfyUI の models フォルダーが見つかりません')
     with (BASE/'.furu-install.lock').open('a') as lock:
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-        items=[inspect(m) for m in CAT if m['group']==group]
+        if group=='Required':
+            items=missing_defaults([inspect(m) for m in CAT if m['group']!='Blender'])
+            if not items:
+                emit(stage='導入済み');return
+        else:
+            items=[inspect(m) for m in CAT if m['group']==group]
         if not items:raise ValueError('対象がありません')
         need=sum(max(0,m['size']-m['partial']) for m in items if m['status']=='未導入')
         if shutil.disk_usage(BASE).free<need+(3 if group=="Blender" else 1)*1024**3:raise ValueError('空き容量が不足しています。余裕を1GB以上確保してください')

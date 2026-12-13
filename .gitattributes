@@ -1,6 +1,7 @@
 * text=auto eol=lf
 *.cmd text eol=crlf
 *.pdf binary
+*.zip binary
 custom_nodes/** -text
 *.json -text
 LICENSE* -text

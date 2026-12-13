@@ -1,4 +1,4 @@
 interface:
   display_name: "FURU Animation Studio"
-  short_description: "漫画1ページを絵コンテにして、台詞と劇伴のあるアニメを制作する"
-  default_prompt: "Use $furu-animation-studio to plan an anime scene from the supplied manga page."
+  short_description: "漫画とひと言の演出希望から、複数ページ対応の台本と音声付きアニメを作ります"
+  default_prompt: "$furu-animation-studio で、この漫画をテンポよくアニメ化して。台本を先に見せて。"
