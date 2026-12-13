@@ -169,7 +169,7 @@ In Thumbnail PNG, choose the shot. Its first frame carries the same title and au
 
 ## The City Remembers Voices (sample film) / 作例　街が、声を覚える。
 
-<p><a href="https://www.youtube.com/watch?v=ZAGqyrKSq_s"><img src="https://i.ytimg.com/vi/ZAGqyrKSq_s/mqdefault.jpg" width="320" alt="YouTube thumbnail for The City Remembers Voices / 『街が、声を覚える。』のYouTubeサムネイル"><br>▶ Watch the full animated horror short The City Remembers Voices on YouTube (67.5 seconds, by FURU) / 短編ホラーアニメ『街が、声を覚える。』本編をYouTubeで観る（67.5秒・作／FURU）</a></p>
+<p><a href="https://www.youtube.com/watch?v=ZAGqyrKSq_s"><img src="assets/guide/the-city-remembers-voices-youtube.png" alt="YouTube thumbnail for The City Remembers Voices / 『街が、声を覚える。』のYouTubeサムネイル"><br>▶ Watch the full animated horror short The City Remembers Voices on YouTube (67.5 seconds, by FURU) / 短編ホラーアニメ『街が、声を覚える。』本編をYouTubeで観る（67.5秒・作／FURU）</a></p>
 
 [▶ Watch the full animated horror short The City Remembers Voices on X (67.5 seconds, by FURU) / 短編ホラーアニメ『街が、声を覚える。』本編をXで観る（67.5秒・作／FURU）](https://x.com/FURUYAN123456/status/2132059499527590116)
 
