@@ -1,186 +1,192 @@
 # FURU Animation Studio
 
-[![FURU Animation Studio 全機能ガイドを YouTube で再生](assets/guide/animation-guide.png)](https://www.youtube.com/watch?v=WMRwHJHddio)
+[![Play the FURU Animation Studio video guide on YouTube / FURU Animation Studio 全機能ガイドを YouTube で再生](assets/guide/animation-guide.png)](https://www.youtube.com/watch?v=WMRwHJHddio)
 
-[▶ 全機能ガイドを再生](https://www.youtube.com/watch?v=WMRwHJHddio)　·　[画像付きの導入ガイドを読む（note）](https://note.com/happy_duck780/n/nf9a11835069c)
+**▶ Watch the full guide / 全機能ガイドを再生**　·　[Read the illustrated setup guide on note / 画像付きの導入ガイドを読む（note）](https://note.com/happy_duck780/n/nf9a11835069c)
 
-上の画像をクリックすると、ナレーション付きの解説が始まります。[原稿の読み込みから見る](https://www.youtube.com/watch?v=WMRwHJHddio&t=89s)　·　[声と音の調整から見る](https://www.youtube.com/watch?v=WMRwHJHddio&t=161s)　·　[完成作例を続けて見る](https://www.youtube.com/watch?v=WMRwHJHddio&t=328s)
+Select the image above to play the narrated guide. / 上の画像をクリックすると、ナレーション付きの解説が始まります。
 
-漫画の表紙・扉絵・本文を読み込み、シナリオ、芝居、声、劇伴、効果音を編集してアニメを書き出すWindows向けのローカルアプリです。1〜24ページ、合計24カットまで。台詞の多い長編は場面ごとに分けてください。
+<p><a href="https://www.youtube.com/watch?v=WMRwHJHddio&amp;t=89s"><img src="assets/guide/scene-07.jpg" width="200" alt="Importing the cover and pages / 表紙と本文の読み込み"><br>▶ Start at importing the source pages / 原稿の読み込みから見る</a></p>
 
-[技術解説](TECHNICAL-JA.md) ・ [Technical paper](TECHNICAL-EN.md) ・ [操作マニュアル](manual.pdf) ・ [API設定ガイド（PDFの４ページ目）](manual.pdf#page=4) ・ [導入と詳細調整](SETUP-AND-EDITING.md)
+<p><a href="https://www.youtube.com/watch?v=WMRwHJHddio&amp;t=161s"><img src="assets/guide/scene-13.jpg" width="200" alt="Voice previews and acting settings / 登場人物の声と演技設定"><br>▶ Start at adjusting voices and audio / 声と音の調整から見る</a></p>
 
-音楽生成　[ACE Music](https://acemusic.ai) v1 Flash ・ [利用規約](LICENSE-ACE-Music.txt)
+<p><a href="https://www.youtube.com/watch?v=WMRwHJHddio&amp;t=328s"><img src="https://i.ytimg.com/vi/WMRwHJHddio/mqdefault.jpg" width="200" alt="FURU Animation Studio video guide / FURU Animation Studio 全機能ガイド"><br>▶ Jump to the finished example / 完成作例を続けて見る</a></p>
 
-## 原稿を入れたら、ボタンは2つ
+Import a manga cover, title page, and story pages into this local Windows app. Edit the script, acting, voices, score, and sound effects, then export an animated video. Projects support 1–24 pages and up to 24 shots in total. Split longer, dialogue-heavy works into scenes. / 漫画の表紙・扉絵・本文を読み込み、シナリオ、芝居、声、劇伴、効果音を編集してアニメを書き出すWindows向けのローカルアプリです。1〜24ページ、合計24カットまで。台詞の多い長編は場面ごとに分けてください。
 
-1. **シナリオ自動作成**　「おまかせ」を選び、表紙と本文をまとめてドロップします。このボタンで原稿をOpenAIに送り、読順、話者、台詞、演技、動き、声、間、BGM、SE、字幕、画質、クレジットを設定します。ここでは動画を作りません。
-2. **動画作成**　シナリオ欄の上にあるボタンで開始します。おまかせではこの操作で原稿や台詞を必要なAPIに送り、生成料金が発生します。初回の環境準備とAPI登録は先に済ませてください。
+[Technical explanation (Japanese) / 技術解説](TECHNICAL-JA.md) · [Technical paper (English) / 技術論文（英語）](TECHNICAL-EN.md) · [User manual / 操作マニュアル](manual.pdf) · [API setup guide (PDF page 4) / API設定ガイド（PDFの４ページ目）](manual.pdf#page=4) · [Setup and advanced editing / 導入と詳細調整](SETUP-AND-EDITING.md)
 
-カットを選ぶと、候補からの選択や自由入力で変更できます。例として、同じ登場人物の声をまとめて変更し、最後の一言だけ間を少し延ばせます。「シナリオを作り直す」は編集済みカットを置き換えるため、今の状態を残すときは先に編集データを保存します。題名や著者名が読み取れなければ非表示で進みます。チェックを入れると手入力できます。
+Music generation / 音楽生成　[ACE Music](https://acemusic.ai) v1 Flash · [Terms of use / 利用規約](LICENSE-ACE-Music.txt)
 
-![おまかせでシナリオを作成する](assets/guide/scene-08.jpg)
+## Two buttons after importing your pages / 原稿を入れたら、ボタンは2つ
 
-![カットごとに台詞や演出を見直す](assets/guide/scene-10.jpg)
+1. **Generate Storyboard**. Choose Automatic and drop the cover and story pages together. This sends the pages to OpenAI to set reading order, speakers, lines, acting, motion, voices, pauses, background music, sound effects, subtitles, quality, and credits. This step prepares the plan. / **シナリオ自動作成**　「おまかせ」を選び、表紙と本文をまとめてドロップします。このボタンで原稿をOpenAIに送り、読順、話者、台詞、演技、動き、声、間、BGM、SE、字幕、画質、クレジットを設定します。ここでは動画を作りません。
+2. **Create Video**. Use the button above the storyboard. In Automatic mode, this sends the pages and lines to the services required for generation and incurs generation charges. Complete the initial setup and API configuration first. / **動画作成**　シナリオ欄の上にあるボタンで開始します。おまかせではこの操作で原稿や台詞を必要なAPIに送り、生成料金が発生します。初回の環境準備とAPI登録は先に済ませてください。
 
-## PC環境の目安
+Select a shot to choose an option or type your own direction. For example, change a character's voice across all shots, then extend the pause on their final line. Regenerate Storyboard replaces edited shots, so save the editable project first if you want to keep your work. If the app cannot read the title or author, it leaves that field hidden. Enable its checkbox to enter it manually. / カットを選ぶと、候補からの選択や自由入力で変更できます。例として、同じ登場人物の声をまとめて変更し、最後の一言だけ間を少し延ばせます。「シナリオを作り直す」は編集済みカットを置き換えるため、今の状態を残すときは先に編集データを保存します。題名や著者名が読み取れなければ非表示で進みます。チェックを入れると手入力できます。
 
-起動バッチとアプリの「PC環境」で項目別に確認できます。数値はWSLに割り当てた資源と保存先を基にした目安で、生成時間や動作の保証はありません。
+![Generate a storyboard in Automatic mode / おまかせでシナリオを作成する](assets/guide/scene-08.jpg)
 
-|項目|普通の目安|快適の目安|
+![Review the lines and direction for each shot / カットごとに台詞や演出を見直す](assets/guide/scene-10.jpg)
+
+## PC requirements / PC環境の目安
+
+Check each item in the launcher and the app's PC Environment panel. These are estimates based on the resources assigned to WSL and the storage location. Render times and performance vary. / 起動バッチとアプリの「PC環境」で項目別に確認できます。数値はWSLに割り当てた資源と保存先を基にした目安で、生成時間や動作の保証はありません。
+
+| Item / 項目 | Typical / 普通の目安 | Recommended / 快適の目安 |
 |---|---:|---:|
-|CPU（論理スレッド）|4|8以上|
-|メモリ|32 GiB|64 GiB以上|
-|ビデオカード|WSLから認識できるNVIDIA GPU|同左|
-|VRAM搭載量|12 GiB|16 GiB以上|
-|導入後に残す空き容量|20 GiB|60 GiB以上|
+| CPU (logical threads) / CPU（論理スレッド） | 4 | 8 or more / 8以上 |
+| Memory / メモリ | 32 GiB | 64 GiB or more / 64 GiB以上 |
+| Graphics card / ビデオカード | NVIDIA GPU visible to WSL / WSLから認識できるNVIDIA GPU | Same / 同左 |
+| VRAM / VRAM搭載量 | 12 GiB | 16 GiB or more / 16 GiB以上 |
+| Free space after installation / 導入後に残す空き容量 | 20 GiB | 60 GiB or more / 60 GiB以上 |
 
-「未確認」は情報を取得できない状態です。GPUが見えなければWindowsとUbuntuで nvidia-smi を確認してください。新規導入時は映像モデル約40.5 GB、Flash環境約18 GiB（例）と本体用の約25 GBも見込みます。空きVRAMが少ない場合はほかのGPU処理が終わってから試します。
+An Unknown status means the app could not retrieve the information. If the GPU is missing, run `nvidia-smi` in Windows and Ubuntu. A new setup also needs about 40.5 GB for video models, about 18 GiB for a sample Flash setup, and about 25 GB for the app environment. When VRAM is low, wait for other GPU tasks to finish. / 「未確認」は情報を取得できない状態です。GPUが見えなければWindowsとUbuntuで nvidia-smi を確認してください。新規導入時は映像モデル約40.5 GB、Flash環境約18 GiB（例）と本体用の約25 GBも見込みます。空きVRAMが少ない場合はほかのGPU処理が終わってから試します。
 
-![CPU、メモリ、ビデオカードと空き容量を確認する](assets/guide/scene-02.jpg)
+![Check CPU, memory, graphics card, and free space / CPU、メモリ、ビデオカードと空き容量を確認する](assets/guide/scene-02.jpg)
 
-## 最初の１カット
+## Create your first shot / 最初の１カット
 
-1. Windows 11 に Node.js 22 以降、WSL2 Ubuntu に Python 3.10 以降、venv、FFmpeg、ffprobe、日本語フォントを用意します。FFmpeg は libx264 と libass が必要です。Ubuntu のシステム Python は tarfile の data_filter 対応版を使用してください。
-2. 既存の環境を使う場合はUbuntu 側で対応する ComfyUI を 127.0.0.1 のポート 8188 で起動します。既定の場所は ~/ComfyUI です。必要な追加ノードは [H3ワークフロー](https://github.com/FURUYAN1234/comfyui-h3-workflows) の構成を確認してください。MiniMaxH3LongReferenceSampler、H3SLAAttention、H3StandardPrompt、TimestampedSaveVideo などが必要です。ローカルの検査用モデルとその接続先（既定は 127.0.0.1 のポート 1234）も確認してください。
-3. 展開したフォルダーで Setup.cmd を実行し、続けて Start.cmd で開きます。Ubuntu で直接実行する場合は bash setup.sh と node server.mjs の順で起動します。既定のURLは http://127.0.0.1:18748 です。 初回の取得量を確認し、導入する場合は y を入力します。起動後に「環境・API設定」からまとめて導入することもできます。
-4. 「環境・API設定」で ComfyUI の接続、空き容量、不足ノードを確認します。必要なモデルを選んで取得します。既存モデルの置換は行いません。追加後にモデル一覧が変わらない場合、他のジョブが終わってから ComfyUI を再起動してください。
-5. OpenAI と Gemini の両方を登録し、原稿をまとめてドロップします。「自由入力」では「最後のひと言で全員が振り返る」のように指示できます。「手動で作成・編集」では画像をドラッグして範囲を選ぶか、自動解析を使います。
-6. 話者と台詞を確認し、必要なら原画を先に生成します。「このカットだけ試す」で芝居と音を確認したら、全体を書き出します。生成済みの映像や音声は条件が同じなら再利用されます。
+1. Install Node.js 22 or later on Windows 11. In WSL2 Ubuntu, install Python 3.10 or later, `venv`, FFmpeg, ffprobe, and Japanese fonts. FFmpeg needs `libx264` and `libass`. Use an Ubuntu system Python that supports `tarfile.data_filter`. / Windows 11 に Node.js 22 以降、WSL2 Ubuntu に Python 3.10 以降、venv、FFmpeg、ffprobe、日本語フォントを用意します。FFmpeg は libx264 と libass が必要です。Ubuntu のシステム Python は tarfile の data_filter 対応版を使用してください。
+2. To reuse an existing environment, start a compatible ComfyUI instance in Ubuntu at `127.0.0.1:8188`. The default location is `~/ComfyUI`. Check the linked H3 workflow for the required custom nodes, including `MiniMaxH3LongReferenceSampler`, `H3SLAAttention`, `H3StandardPrompt`, and `TimestampedSaveVideo`. Check the local review model and its endpoint, which defaults to `127.0.0.1:1234`. / 既存の環境を使う場合はUbuntu 側で対応する ComfyUI を 127.0.0.1 のポート 8188 で起動します。既定の場所は ~/ComfyUI です。必要な追加ノードは [H3ワークフロー](https://github.com/FURUYAN1234/comfyui-h3-workflows) の構成を確認してください。MiniMaxH3LongReferenceSampler、H3SLAAttention、H3StandardPrompt、TimestampedSaveVideo などが必要です。ローカルの検査用モデルとその接続先（既定は 127.0.0.1 のポート 1234）も確認してください。
+3. In the extracted folder, run `Setup.cmd`, then `Start.cmd`. To start directly in Ubuntu, run `bash setup.sh` and then `node server.mjs`. The default address is `http://127.0.0.1:18748`. Review the initial download size and enter `y` to install. You can also run the combined setup from Environment & API Settings after launch. / 展開したフォルダーで Setup.cmd を実行し、続けて Start.cmd で開きます。Ubuntu で直接実行する場合は bash setup.sh と node server.mjs の順で起動します。既定のURLは http://127.0.0.1:18748 です。 初回の取得量を確認し、導入する場合は y を入力します。起動後に「環境・API設定」からまとめて導入することもできます。
+4. In Environment & API Settings, check the ComfyUI connection, free space, and missing nodes. Select and download the required models. Installed models are kept. If the model list does not update, wait for other jobs to finish before restarting ComfyUI. / 「環境・API設定」で ComfyUI の接続、空き容量、不足ノードを確認します。必要なモデルを選んで取得します。既存モデルの置換は行いません。追加後にモデル一覧が変わらない場合、他のジョブが終わってから ComfyUI を再起動してください。
+5. Configure both OpenAI and Gemini, then drop in the pages together. Use Free Text for directions such as “Everyone turns around on the last line.” In Manual Create/Edit, drag over the image to select a region or use automatic analysis. / OpenAI と Gemini の両方を登録し、原稿をまとめてドロップします。「自由入力」では「最後のひと言で全員が振り返る」のように指示できます。「手動で作成・編集」では画像をドラッグして範囲を選ぶか、自動解析を使います。
+6. Check speakers and dialogue. Generate key art first if the shot needs it. Use Test This Shot to check acting and audio, then export the whole project. The app reuses generated video and audio when the inputs match. / 話者と台詞を確認し、必要なら原画を先に生成します。「このカットだけ試す」で芝居と音を確認したら、全体を書き出します。生成済みの映像や音声は条件が同じなら再利用されます。
 
-![制作環境のセットアップ](assets/guide/scene-04.jpg)
+![Set up the production environment / 制作環境のセットアップ](assets/guide/scene-04.jpg)
 
-![表紙と本文を読み込む](assets/guide/scene-07.jpg)
+![Import a cover and story pages / 表紙と本文を読み込む](assets/guide/scene-07.jpg)
 
-## 使う機能と外部送信
+## Features and data sent to services / 使う機能と外部送信
 
-|工程|処理先|入力|
+| Stage / 工程 | Service or runtime / 処理先 | Inputs / 入力 |
 |---|---|---|
-|おまかせのカット設計|OpenAI GPT-6.3 Astra|原稿、演出希望|
-|背景、深度、レイヤー|Gemini Nano Banana 3|参照画像、原稿または中間原画、指示|
-|人物原画、背景との統合|OpenAI GPT Image 2.6 Sunburst|人物の参照範囲と背景または原稿、指示|
-|音声|Gemini 3.8 Flash TTS|台詞、声の指定、演技指示|
-|人物の動きと劇伴|ローカルの ComfyUI、H3、ACE Music v1 Flash（旧作はACE-Stepも選択可）|参照画像、動き、楽曲の指定|
-|任意の立体タイトルと最終編集|Blender、FFmpeg|タイトル、動画、字幕、音声|
+| Automatic shot planning / おまかせのカット設計 | OpenAI GPT-6.3 Astra | Source pages and requested direction / 原稿、演出希望 |
+| Backgrounds, depth, and layers / 背景、深度、レイヤー | Gemini Nano Banana 3 | Reference images, source pages or intermediate key art, and directions / 参照画像、原稿または中間原画、指示 |
+| Character key art and background compositing / 人物原画、背景との統合 | OpenAI GPT Image 2.6 Sunburst | Character reference areas, backgrounds or source pages, and directions / 人物の参照範囲と背景または原稿、指示 |
+| Voices / 音声 | Gemini 3.8 Flash TTS | Dialogue, voice settings, and acting directions / 台詞、声の指定、演技指示 |
+| Character motion and score / 人物の動きと劇伴 | Local ComfyUI, H3, and ACE Music v1 Flash (ACE-Step also available for older projects) / ローカルの ComfyUI、H3、ACE Music v1 Flash（旧作はACE-Stepも選択可） | Reference images, motion, and music settings / 参照画像、動き、楽曲の指定 |
+| Optional 3D titles and final editing / 任意の立体タイトルと最終編集 | Blender、FFmpeg | Titles, footage, subtitles, and audio / タイトル、動画、字幕、音声 |
 
-外部APIは従量課金です。画像APIの利用回数はカットごとに確認できます。画像の生成は任意です。360度背景は２対１の推定パノラマから向きを選びます。深度は生成した明暗をぼかしに使い、前景モードは固定した物の裏に映像を重ねます。精密な３Ｄ復元、自動歩行経路、音素単位のリップシンクには対応していません。
+External APIs are billed by usage. The app shows image API usage per shot, and image generation is optional. For a 360° background, choose a view from an estimated 2:1 panorama. The app uses generated light and dark depth values for blur and composites footage behind fixed objects in foreground mode. Precise 3D reconstruction, automatic walking paths, and phoneme-level lip sync are outside the supported feature set. / 外部APIは従量課金です。画像APIの利用回数はカットごとに確認できます。画像の生成は任意です。360度背景は２対１の推定パノラマから向きを選びます。深度は生成した明暗をぼかしに使い、前景モードは固定した物の裏に映像を重ねます。精密な３Ｄ復元、自動歩行経路、音素単位のリップシンクには対応していません。
 
-## ダウンロードと保存
+## Downloads and saving / ダウンロードと保存
 
-「動画作成」のすぐ上で、完成時に自動保存するファイルを確認します。初期設定は動画（MP4）とサムネイル（PNG）の両方で、Windowsの「ダウンロード」フォルダーに保存されます。片方だけ選ぶことも、両方外して手動保存にすることもできます。既存ファイルがあれば連番を付けます。保存に失敗したときは「保存だけ再試行」を選ぶと、失敗した分だけを再保存します。動画を作り直す必要はありません。1カットの試作と修正候補は手動保存です。
+Above Create Video, choose the files to save automatically on completion. The default saves both the MP4 and PNG thumbnail to the Windows Downloads folder. Select either file or clear both to save manually. The app appends a number when a file exists. If saving fails, Retry Saving saves only the failed files and reuses the render. Save single-shot previews and retake candidates manually. / 「動画作成」のすぐ上で、完成時に自動保存するファイルを確認します。初期設定は動画（MP4）とサムネイル（PNG）の両方で、Windowsの「ダウンロード」フォルダーに保存されます。片方だけ選ぶことも、両方外して手動保存にすることもできます。既存ファイルがあれば連番を付けます。保存に失敗したときは「保存だけ再試行」を選ぶと、失敗した分だけを再保存します。動画を作り直す必要はありません。1カットの試作と修正候補は手動保存です。
 
-- モデル名、取得元の固定リビジョン、サイズ、SHA-256は [models.json](models.json) を参照してください。利用条件は各配布元で確認してください。重み、原稿、APIキーは同梱しません。
-- H3 約40.44GB、Flash は構成により変動します。旧作専用のACE-Step は約10.03GB。Blender は任意で、WSL側のPATHになければアプリ内の data/tools に取得・展開します。ComfyUI本体と追加ノードは初回導入に対応します。OS、GPUドライバー、ローカル検査モデルは別途用意してください。
-- 一時停止したファイルは .part のまま残ります。同じ対象を選ぶと続きから取得します。配布元が部分取得に応じない場合は先頭から取得します。破損した取得ファイルは .bad- 付きで隔離され、既存ファイルは保持されます。
-- 初期設定はフルHD 1920×1080、軽量版は1280×720。いずれも24fps、H.264/AAC のMP4です。H3の生成解像度は通常の動画で864×480、音声駆動で1024×576、音声駆動の精細モードで1280×736です。字幕は初期設定でオン、オフにして再出力も可能です。元の絵を動かすモードと新しい原画から始めるモードがあります。
-- ComfyUI/output/FURU_Animation 以下に完成動画、アプリ内 data に途中素材、台本、原稿、音声や原画のキャッシュを保存します。ComfyUIの入出力や履歴にも素材が残ります。保存した編集JSONには原稿が含まれます。キーはローカルプロセスのメモリだけに保持します。
-- 同じPCを使うほかのプロセスを信頼できる環境で利用してください。ネットワークへの公開やポート転送はしないでください。長い台詞は息継ぎや話者の切り替わりに合わせて分割してください。
+- See the linked `models.json` for model names, pinned source revisions, sizes, and SHA-256 checksums. Check each provider's terms. The distribution excludes weights, source pages, and API keys. / モデル名、取得元の固定リビジョン、サイズ、SHA-256は [models.json](models.json) を参照してください。利用条件は各配布元で確認してください。重み、原稿、APIキーは同梱しません。
+- H3 is about 40.44 GB, and Flash's size depends on the configuration. ACE-Step for legacy projects is about 10.03 GB. Blender is optional. If it is missing from the WSL `PATH`, the app downloads and extracts it under `data/tools`. First-time setup can install ComfyUI and the custom nodes. Prepare the OS, GPU drivers, and local review model separately. / H3 約40.44GB、Flash は構成により変動します。旧作専用のACE-Step は約10.03GB。Blender は任意で、WSL側のPATHになければアプリ内の data/tools に取得・展開します。ComfyUI本体と追加ノードは初回導入に対応します。OS、GPUドライバー、ローカル検査モデルは別途用意してください。
+- Paused downloads remain as `.part` files. Select the same item to resume. Providers that do not support partial downloads restart from the beginning. The app isolates corrupt downloads with `.bad-` and preserves existing files. / 一時停止したファイルは .part のまま残ります。同じ対象を選ぶと続きから取得します。配布元が部分取得に応じない場合は先頭から取得します。破損した取得ファイルは .bad- 付きで隔離され、既存ファイルは保持されます。
+- Full HD at 1920×1080 is the default. The lightweight option is 1280×720. Both export 24 fps H.264/AAC MP4s. H3 generates standard shots at 864×480, audio-driven shots at 1024×576, and high-detail audio-driven shots at 1280×736. Subtitles are on by default and can be turned off for a new export. You can animate the source image or start from newly generated key art. / 初期設定はフルHD 1920×1080、軽量版は1280×720。いずれも24fps、H.264/AAC のMP4です。H3の生成解像度は通常の動画で864×480、音声駆動で1024×576、音声駆動の精細モードで1280×736です。字幕は初期設定でオン、オフにして再出力も可能です。元の絵を動かすモードと新しい原画から始めるモードがあります。
+- Finished videos go under `ComfyUI/output/FURU_Animation`. The app keeps intermediate assets, scripts, source pages, and voice and key-art caches in `data`. ComfyUI inputs, outputs, and history can also retain assets. Saved project JSON includes the source pages. The local process retains API keys in memory only. / ComfyUI/output/FURU_Animation 以下に完成動画、アプリ内 data に途中素材、台本、原稿、音声や原画のキャッシュを保存します。ComfyUIの入出力や履歴にも素材が残ります。保存した編集JSONには原稿が含まれます。キーはローカルプロセスのメモリだけに保持します。
+- Use the app on a PC where you trust the other local processes. Keep the service local and avoid port forwarding. Split long lines at natural breaths or speaker changes. / 同じPCを使うほかのプロセスを信頼できる環境で利用してください。ネットワークへの公開やポート転送はしないでください。長い台詞は息継ぎや話者の切り替わりに合わせて分割してください。
 
-![動画とサムネイルの保存を指定する](assets/guide/scene-23.jpg)
+![Choose how to save the video and thumbnail / 動画とサムネイルの保存を指定する](assets/guide/scene-23.jpg)
 
-## フルHDで仕上げる
+## Finish in Full HD / フルHDで仕上げる
 
-「環境・API設定」の AnimeSharpV2 から [Kim2091 のモデル](https://github.com/Kim2091/Kim2091-Models) 2x-AnimeSharpV2_RPLKSR_Soft（約29.6 MB）を取得します。配布元とハッシュは models.json にあります。ComfyUI の .venv に CUDA対応PyTorch と spandrel が必要です。「書き出し画質」でフルHDを選ぶと、API生成を始める前に重みと実行環境を確認します。未導入のまま試すときは「軽量 720p」を選んでください。
+In Environment & API Settings, use AnimeSharpV2 to download Kim2091's `2x-AnimeSharpV2_RPLKSR_Soft` model (about 29.6 MB). See `models.json` for the source and checksum. The ComfyUI `.venv` needs CUDA-enabled PyTorch and `spandrel`. When you select Full HD in Export Quality, the app checks the weights and runtime before paid generation. Select Lightweight 720p to try the workflow before installing the upscaler. / 「環境・API設定」の AnimeSharpV2 から [Kim2091 のモデル](https://github.com/Kim2091/Kim2091-Models) 2x-AnimeSharpV2_RPLKSR_Soft（約29.6 MB）を取得します。配布元とハッシュは models.json にあります。ComfyUI の .venv に CUDA対応PyTorch と spandrel が必要です。「書き出し画質」でフルHDを選ぶと、API生成を始める前に重みと実行環境を確認します。未導入のまま試すときは「軽量 720p」を選んでください。
 
-通常の元映像は864×480から1728×960へ、音声駆動は1024×576から2048×1152へ各フレームを高画質化し、縦横比を保って1920×1080に合わせ、左右端をわずかに切ります。字幕・前景・立体タイトルはこの後に重ねます。高画質化の進捗はカットと処理フレーム数で表示します。途中素材は data/cache に保存し、同じ映像で字幕だけを変える場合に再利用します。以前の画質指定のない編集JSONは720pで読み込みます。超解像は推定を含むので、髪や線のちらつき、顔の輪郭を確認してください。
+The upscaler processes each standard frame from 864×480 to 1728×960 and each audio-driven frame from 1024×576 to 2048×1152. It preserves the aspect ratio when fitting to 1920×1080 and crops a little from both sides. The app then adds subtitles, foreground layers, and 3D titles. Progress shows the shot and processed frame count. The app saves intermediate assets in `data/cache` and reuses them when only subtitles change. Older project JSON without a quality setting opens at 720p. Super-resolution estimates details, so check for flicker in hair and linework and look closely at face contours. / 通常の元映像は864×480から1728×960へ、音声駆動は1024×576から2048×1152へ各フレームを高画質化し、縦横比を保って1920×1080に合わせ、左右端をわずかに切ります。字幕・前景・立体タイトルはこの後に重ねます。高画質化の進捗はカットと処理フレーム数で表示します。途中素材は data/cache に保存し、同じ映像で字幕だけを変える場合に再利用します。以前の画質指定のない編集JSONは720pで読み込みます。超解像は推定を含むので、髪や線のちらつき、顔の輪郭を確認してください。
 
-## 登場人物の資料・声・台詞のタイミング
+## Character references, voices, and dialogue timing / 登場人物の資料・声・台詞のタイミング
 
-- 「人物資料」で、同じ話者名の一人のカットから最大４点の参照画像をまとめます。切り抜きの一覧なので、正面や背面を新しく描く処理はありません。人物の選択範囲を直したり、別人を含むコマを除外したりできます。設定画を枠にドロップすると同じ話者で共有します。集合カットは元の配置を優先します。おまかせでは横長のアニメ原画を先に生成します。軽く試す場合は「漫画を直接参照」に変更できます。
-- 作画時には漫画と人物資料が選択した画像APIに送信されます。設定画付き編集JSONも原稿と同様に取り扱ってください。キャラクター名、話し方、声の区分を確認し、各役の声を選びます。同じ話者の全カットで声と声質は共通、感情や間は各カットで指定します。手動で声の区分を「要確認」にした場合は書き出し前に選択します。試聴はGemini TTSを使い、同じ指示の音声は再利用します。
-- 台詞の開始を各カットの先頭から秒で指定できます。声と字幕が同時に移動します。映像の動き方を見てから指定してください。動画の長さは台詞に合わせて延長します。台詞に合わせるモードは「話す前」と「話した後」を指定し、手動モードは秒数と開始位置を指定します。
-- 線や色の安定化ではOpenCVで前後のフレームの移動を推定し、色が近い部分だけを重ねます。別カットの画像は混ぜません。動きが速い箇所で残像が気になるときはオフにできます。初回は Setup.cmd を実行してください。
+- In Character References, gather up to four crops from single-character shots with the same speaker name. The panel collects crops from the source. Edit the selection or exclude panels that contain a different character. Drop a reference sheet into the frame to share it across that speaker's shots. Group shots favor the original character placement. Automatic mode generates widescreen key art first. Choose Direct Manga Reference for a lighter test. / 「人物資料」で、同じ話者名の一人のカットから最大４点の参照画像をまとめます。切り抜きの一覧なので、正面や背面を新しく描く処理はありません。人物の選択範囲を直したり、別人を含むコマを除外したりできます。設定画を枠にドロップすると同じ話者で共有します。集合カットは元の配置を優先します。おまかせでは横長のアニメ原画を先に生成します。軽く試す場合は「漫画を直接参照」に変更できます。
+- The selected image API receives the manga and character references during art generation. Treat project JSON that includes reference sheets like the original pages. Check each character's name, speaking style, and voice category, then choose a voice for each role. The same speaker shares voice and voice quality across shots. Set emotion and pauses per shot. If the voice category is set to Needs Review, select one before exporting. Previews use Gemini TTS. The app reuses audio for identical directions. / 作画時には漫画と人物資料が選択した画像APIに送信されます。設定画付き編集JSONも原稿と同様に取り扱ってください。キャラクター名、話し方、声の区分を確認し、各役の声を選びます。同じ話者の全カットで声と声質は共通、感情や間は各カットで指定します。手動で声の区分を「要確認」にした場合は書き出し前に選択します。試聴はGemini TTSを使い、同じ指示の音声は再利用します。
+- Specify when a line begins in seconds from the start of its shot. The voice and subtitles move together. Set the timing after seeing how the shot moves. The app extends the video to fit the line. Dialogue-based timing uses Before Speaking and After Speaking. Manual timing uses the duration and start position. / 台詞の開始を各カットの先頭から秒で指定できます。声と字幕が同時に移動します。映像の動き方を見てから指定してください。動画の長さは台詞に合わせて延長します。台詞に合わせるモードは「話す前」と「話した後」を指定し、手動モードは秒数と開始位置を指定します。
+- For line and color stabilization, OpenCV estimates movement between adjacent frames and blends areas with similar colors within the same shot. Disable it if fast motion produces noticeable ghosting. Run `Setup.cmd` for the initial setup. / 線や色の安定化ではOpenCVで前後のフレームの移動を推定し、色が近い部分だけを重ねます。別カットの画像は混ぜません。動きが速い箇所で残像が気になるときはオフにできます。初回は Setup.cmd を実行してください。
 
-![人物資料を用意する](assets/guide/scene-11.jpg)
+![Prepare character reference images / 人物資料を用意する](assets/guide/scene-11.jpg)
 
-![登場人物の声と演技を試す](assets/guide/scene-13.jpg)
+![Preview character voices and performances / 登場人物の声と演技を試す](assets/guide/scene-13.jpg)
 
-## BGMと効果音
+## Background music and sound effects / BGMと効果音
 
-おまかせでは作品ごとに楽器とテンポを決め、台詞が聞こえるようカットごとのBGM音量を調整できます。SEは初期設定でオンです。雨の環境音と、足音、紙をめくる音、水しぶき、金属音など19種類の効果音を使えます。必要のないカットは無音のままにできます。効果音はカット内の位置、音量、左右を調整できます。SEをオフにしても声とBGMは残ります。
+Automatic mode chooses instruments and tempo for the work. Adjust background music per shot so dialogue stays audible. Sound effects are on by default. Choose rain ambience and 19 effects such as footsteps, page turns, splashes, and metal sounds. Leave shots silent where appropriate. Set each effect's timing, volume, and stereo position within the shot. Disabling sound effects keeps voices and background music. / おまかせでは作品ごとに楽器とテンポを決め、台詞が聞こえるようカットごとのBGM音量を調整できます。SEは初期設定でオンです。雨の環境音と、足音、紙をめくる音、水しぶき、金属音など19種類の効果音を使えます。必要のないカットは無音のままにできます。効果音はカット内の位置、音量、左右を調整できます。SEをオフにしても声とBGMは残ります。
 
-![効果音を動作に合わせる](assets/guide/scene-15.jpg)
+![Time sound effects to the action / 効果音を動作に合わせる](assets/guide/scene-15.jpg)
 
-![音楽を場面に合わせる](assets/guide/scene-16.jpg)
+![Match the music to the scene / 音楽を場面に合わせる](assets/guide/scene-16.jpg)
 
-### ACE Music v1 Flash を導入する
+### Install ACE Music v1 Flash / ACE Music v1 Flash を導入する
 
-新規作品の標準音源は [ACE Music](https://acemusic.ai) v1 Flash です。アプリ本体にモデルは含まれません。初回は Setup.cmd または「環境・API設定」で「Flash を導入・再開」を選びます。[利用規約と用途制限](LICENSE-ACE-Music.txt) を確認し、同意した場合に公式CLIとモデルを個別に取得します。利用条件には売上規模に応じた通知・別契約の規定があります。[提供元の規約](https://huggingface.co/ACE-Music/ACE-Music-V1-Flash/blob/main/LICENSE) をご確認ください。
+ACE Music v1 Flash is the standard music model for new projects. The app does not bundle the model. On first use, select Install or Resume Flash from `Setup.cmd` or Environment & API Settings. Review the linked terms and use restrictions. When you accept them, setup downloads the official CLI and model separately. The terms include notification and separate-agreement provisions tied to revenue. Review the provider's linked license. / 新規作品の標準音源は [ACE Music](https://acemusic.ai) v1 Flash です。アプリ本体にモデルは含まれません。初回は Setup.cmd または「環境・API設定」で「Flash を導入・再開」を選びます。[利用規約と用途制限](LICENSE-ACE-Music.txt) を確認し、同意した場合に公式CLIとモデルを個別に取得します。利用条件には売上規模に応じた通知・別契約の規定があります。[提供元の規約](https://huggingface.co/ACE-Music/ACE-Music-V1-Flash/blob/main/LICENSE) をご確認ください。
 
-「Flash の更新を確認・適用」は公式の安定版と配布物のSHA-256を照合してからセットアップとモデル取得を実行します。バージョンごとに別の領域を使い、完了後に切り替えます。モデルと専用環境の合計は一例で約18 GiBです。更新時は新旧両方の空き容量を見込んでください。旧作品のACE-Stepは「従来版」で選べます。保存済みのMP4の音は変更されません。
+Check and Apply Flash Updates checks the official stable version and the distribution's SHA-256 before running setup and downloading the model. Each version has its own directory, and the app switches after setup finishes. The combined model and environment can use about 18 GiB in an example setup. Allow space for both versions during an update. For older projects, choose Legacy to use ACE-Step. Saved MP4 audio is preserved. / 「Flash の更新を確認・適用」は公式の安定版と配布物のSHA-256を照合してからセットアップとモデル取得を実行します。バージョンごとに別の領域を使い、完了後に切り替えます。モデルと専用環境の合計は一例で約18 GiBです。更新時は新旧両方の空き容量を見込んでください。旧作品のACE-Stepは「従来版」で選べます。保存済みのMP4の音は変更されません。
 
-### 導入後に更新するとき
+### Update after installation / 導入後に更新するとき
 
-Update.cmd はWindowsのNode.js LTSの更新を選択でき、Ubuntu側のアプリ専用Python環境があれば依存関係を更新します。停止中のStudio管理環境では、同意後にComfyUIの依存ライブラリを更新し、足りない追加ノードを補います。既存の外部環境、同名ノード、ComfyUI本体の版は維持します。アプリ本体は新しい配布版を別フォルダーに展開してください。確認だけなら Update.cmd --check を実行します。
+`Update.cmd` can update Node.js LTS on Windows. If Ubuntu has an app-specific Python environment, it updates its dependencies. With a Studio-managed environment stopped, it can update ComfyUI dependencies and fill in missing custom nodes after you consent. External installations, existing nodes of the same name, and the ComfyUI core version are preserved. Extract a new app release into a separate folder. Run `Update.cmd --check` to check only. / Update.cmd はWindowsのNode.js LTSの更新を選択でき、Ubuntu側のアプリ専用Python環境があれば依存関係を更新します。停止中のStudio管理環境では、同意後にComfyUIの依存ライブラリを更新し、足りない追加ノードを補います。既存の外部環境、同名ノード、ComfyUI本体の版は維持します。アプリ本体は新しい配布版を別フォルダーに展開してください。確認だけなら Update.cmd --check を実行します。
 
-### 動画を見直す
+### Review the video / 動画を見直す
 
-「完成後の再検査と自動修正」の11項目は標準でオンです。各カットの前半・中央・後半を原稿と並べます。人物の取り違えや分身、髪型、髪色、眼鏡、服装、小物、背景、顔や手足を自動で比べるには、LM Studioで画像対応モデルを studio-vision という識別名で読み込み、127.0.0.1 のポート1235で提供します。H3用のポート1234とは別です。画像判定は約3分を目安に打ち切り、未接続時や判断が難しい箇所は保留します。
+The 11 checks under Review and Auto-Correct After Export are on by default. Compare the beginning, middle, and end of each shot with the source pages. For automated checks of wrong or duplicate characters, hairstyle, hair color, glasses, clothing, props, backgrounds, faces, hands, and limbs, load a vision-capable model named `studio-vision` in LM Studio and serve it at `127.0.0.1:1235`. H3 uses the separate port `1234`. Image checks time out after about three minutes. A disconnected model or an uncertain result leaves the shot for manual review. / 「完成後の再検査と自動修正」の11項目は標準でオンです。各カットの前半・中央・後半を原稿と並べます。人物の取り違えや分身、髪型、髪色、眼鏡、服装、小物、背景、顔や手足を自動で比べるには、LM Studioで画像対応モデルを studio-vision という識別名で読み込み、127.0.0.1 のポート1235で提供します。H3用のポート1234とは別です。画像判定は約3分を目安に打ち切り、未接続時や判断が難しい箇所は保留します。
 
-声は配役設定と生成音声の対応、台詞は完成音声と元の波形、字幕は出力用データと発声位置を照合します。声紋による本人識別や、映像全体の字幕の文字認識は行いません。明らかな映像の不一致が複数の時点に残るときは、最初の対象1カットだけローカルで修正を試します。追加の有料APIは使いません。「元動画のこの場面へ」で再生位置を合わせ、元動画と修正候補のどちらを使うか選んでください。
+The app checks voice assignments against generated speech, dialogue against the source waveform, and subtitles against export data and utterance timing. Voiceprint identification and whole-video subtitle OCR are outside the check. If an obvious visual mismatch remains at multiple times, the app attempts one local retake for the first affected shot. This uses no additional paid API calls. Use Go to This Scene in the Original Video to align playback, then choose the original or retake. / 声は配役設定と生成音声の対応、台詞は完成音声と元の波形、字幕は出力用データと発声位置を照合します。声紋による本人識別や、映像全体の字幕の文字認識は行いません。明らかな映像の不一致が複数の時点に残るときは、最初の対象1カットだけローカルで修正を試します。追加の有料APIは使いません。「元動画のこの場面へ」で再生位置を合わせ、元動画と修正候補のどちらを使うか選んでください。
 
-![完成動画の再検査](assets/guide/scene-20.jpg)
+![Review the finished video / 完成動画の再検査](assets/guide/scene-20.jpg)
 
-![必要なカットを再調整する](assets/guide/scene-22.jpg)
+![Adjust shots that need a retake / 必要なカットを再調整する](assets/guide/scene-22.jpg)
 
-## MCP と制作スキル
+## MCP and the production skill / MCP と制作スキル
 
-MCP クライアントの stdio サーバーに node を指定し、引数に server.mjs の絶対パスと --mcp を指定してください。通常起動とポートが競合する場合は環境変数 STUDIO_PORT に空きポートを指定します。studio_status が返したURLの画面に原稿とキーを入力します。別プロセスのAPIキーや編集状態は共有されません。
+Configure the MCP client's stdio server to run `node` with the absolute path to `server.mjs` and `--mcp` as arguments. If the app's regular launch uses the same port, set `STUDIO_PORT` to a free one. Enter the pages and keys on the page at the URL returned by `studio_status`. Separate processes have separate API keys and edit states. / MCP クライアントの stdio サーバーに node を指定し、引数に server.mjs の絶対パスと --mcp を指定してください。通常起動とポートが競合する場合は環境変数 STUDIO_PORT に空きポートを指定します。studio_status が返したURLの画面に原稿とキーを入力します。別プロセスのAPIキーや編集状態は共有されません。
 
-- studio_environment と studio_status で機材・進捗を確認します。
-- studio_storyboard で画像本体を除く編集中の情報を取得します。
-- studio_plan で原稿を解析し、studio_propose で編集案を提示します。画面で反映した後に再確認してください。
-- studio_render は選択カットまたは全カットを生成します。外部APIを使う操作は利用者の依頼範囲で confirmed を true にします。
-- [制作スキル](skill/furu-animation-studio/SKILL.md) はフォルダーごと使用するクライアントのスキルディレクトリへ入れてください。
+- Check hardware and progress with `studio_environment` and `studio_status`. / studio_environment と studio_status で機材・進捗を確認します。
+- Use `studio_storyboard` to read the current edit without the image data. / studio_storyboard で画像本体を除く編集中の情報を取得します。
+- Use `studio_plan` to analyze the pages and `studio_propose` to prepare edits. Review the changes after applying them in the app. / studio_plan で原稿を解析し、studio_propose で編集案を提示します。画面で反映した後に再確認してください。
+- Use `studio_render` to generate the selected shot or all shots. For operations using external APIs, set `confirmed` to `true` within the user's requested scope. / studio_render は選択カットまたは全カットを生成します。外部APIを使う操作は利用者の依頼範囲で confirmed を true にします。
+- Install the complete linked production skill folder in your client's skills directory. / [制作スキル](skill/furu-animation-studio/SKILL.md) はフォルダーごと使用するクライアントのスキルディレクトリへ入れてください。
 
-## 検査
+## Testing / 検査
 
-Node.js で node --test を実行します。Python の依存を用意した環境で python -m unittest discover -v を実行します。これらのテストでは外部の有料生成を行いません。実際の品質は、生成した動画の動き、人物、声と背景音、字幕を再生して確認します。自動検査が実施できなかったカットは要確認として表示します。
+Run `node --test` with Node.js. With the Python dependencies installed, run `python -m unittest discover -v`. These tests make no paid external generation calls. Assess actual quality by playing the video and checking motion, characters, voices, background audio, and subtitles. The app marks shots it could not review automatically as Needs Review. / Node.js で node --test を実行します。Python の依存を用意した環境で python -m unittest discover -v を実行します。これらのテストでは外部の有料生成を行いません。実際の品質は、生成した動画の動き、人物、声と背景音、字幕を再生して確認します。自動検査が実施できなかったカットは要確認として表示します。
 
-## セリフに合わせた動画と再生
+## Dialogue-driven animation and playback / セリフに合わせた動画と再生
 
-原画を作る発話カットは、ComfyUI 側に VRGDG_MiniMaxH3AudioDrive（comfyui-vrgamedevgirl）、MiniMaxH3ImageToVideo、LoadAudio 等が必要です。「環境・API設定」で不足ノードを確認してください。モデルの取得だけではカスタムノードは追加されません。台詞の音声はこのPCの ComfyUI/input にも残ります。音声駆動は専用の生成経路を使い、長尺ワークフローの自動監査は通りません。話者の口と眼の動き、ほかの人物が話し始めていないかを目視で確認してください。
+Speech shots that use generated key art need ComfyUI nodes including `VRGDG_MiniMaxH3AudioDrive` (`comfyui-vrgamedevgirl`), `MiniMaxH3ImageToVideo`, and `LoadAudio`. Check missing nodes in Environment & API Settings. Install custom nodes separately from the model weights. Dialogue audio also remains in `ComfyUI/input` on the same PC. Audio-driven shots use their own generation path and bypass the long-video workflow's automatic audit. Watch the speaker's mouth and eyes and check that other characters do not start speaking. / 原画を作る発話カットは、ComfyUI 側に VRGDG_MiniMaxH3AudioDrive（comfyui-vrgamedevgirl）、MiniMaxH3ImageToVideo、LoadAudio 等が必要です。「環境・API設定」で不足ノードを確認してください。モデルの取得だけではカスタムノードは追加されません。台詞の音声はこのPCの ComfyUI/input にも残ります。音声駆動は専用の生成経路を使い、長尺ワークフローの自動監査は通りません。話者の口と眼の動き、ほかの人物が話し始めていないかを目視で確認してください。
 
-おまかせでは原稿ごとにAstraが話者、芝居、発話前後の秒数を決めます。選択した声で測った台詞長に前後の間を足し、24fps単位に切り上げます。例えば1.62秒の台詞の前に0.1秒、後ろに0.22秒を置くと47フレームです。無言の場面は演出の秒数を使います。H3の内部フレーム単位に合わせた余分な末尾は書き出しに含めません。漫画の直接参照と、口の動きで後付けを選んだカットは音声駆動になりません。
+In Automatic mode, Astra sets speakers, acting, and the time before and after each line for the source pages. The app measures the dialogue in the selected voice, adds both pauses, then rounds up to the next frame at 24 fps. For example, a 1.62-second line with 0.1 seconds before and 0.22 seconds after uses 47 frames. Silent scenes use the directed duration. The export trims extra trailing frames introduced by H3's internal frame units. Shots using direct manga reference or post-added mouth motion are outside the audio-driven route. / おまかせでは原稿ごとにAstraが話者、芝居、発話前後の秒数を決めます。選択した声で測った台詞長に前後の間を足し、24fps単位に切り上げます。例えば1.62秒の台詞の前に0.1秒、後ろに0.22秒を置くと47フレームです。無言の場面は演出の秒数を使います。H3の内部フレーム単位に合わせた余分な末尾は書き出しに含めません。漫画の直接参照と、口の動きで後付けを選んだカットは音声駆動になりません。
 
-冒頭の題名の初期値は3.7秒、最後の透かしの初期値は2.15秒。「詳細調整」で変更できます。立体タイトルの使用時は通常の題名を重ねません。透かしは空欄で消せます。
-別ブラウザーで再生する場合は、このフォルダーで `node player.mjs 実行ID` を実行します。実行IDは完成した anime.mp4 が入るフォルダー名です。複数指定は空白区切りで、起動中の同じPCでのみリンクを利用できます。
+The opening title defaults to 3.7 seconds and the ending watermark to 2.15 seconds. Change them in Advanced Settings. A 3D title replaces the regular opening title. Clear the watermark field to hide it. / 冒頭の題名の初期値は3.7秒、最後の透かしの初期値は2.15秒。「詳細調整」で変更できます。立体タイトルの使用時は通常の題名を重ねません。透かしは空欄で消せます。
+To play the video in a separate browser, run `node player.mjs RUN_ID` from this folder. The run ID is the folder name containing the finished `anime.mp4`. Separate multiple IDs with spaces. The links work only on the same PC while the player server is running. / 別ブラウザーで再生する場合は、このフォルダーで `node player.mjs 実行ID` を実行します。実行IDは完成した anime.mp4 が入るフォルダー名です。複数指定は空白区切りで、起動中の同じPCでのみリンクを利用できます。
 
-## タイトルとサムネイル
+## Titles and thumbnails / タイトルとサムネイル
 
-「動画の冒頭　タイトルと作者名」で題名と作者名を入力します。表示をオンにすると、左上に題名、その下に作者名を表示します。作者名は未入力なら表示しません。片方だけを残せます。「動画の最後」にある右下のウォーターマークも独立して切り替えられます。オフにしても入力した文字は編集JSONに残ります。
+Enter the title and author in Opening Title and Author. When enabled, the app displays the title in the upper left with the author below it. An empty author field stays hidden. You can keep either item on its own. Toggle the end watermark in the lower right independently under End of Video. Disabled text remains in the project JSON. / 「動画の冒頭　タイトルと作者名」で題名と作者名を入力します。表示をオンにすると、左上に題名、その下に作者名を表示します。作者名は未入力なら表示しません。片方だけを残せます。「動画の最後」にある右下のウォーターマークも独立して切り替えられます。オフにしても入力した文字は編集JSONに残ります。
 
-「サムネイル PNG」で使用するカットを選びます。その冒頭に同じタイトルと作者名を入れ、下部の説明は2行まで編集できます。説明全体をオフにするか、不要な行を空欄にします。書き出し後はMP4の横にある「サムネイルを保存」から取得できます。保存先のファイル名は thumbnail.png です。 「動画末尾の文言を2行目にコピー」はサムネイル用の欄だけを更新します。コピー後は別々に変更できます。
+In Thumbnail PNG, choose the shot. Its first frame carries the same title and author, plus up to two editable lines at the bottom. Disable the entire description or clear unused lines. After export, select Save Thumbnail next to the MP4 to save `thumbnail.png`. Copy Ending Text to Line 2 changes only the thumbnail field. Edit either field independently afterward. / 「サムネイル PNG」で使用するカットを選びます。その冒頭に同じタイトルと作者名を入れ、下部の説明は2行まで編集できます。説明全体をオフにするか、不要な行を空欄にします。書き出し後はMP4の横にある「サムネイルを保存」から取得できます。保存先のファイル名は thumbnail.png です。 「動画末尾の文言を2行目にコピー」はサムネイル用の欄だけを更新します。コピー後は別々に変更できます。
 
-![タイトル・作者名とエンディングの透かしを設定する](assets/guide/scene-17.jpg)
+![Set the title, author, and ending watermark / タイトル・作者名とエンディングの透かしを設定する](assets/guide/scene-17.jpg)
 
-## 台詞のあるカットを仕上げる
+## Finish shots with dialogue / 台詞のあるカットを仕上げる
 
-- 「画面内の文字」は字幕と別に表示します。スマホの投稿などは見出しと本文を各32文字まで入力してください。左側に重なるため、演技の指示では左に余白を取ります。
-- 原画・台詞を保って動きだけを直すには、シードと「動き・カメラ」を維持し「動きの再指定」に新しい演技を入力します。空欄に戻すと元の指示を使います。
-- 細い髪や服の柄が重要なカットは、描き直した原画と音声で口を動かす設定で「精細モード」をオンにします。1536×864の原画を中間処理で縮小せずに渡し、H3で生成した映像を上下8ピクセルずつ切って16対9に整えます。フルHDではさらにAnimeSharpV2で2倍に処理します。時間とGPUメモリの使用量が増えます。細部の再現にはカットごとに差があります。
+- On-screen text appears separately from subtitles. For formats such as phone posts, limit the headline and body to 32 characters each. The text sits on the left, so leave space there when directing the acting. / 「画面内の文字」は字幕と別に表示します。スマホの投稿などは見出しと本文を各32文字まで入力してください。左側に重なるため、演技の指示では左に余白を取ります。
+- To revise motion while keeping the key art and dialogue, keep the seed and Motion & Camera settings and enter new acting direction in Revise Motion. Clear the field to restore the original direction. / 原画・台詞を保って動きだけを直すには、シードと「動き・カメラ」を維持し「動きの再指定」に新しい演技を入力します。空欄に戻すと元の指示を使います。
+- For shots where fine hair or clothing patterns matter, use redrawn key art, enable audio-driven mouth animation, and turn on High Detail. The app passes 1536×864 key art through without intermediate downscaling and crops 8 pixels from the top and bottom of H3's output for 16:9. Full HD applies another 2× pass with AnimeSharpV2. This uses more time and GPU memory. Detail reproduction varies by shot. / 細い髪や服の柄が重要なカットは、描き直した原画と音声で口を動かす設定で「精細モード」をオンにします。1536×864の原画を中間処理で縮小せずに渡し、H3で生成した映像を上下8ピクセルずつ切って16対9に整えます。フルHDではさらにAnimeSharpV2で2倍に処理します。時間とGPUメモリの使用量が増えます。細部の再現にはカットごとに差があります。
 
 
-## 作例　街が、声を覚える。
+## The City Remembers Voices (sample film) / 作例　街が、声を覚える。
 
-[▶ 短編ホラーアニメ『街が、声を覚える。』本編をYouTubeで観る（67.5秒・作／FURU）](https://www.youtube.com/watch?v=ZAGqyrKSq_s)
+<p><a href="https://www.youtube.com/watch?v=ZAGqyrKSq_s"><img src="https://i.ytimg.com/vi/ZAGqyrKSq_s/mqdefault.jpg" width="320" alt="YouTube thumbnail for The City Remembers Voices / 『街が、声を覚える。』のYouTubeサムネイル"><br>▶ Watch the full animated horror short The City Remembers Voices on YouTube (67.5 seconds, by FURU) / 短編ホラーアニメ『街が、声を覚える。』本編をYouTubeで観る（67.5秒・作／FURU）</a></p>
 
-[▶ 短編ホラーアニメ『街が、声を覚える。』本編をXで観る（67.5秒・作／FURU）](https://x.com/FURUYAN123456/status/2132059499527590116)
+[▶ Watch the full animated horror short The City Remembers Voices on X (67.5 seconds, by FURU) / 短編ホラーアニメ『街が、声を覚える。』本編をXで観る（67.5秒・作／FURU）](https://x.com/FURUYAN123456/status/2132059499527590116)
 
-[▶ 短編ホラーアニメ『街が、声を覚える。』の抜粋を観る（本編67.5秒・作／FURU）](https://www.youtube.com/watch?v=WMRwHJHddio&t=334s)
+<p><a href="https://www.youtube.com/watch?v=WMRwHJHddio&amp;t=334s"><img src="https://i.ytimg.com/vi/WMRwHJHddio/mqdefault.jpg" width="256" alt="YouTube thumbnail for the guide containing the excerpt / 抜粋を収録した解説のYouTubeサムネイル"><br>▶ Watch an excerpt from The City Remembers Voices (full film 67.5 seconds, by FURU) / 短編ホラーアニメ『街が、声を覚える。』の抜粋を観る（本編67.5秒・作／FURU）</a></p>
 
-水に沈んだ地下駅で、姉と弟が逃げ込んだのは放送室。台車の金属音、足元の水しぶき、マイクを通した声の違いに耳を澄ませてください。原作は扉絵と本文5ページです。映像はMiniMax H3、声はGemini TTS、作例の音楽はACE-Stepで制作しました。ホラー表現を含みます。
+In a flooded underground station, a sister and brother take refuge in the broadcast booth. Listen for the metallic rattle of the cart, the splash underfoot, and the change in the voice through the microphone. The original manga has a title page and five story pages. The film uses MiniMax H3 for animation, Gemini TTS for voices, and ACE-Step for music. Contains horror imagery. / 水に沈んだ地下駅で、姉と弟が逃げ込んだのは放送室。台車の金属音、足元の水しぶき、マイクを通した声の違いに耳を澄ませてください。原作は扉絵と本文5ページです。映像はMiniMax H3、声はGemini TTS、作例の音楽はACE-Stepで制作しました。ホラー表現を含みます。
 
-## English quick start
+## Quick start at a glance / クイックスタート
 
-Review the [Flash terms](LICENSE-ACE-Music.txt) before installing the model separately. Use Update.cmd to check the runtime and update Flash. Existing ACE-Step scores remain available. The optional local image review needs a vision model named studio-vision on port 1235. Review checks are enabled by default. Unknown findings are left for manual review. One local retake can be saved separately from the original.
+Review the [Flash terms](LICENSE-ACE-Music.txt) before installing the model separately. Use Update.cmd to check the runtime and update Flash. Existing ACE-Step scores remain available. The optional local image review needs a vision model named studio-vision on port 1235. Review checks are enabled by default. Unknown findings are left for manual review. One local retake can be saved separately from the original. / モデルを別途導入する前に、上記のFlashの利用規約を確認してください。`Update.cmd` で実行環境を点検し、Flashを更新できます。既存のACE-Stepの劇伴は引き続き使えます。任意のローカル画像検査にはポート1235の `studio-vision` が必要です。検査は初期設定で有効です。判断できない箇所は目視確認に回し、ローカル修正候補1件を元動画と別に保存できます。
 
-FURU Animation Studio turns manga into animated scenes with dialogue, music and sound effects. It runs locally on Windows 11 with Ubuntu on WSL2 and an NVIDIA GPU. Story planning, key art and speech use paid OpenAI and Google APIs. Only process material you are allowed to share with the selected providers.
+FURU Animation Studio turns manga into animated scenes with dialogue, music and sound effects. It runs locally on Windows 11 with Ubuntu on WSL2 and an NVIDIA GPU. Story planning, key art and speech use paid OpenAI and Google APIs. Only process material you are allowed to share with the selected providers. / FURU Animation Studioは漫画を、台詞・音楽・効果音を含むアニメにするアプリです。Windows 11、WSL2のUbuntu、NVIDIA GPUでローカル動作します。シナリオ設計、原画、音声にはOpenAIとGoogleの有料APIを使います。選んだ提供先に送信する権利がある素材だけを処理してください。
 
-1. Install Node.js 22 or later on Windows. Prepare Python with venv, FFmpeg with libx264 and libass, ffprobe, Japanese fonts and compatible GPU drivers in Ubuntu. Allow 4 logical CPUs, 32 GiB RAM, 12 GiB VRAM and 20 GiB of free space after installation. Recommended figures are 8 threads, 64 GiB RAM, 16 GiB VRAM and 60 GiB free after installation.
-2. Run Setup.cmd and Start.cmd. Check space for approximately 40.5 GB of video models, 18 GiB for Flash (example configuration) and 25 GB for a new environment. Use the setup prompt or the settings panel for ComfyUI, required custom nodes, H3, [ACE Music](https://acemusic.ai) v1 Flash and AnimeSharpV2. Check the local prompt and verification services before rendering.
-3. Connect both APIs and drop the cover and pages together. In おまかせ, select シナリオ自動作成 to prepare an editable plan. Select 動画作成 to start paid generation. You can change individual shots before rendering. Sound effects start enabled.
-4. Save the MP4, thumbnail and editable JSON separately. The JSON includes artwork. Keep it private. Read the [setup guide](SETUP-AND-EDITING.md) and [illustrated manual](manual.pdf) for details.
+1. Install Node.js 22 or later on Windows. Prepare Python with venv, FFmpeg with libx264 and libass, ffprobe, Japanese fonts and compatible GPU drivers in Ubuntu. Allow 4 logical CPUs, 32 GiB RAM, 12 GiB VRAM and 20 GiB of free space after installation. Recommended figures are 8 threads, 64 GiB RAM, 16 GiB VRAM and 60 GiB free after installation. / WindowsにNode.js 22以降を入れます。UbuntuにはPythonとvenv、libx264・libass対応のFFmpeg、ffprobe、日本語フォント、対応するGPUドライバーを用意します。通常の目安は論理CPU 4、RAM 32 GiB、VRAM 12 GiB、導入後の空き容量20 GiBです。快適に使う目安は8スレッド、RAM 64 GiB、VRAM 16 GiB、導入後の空き容量60 GiBです。
+2. Run Setup.cmd and Start.cmd. Check space for approximately 40.5 GB of video models, 18 GiB for Flash (example configuration) and 25 GB for a new environment. Use the setup prompt or the settings panel for ComfyUI, required custom nodes, H3, [ACE Music](https://acemusic.ai) v1 Flash and AnimeSharpV2. Check the local prompt and verification services before rendering. / `Setup.cmd` と `Start.cmd` を実行します。映像モデル約40.5 GB、Flashの構成例18 GiB、新規環境25 GBの空きを確認します。ComfyUI、必要ノード、H3、ACE Music v1 Flash、AnimeSharpV2はセットアップ画面または設定から導入します。生成前にローカルのプロンプトと検査のサービスを確認します。
+3. Connect both APIs and drop the cover and pages together. In おまかせ, select シナリオ自動作成 to prepare an editable plan. Select 動画作成 to start paid generation. You can change individual shots before rendering. Sound effects start enabled. / 両方のAPIを接続し、表紙と本文をまとめてドロップします。「おまかせ」で「シナリオ自動作成」を選び、編集できる台本を作ります。「動画作成」で有料生成が始まります。生成前にカットごとの調整が可能です。効果音は初期設定で有効です。
+4. Save the MP4, thumbnail and editable JSON separately. The JSON includes artwork. Keep it private. Read the [setup guide](SETUP-AND-EDITING.md) and [illustrated manual](manual.pdf) for details. / MP4、サムネイル、編集用JSONを個別に保存します。JSONには原稿が含まれるため公開せずに保管してください。詳しくは上記リンクの導入ガイドと画像付きマニュアルを参照してください。
 
 
 ## AI Manga Creative Suite / アプリとワークフロー一覧
