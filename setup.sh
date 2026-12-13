@@ -26,5 +26,8 @@ else
   fi
   "$py" -m pip --isolated install --disable-pip-version-check --only-binary=:all: 'pip>=24' -r requirements.txt
 fi
-echo '[3/3] ComfyUI / H3 / ACE-Step / AnimeSharpV2'
+if [ "${1:-}" = "--update" ] && [ "$py" = ".venv/bin/python" ]; then
+  "$py" -m pip --isolated install --disable-pip-version-check --only-binary=:all: --upgrade -r requirements.txt
+fi
+echo '[3/3] ComfyUI / H3 / ACE Music v1 Flash / AnimeSharpV2'
 "$py" -u bootstrap.py "$@"

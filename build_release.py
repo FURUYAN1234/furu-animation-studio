@@ -12,7 +12,7 @@ def build(tag):
     assert b'\r\n' in files['Start.cmd']
     version=json.loads(files['package.json'])['version']
     if tag!='v'+version:raise ValueError('Tag does not match package version')
-    for required in ['studio-nodes.zip','hardware.py','bootstrap.py','studio_runtime.py','finish.py','sound.py','effects.py','manual.pdf','skill/furu-animation-studio/SKILL.md']:
+    for required in ['downloads.mjs','NodeSetup.cmd','flash.py','NOTICE','LICENSE-ACE-Music.txt','Update.cmd','appearance.py','review.mjs','studio-nodes.zip','hardware.py','bootstrap.py','studio_runtime.py','finish.py','sound.py','effects.py','manual.pdf','skill/furu-animation-studio/SKILL.md']:
         if not files.get(required):raise ValueError('Missing '+required)
     files['SHA256SUMS.json']=(json.dumps({k:digest(v) for k,v in files.items()},sort_keys=True,indent=2)+'\n').encode()
     dest=out/f'FURU-Animation-Studio-v{version}.zip'

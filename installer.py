@@ -26,13 +26,13 @@ def inspect(m):
     status='配置済み' if f.is_file() and f.stat().st_size==m['size'] else 'サイズ不一致' if f.exists() else '未導入'
     if m['group']=='Blender' and blender():status='配置済み'
     return dict(m,status=status,partial=part.stat().st_size if part.exists() else 0)
-import studio_runtime as rt
+import studio_runtime as rt, flash
 from graphs import score
 def ace_nodes():
     return {x['class_type'] for x in score('','').values()}
-def required_nodes():
+def required_nodes(legacy=True):
     return ({n['class_type'] for n in json.loads((ROOT/'h3.json').read_text()).values()}
-            | ace_nodes() | {v for types in rt.NODES.values() for v in types}
+            | (ace_nodes() if legacy else set()) | {v for types in rt.NODES.values() for v in types}
             | {'LoadAudio','MiniMaxH3ImageToVideo','BasicGuider','RandomNoise','SamplerCustomAdvanced','VAEDecode','CreateVideo'})
 def inventory():
     nodes=set()
@@ -42,14 +42,15 @@ def inventory():
             r=s.get('http://127.0.0.1:8188/object_info',timeout=8,allow_redirects=False)
             if r.status_code==200 and isinstance(r.json(),dict):nodes=set(r.json())
     except (ValueError,requests.RequestException):pass
-    req=required_nodes()
+    req=required_nodes(False)
     import hardware
     items=list(map(inspect,CAT))
     free=rt.disk(BASE)
     runtime=rt.status(HOME,nodes)
-    return dict(items=items,folder=str(BASE),free=free,online=bool(nodes),
-                hardware=hardware.report(items,free,runtime),
-                missing=sorted(req-nodes),live=sorted(req&nodes),runtime=runtime,
+    music=flash.status()
+    return dict(flash=music,items=items,folder=str(BASE),free=free,online=bool(nodes),
+                hardware=hardware.report(items,free,runtime,music),
+                missing=sorted(req-nodes),live=sorted((req|ace_nodes())&nodes),runtime=runtime,
                 tools=[x for x in ['ffmpeg','ffprobe'] if not shutil.which(x)])
 def source(url,start):
     for _ in range(8):
@@ -107,26 +108,34 @@ def install(m,tick,fetch=source):
     if not existing:
         tick('配置中',size,0);os.link(part,f);part.unlink()
     tick('検証済み',size,0)
-def missing_defaults(items):
-    required=[m for m in items if m['group'] in ('H3','ACE','AnimeSharpV2')]
+def missing_defaults(items,legacy=True):
+    required=[m for m in items if m['group'] in ('H3','AnimeSharpV2') or (legacy and m['group']=='ACE')]
     if any(m['status']=='サイズ不一致' for m in required):
         raise ValueError('サイズの異なる既存モデルがあります。上書きせず保留します。環境・API設定を確認してください。')
     return [m for m in required if m['status']=='未導入']
 
-def run(group):
-    if group not in ('Studio','Runtime','Music','Start'):return models(group)
+def run(group,accepted=False):
+    if group in ('Flash','FlashUpdate','StudioFlash','RequiredFlash'):
+        flash.install(emit,check,group=='FlashUpdate',accepted)
+        check()
+        if group.startswith('Flash'):return
+        if group=='RequiredFlash':return models('Visual')
+        group='StudioVisual'
+    if group=='Visual':return models('Visual')
+    if group not in ('Studio','StudioVisual','Runtime','Music','Start'):return models(group)
     view=inventory()
     if group=='Start':
         if view['online']:return emit(stage='ComfyUI 接続済み')
-        return rt.start(HOME,required_nodes() if not view['runtime']['absent'] else ace_nodes(),emit,check)
-    want=missing_defaults(view['items']) if group=='Studio' else [x for x in view['items'] if x['group']=='ACE'] if group=='Music' else []
+        return rt.start(HOME,required_nodes(False) if not view['runtime']['absent'] else set(),emit,check)
+    want=missing_defaults(view['items'],group=='Studio') if group in ('Studio','StudioVisual') else [x for x in view['items'] if x['group']=='ACE'] if group=='Music' else []
     if any(m['status']=='サイズ不一致' for m in want):raise ValueError('サイズの異なる既存モデルを保持しました')
     need=sum(max(0,m['size']-m['partial']) for m in want if m['status']=='未導入')
     rt.prepare(HOME,emit,check,view,group!='Music',need)
-    if group=='Studio':models('Required')
+    if group=='StudioVisual':models('Visual')
+    elif group=='Studio':models('Required')
     elif group=='Music':models('ACE')
     check()
-    required=ace_nodes() if group=='Music' else required_nodes()
+    required=ace_nodes() if group=='Music' else required_nodes(group=='Studio')
     if not view['online'] and rt.status(HOME)['managed']:return rt.start(HOME,required,emit,check)
     current=inventory()
     if not current['online']:return emit(stage='配置済み。既存のComfyUIを起動してください',size=0,count=0)
@@ -145,8 +154,8 @@ def models(group):
     if not BASE.is_dir():raise ValueError('ComfyUI の models フォルダーが見つかりません')
     with (BASE/'.furu-install.lock').open('a') as lock:
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-        if group=='Required':
-            items=missing_defaults([inspect(m) for m in CAT if m['group']!='Blender'])
+        if group in ('Required','Visual'):
+            items=missing_defaults([inspect(m) for m in CAT if m['group']!='Blender'],group=='Required')
             if not items:
                 emit(stage='導入済み');return
         else:
@@ -173,6 +182,6 @@ def models(group):
 if __name__=='__main__':
     try:
         if sys.argv[1]=='inspect':emit(**inventory())
-        else:run(sys.argv[1])
+        else:run(sys.argv[1],sys.stdin.read(1024).strip()=='{"license":true}' if 'Flash' in sys.argv[1] else False)
     except InterruptedError as e:emit(stage=str(e),paused=True)
     except Exception as e:emit(error=str(e)[:220]);sys.exit(1)

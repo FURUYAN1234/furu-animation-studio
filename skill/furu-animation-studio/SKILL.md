@@ -1,6 +1,6 @@
 ---
 name: furu-animation-studio
-description: Turn one or more supplied manga pages into an editable anime storyboard or a rendered video with FURU Animation Studio. Use for manga-to-anime requests, shot and voice direction, Gemini speech, H3 character animation, ACE-Step music and optional Blender title overlays.
+description: Turn one or more supplied manga pages into an editable anime storyboard or a rendered video with FURU Animation Studio. Use for manga-to-anime requests, shot and voice direction, Gemini speech, H3 character animation, ACE Music v1 Flash music and legacy ACE-Step playback and optional Blender title overlays.
 ---
 
 # FURU Animation Studio
@@ -28,3 +28,15 @@ Before rendering, confirm the exact title, author and watermark text and each vi
 With an initialized environment and connected providers, the app's おまかせ path takes two actions after import. シナリオ自動作成 fills the editable plan, voices, timing, movement, music, effects and output settings. 動画作成 starts paid processing. Do not require manual edits. Keep missing credits hidden until supplied. Never insert a guessed author. For MCP, show the proposed scenario in chat before generation, including music and sound cues. Keep the normal proposal acceptance flow and preserve user overrides.
 
 Sound effects default to on. Choose only sounds motivated by the action. Review timing against the rendered movement and check speech intelligibility. Set seEnabled to false to silence effects and ambience without losing their settings. Preserve intentional empty event lists and zero gains. Verify the end of each line before selecting an excerpt.
+
+## Music and continuity review
+
+Use [ACE Music](https://acemusic.ai) v1 Flash for new projects. Check studio_environment and the applicable Flash terms before installation. Use the app's setup and update controls. Keep the stored engine for older projects. Never change a completed soundtrack just to upgrade a dependency.
+
+Keep checks and repair on by default. Inspect the exported clip against its references at normal speed. Check identity, duplicates, hair shape and color separately, glasses, clothing, props, background, face and limbs. Verify speaker and selected voice, repeated or missing lines, and subtitle timing. The local vision endpoint uses studio-vision on port 1235. Read studio_status and inspect task.checks, including unknown items. Audio matching uses generated speech and the mixed track. Captions use timing data. These checks cannot prove voice identity or the readability of every frame.
+
+Ignore inconsequential variation. For a persistent, conspicuous visual issue the app can render one local alternative for one shot. Compare task.retake with the original, keep both, and check motion and sound before selecting a version. Do not start a loop or spend extra API credits based on uncertainty.
+
+## Saving a finished movie
+
+In the app, review the MP4 and PNG selections above the render button before starting. Both default to the Windows Downloads folder. Clear both for manual saving. Check the reported filenames because existing files are preserved with numbered copies. Retry only failed saves without regenerating. Single-shot tests and repair candidates require manual saving. Save editable JSON separately.

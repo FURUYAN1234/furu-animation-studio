@@ -17,7 +17,7 @@ def progress(**p):
     speed=f"  {fmt(p['speed'])}/s  このファイル 残り約{p['eta']}秒" if p.get('speed') else ''
     print(f"[{p['index']}/{p['count']}] {percent:5.1f}% {p['stage']} {Path(p['name']).name} {fmt(current)} / {fmt(size)}  処理残り {fmt(remaining)}{speed}",flush=True)
 
-def setup(check_only=False):
+def setup(check_only=False,update=False):
     view=inst.inventory()
     print('ローカル動画生成の目安（WSL側・速度保証なし）')
     for row in view.get('hardware',[]):
@@ -33,7 +33,27 @@ def setup(check_only=False):
     fresh=bool(runtime) and not runtime['core']
     if fresh:print('ComfyUI未導入。固定版と専用Python環境を新規導入できます。')
     if not view['online']:print('ComfyUI 未接続。既存の外部環境は通常の方法で起動してください。')
-    files=inst.missing_defaults(view['items'])
+    flash=view.get('flash')
+    print('ACE Music https://acemusic.ai  |  ACE Music v1 Flash', (flash or {}).get('version',''))
+    print('利用規約',inst.flash.TERMS)
+    if update and not check_only:
+        if runtime.get('managed') and not view['online'] and sys.stdin.isatty():
+            if input('Studio管理のComfyUI依存ライブラリと追加ノードを点検・更新しますか？ [y/N] ').strip().lower() in ('y','yes'):
+                inst.STOP.unlink(missing_ok=True)
+                inst.rt.maintain(inst.HOME,progress,inst.check)
+                view=inst.inventory()
+                runtime=view['runtime']
+        else:print('外部管理または起動中の本体・ノードは上書きしません。')
+    needs_music=flash is not None and (update or not flash['ready'])
+    if needs_music:
+        print('Flash の更新確認・モデル検証' if update else 'Flash 未導入。専用環境とモデルを取得できます。')
+    if needs_music and not check_only and sys.stdin.isatty():
+        if input('ACE Music v1 Flash Community License Agreement と用途制限を確認して同意し、公式CLI・モデルを取得しますか？ [y/N] ').strip().lower() in ('y','yes'):
+            inst.STOP.unlink(missing_ok=True)
+            inst.emit=progress
+            inst.run('FlashUpdate' if update else 'Flash',accepted=True)
+        else:print('Flashは保留。旧方式またはBGMなしも選べます。')
+    files=inst.missing_defaults(view['items'],legacy=flash is None)
     provision=fresh or runtime.get('absent') or (runtime.get('managed') and not runtime['ready'])
     start=runtime.get('managed') and not view['online']
     if not files and not provision and not start:
@@ -55,15 +75,15 @@ def setup(check_only=False):
     print('Ctrl+C で中断。大容量モデルは次回、途中から再開できます。')
     inst.STOP.unlink(missing_ok=True)
     inst.emit=progress
-    inst.run(group)
+    inst.run({'Studio':'StudioVisual','Required':'Visual'}.get(group,group) if flash else group)
 
 if __name__=='__main__':
     try:
-        setup('--check' in sys.argv)
+        setup('--check' in sys.argv,'--update' in sys.argv)
     except (InterruptedError,KeyboardInterrupt):
         print('\n一時停止しました。次回またはアプリから再開できます。')
     except Exception as exc:
         print('導入を保留しました。',str(exc)[:210])
-        if '--check' in sys.argv:
+        if '--check' in sys.argv or '--update' in sys.argv:
             sys.exit(1)
         print('起動後に「環境・API設定」で確認してください。')

@@ -121,13 +121,13 @@ def step(cmd,emit,check,timeout=5400):
                 try:p.wait(timeout=5)
                 except subprocess.TimeoutExpired:os.killpg(p.pid,signal.SIGKILL)
 
-def dependencies(home,emit,check):
+def dependencies(home,emit,check,upgrade=False):
     py=home/'.venv/bin/python'
     emit(stage='2/4　専用Python環境を作成中')
     if not py.is_file():
         step(['/usr/bin/python3','-m','venv','--without-pip',str(home/'.venv')],emit,check,120)
     # pip --python targets the managed venv only. Never change the caller's environment.
-    step([sys.executable,'-m','pip','--isolated','--python',str(py),'install','--disable-pip-version-check',
+    step([sys.executable,'-m','pip','--isolated','--python',str(py),'install',*(['--upgrade'] if upgrade else []),'--disable-pip-version-check',
           '--only-binary=:all:','--index-url','https://pypi.org/simple','-r',str(home/'requirements.txt'),*EXTRA],emit,check)
     step([str(py),'-c','import torch,torchvision,torchaudio,spandrel,cv2,av,lmstudio,jsonschema,triton'],emit,check,180)
     (home/(MARK+'.ready')).write_text(REV)
@@ -177,3 +177,15 @@ def start(home,required,emit,check,port=8188):
         except requests.RequestException:pass
         time.sleep(1)
     raise ValueError('起動を確認できません。ComfyUI の studio-start.log を確認してください')
+
+def maintain(home,emit,check):
+    """Refresh only the pinned, owned runtime. Preserve external installations."""
+    with (home.parent/('.'+home.name+'.studio-install.lock')).open('a') as lock:
+        fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        state=status(home)
+        if not state['managed'] or not state['core']:
+            raise ValueError('外部管理のComfyUIは更新しません')
+        check()
+        dependencies(home,emit,check,upgrade=True)
+        add_nodes(home,state['absent'],emit,check)
+        emit(stage='固定版の依存ライブラリを更新し、不足ノードを追加しました。既存ノードは保持しました。')

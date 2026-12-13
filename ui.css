@@ -72,3 +72,12 @@
 .seRow{grid-template-columns:repeat(3,minmax(0,1fr));background:#f2f7f4;padding:12px;border-radius:12px}
 .seRow strong{grid-column:span 2;font-size:14px}.seRow label{font-size:12px;min-width:0;margin:0}.seRow input{min-width:0;padding:9px 5px}
 .seActions select{min-width:0}.seRow button{justify-self:end}
+
+.outputChoice{margin:14px 0 12px;border:1px solid #c6d9d1;border-radius:14px;background:#f5faf7;padding:14px 16px}
+.outputChoice strong{display:block;font-size:15px;color:#185749}
+.outputTypes{display:flex;flex-wrap:wrap;gap:8px 20px;margin:9px 0 5px}
+.outputTypes label{display:flex;align-items:center;gap:7px;margin:0;cursor:pointer}
+.outputChoice p{margin:6px 0 0;font-size:13px;color:#4a625b}
+#where,#exportStatus{overflow-wrap:anywhere}
+#exportStatus:not(:empty){background:#edf7f0;padding:14px;border-radius:12px;margin:12px 0}
+#checkReport video{display:block;width:100%}

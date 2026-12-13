@@ -1,6 +1,6 @@
 <!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>FURU Animation Studio</title><link rel="stylesheet" href="/ui.css">
-<header><div class="brand"><b>▶</b> FURU <span>Animation Studio</span></div><nav><button id="setup">環境・API設定</button><a href="/manual.pdf#page=4" target="_blank" rel="noopener">API設定ガイド ↗</a><a href="/manual.pdf" target="_blank" rel="noopener">マニュアル ↗</a></nav></header>
+<header><div class="brand"><b>▶</b> FURU <span>Animation Studio</span></div><nav><a href="https://acemusic.ai" target="_blank" rel="noopener noreferrer">ACE Music</a><button id="setup">環境・API設定</button><a href="/manual.pdf#page=4" target="_blank" rel="noopener">API設定ガイド ↗</a><a href="/manual.pdf" target="_blank" rel="noopener">マニュアル ↗</a></nav></header>
 <main>
 <div class="top"><div><small>01　/　STORYBOARD</small><h1>漫画をアニメに</h1></div><div id="keys">接続確認中</div></div>
 <details id="hardware"><summary id="hwSummary">PC環境を確認しています…</summary>
@@ -68,11 +68,16 @@
 <div class="row"><button id="change">この映像を別テイクに</button><button id="try">このカットだけ試す</button></div>
 </div>
 <div id="empty"><b>ここにカットが並びます</b><p>おまかせで構成を決めるか、原稿をドラッグして手動でカットを作ります。</p></div>
-<hr><label>劇伴のイメージ<input id="music" value="instrumental, bright playful anime score, piano and strings, no vocals"></label>
+<hr><label>音楽エンジン<select id="musicEngine"><option value="flash">ACE Music v1 Flash</option><option value="step">ACE-Step 1.5 Turbo（従来版）</option></select></label>
+<p>音楽生成　<a href="https://acemusic.ai" target="_blank" rel="noopener noreferrer">ACE Music</a>　<a href="/LICENSE-ACE-Music.txt" target="_blank" rel="noopener">Flash 利用規約</a></p>
+<label>劇伴のイメージ<input id="music" value="instrumental, bright playful anime score, piano and strings, no vocals"></label>
 <label>書き出し画質<select id="quality"><option value="anime1080">フルHD 1080p ・ AnimeSharpV2</option><option value="preview720">軽量 720p ・ 通常拡大</option></select></label>
 <p>フルHDは「環境・API設定」でAnimeSharpV2を導入してください。字幕とタイトルは高画質化の後に合成します。</p>
 <label><input type="checkbox" id="stable" checked> 線と色のちらつきを抑える</label>
 <label><input id="seEnabled" type="checkbox" checked> SE（効果音・環境音）</label><p id="seStatus"></p>
+<details><summary>完成後の再検査と自動修正</summary><div id="checkItems"></div>
+<label><input type="checkbox" id="repair" checked> 明らかな不一致を1カットだけ再生成して比較</label>
+<p>原稿と完成映像を比較します。画像判定にはLM Studioの studio-vision（ローカルポート1235）が必要です。声は配役と音声波形、字幕は出力用データで照合します。判定できない項目は保留にします。追加の有料生成はしません。</p></details>
 <div class="toggles"><label><input type="checkbox" id="bgm"  checked> BGM</label><label><input type="checkbox" id="subs" checked> 字幕</label><label><input type="checkbox" id="three"> 立体タイトル</label></div>
 <fieldset class="credits"><legend>動画の冒頭　タイトルと作者名</legend>
 <label><input id="showTitle" type="checkbox" checked> タイトルを表示</label>
@@ -96,9 +101,12 @@
 <p>変更は動画に反映します。大きさと余白は720p基準です。立体タイトルの文字演出はBlender側で固定です。</p>
 <div id="finishFields"></div><button id="finishReset" type="button">詳細調整を初期値に戻す</button>
 </details>
-<div id="normalRender"><div id="renderAction"><button class="primary full" id="make" aria-describedby="renderCost">動画作成</button><p id="renderCost">押すと原稿・台詞・指示を使用するAPI（OpenAI・Gemini）に送信し、従量課金の生成を開始します。映像とBGMはPCで生成します。</p></div></div>
+<div id="normalRender"><div id="renderAction"><div class="outputChoice" role="group" aria-labelledby="outputHeading">
+<strong id="outputHeading">完成時に「ダウンロード」へ自動保存</strong>
+<div class="outputTypes"><label><input type="checkbox" id="outMP4" checked> 動画（MP4）</label><label><input type="checkbox" id="outPNG" checked> サムネイル（PNG）</label></div>
+<p id="outHint" aria-live="polite"></p></div><button class="primary full" id="make" aria-describedby="renderCost">動画作成</button><p id="renderCost">押すと原稿・台詞・指示を使用するAPI（OpenAI・Gemini）に送信し、従量課金の生成を開始します。映像とBGMはPCで生成します。</p></div></div>
 </fieldset></article></section>
-<article id="result" hidden><div class="row"><h2 id="step" aria-live="polite"></h2><a id="saveThumb" hidden download="thumbnail.png">サムネイルを保存 ↓</a><a id="save" hidden download="anime.mp4">MP4を保存 ↓</a></div><progress id="busy"></progress><video controls hidden playsinline></video><p id="where"></p></article>
+<article id="result" hidden><div class="row"><h2 id="step" aria-live="polite"></h2><a id="saveThumb" hidden download="thumbnail.png">サムネイルを保存 ↓</a><a id="save" hidden download="anime.mp4">MP4を保存 ↓</a></div><progress id="busy"></progress><video controls hidden playsinline></video><p id="where"></p><div id="exportStatus" role="status"></div><a href="https://acemusic.ai" target="_blank" rel="noopener noreferrer">ACE Music</a><section id="checkReport" aria-live="polite"></section></article>
 <footer>FURU ANIMATION STUDIO　/　1.0.0 <span>MULTI PAGE　 ·　 1080p / 720p　 ·　 24 fps</span></footer>
 </main>
 <dialog><div class="row"><h2>環境・API設定</h2><button id="close">閉じる</button></div>

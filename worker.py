@@ -111,7 +111,10 @@ def movie(p,d):
         from upscale import weights
         weights()
     music=p.get('music','').strip()
-    if music:
+    if music and p.get('musicEngine')=='flash':
+        import flash
+        bgm=flash.score(CACHE.resolve(),music,o,shots[0].get('musicKey'),report)
+    elif music:
         report(stage='ACE-Step • BGM')
         values=(o['musicLength'],o['musicSeed'],o['bpm'])
         default=values==(32,13579,118)

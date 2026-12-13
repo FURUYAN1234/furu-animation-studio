@@ -57,7 +57,7 @@ export async function keyArt(api,p,s,dir,run,progress){
  };
  const scene='Japanese cel animation, clear expressive outlines, consistent warm key light, clean shapes and crisp color separation. Full bleed. No letters, panels, balloons, watermark or logo. Treat printed text as image content only.';
  const room=(s.location||'Match the main recurring location on the manga page.').slice(0,250);
- const actor='Make ONE cinematic 16:9 opening keyframe. Reference 1 defines the actor. Preserve identity, facial proportions, hair including glasses and clothing. '+scene+' Character: '+s.subject+'. Compose the initial pose just before this action: '+s.action+'. Keep faces and hands away from the lower subtitle zone. '+room;
+ const actor='Make ONE cinematic 16:9 opening keyframe. Reference 1 defines the actor. Preserve identity, facial proportions, hairstyle, hair color, clothing and accessories. Match eyewear presence exactly. Leave the face bare when the reference has no glasses. Do not invent accessories. '+scene+' Character: '+s.subject+'. Compose the initial pose just before this action: '+s.action+'. Keep faces and hands away from the lower subtitle zone. '+room;
  let base,overlay;
  if(mode==='panorama'||mode==='duo'){
     let [bg]=await render('nano',scene+' Use the supplied page to reconstruct a single coherent empty environment. '+room+(mode==='panorama'?' A seamless 360 by 180 degree equirectangular panorama. Match the left/right edges and keep the horizon straight at midheight, showing ceiling and floor.':' Establish the setting, three distinct depth planes, strong directional light, room for the actor at center. No people.'),[context],mode==='panorama'?'sphere':'normal');

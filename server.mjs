@@ -1,3 +1,7 @@
+import {saveOutputs,selection} from './downloads.mjs'
+import {inspect,retake,improved} from './review.mjs'
+import {normalizeChecks} from './ui.js'
+import {copyFile} from 'node:fs/promises'
 import {keyArt,pick,imageModels} from './art.mjs';
 import {createServer} from 'node:http';
 import {createReadStream,existsSync} from 'node:fs';
@@ -39,6 +43,18 @@ export async function start(api=local()){
  const key='studio_'+token().slice(0,10),auth=()=>({openai:api.hasKey('openai'),gemini:api.hasKey('gemini')});
  function ready(){if(!auth().gemini||!auth().openai)throw Error('OpenAI と Gemini の両方を接続してください')}
  function idle(){if(task.busy||setup.busy)throw Error('実行中の処理が完了してからお試しください')}
+ let exportTitle='',saving=false
+ async function persist(items){
+  if(saving)throw Error('保存中です')
+  const current=task
+  saving=true
+  try{
+    const result=await saveOutputs(join(data,current.id),exportTitle,items)
+    current.downloads={saved:[...(current.downloads?.saved||[]),...result.saved],failed:result.failed}
+  }catch{current.downloads={saved:current.downloads?.saved||[],failed:items}}
+  finally{saving=false}
+  return current.downloads
+ }
  async function production(p,id){
    if(p.quality==='anime1080'){
      task.stage='AnimeSharpV2 • 実行環境を確認';
@@ -46,7 +62,8 @@ export async function start(api=local()){
    }
    const folder=join(data,id);await mkdir(folder);
    await writeFile(join(folder,'page'),image(p));
-   const script=Object.fromEntries(['pages','pageOrder','fixedOrder','width','height','title','note','music','seEnabled','subtitles','blender','quality','stabilize','showTitle','author','showAuthor','showWatermark','showFooter','footer1','footer2','thumbnailCut','watermark','finish','shots'].map(k=>[k,p[k]]));
+   for(const s of p.shots){delete s.audio;delete s.keyframe;delete s.overlay}
+   const script=Object.fromEntries(['pages','pageOrder','fixedOrder','width','height','title','note','music','musicEngine','checks','repair','seEnabled','subtitles','blender','quality','stabilize','showTitle','author','showAuthor','showWatermark','showFooter','footer1','footer2','thumbnailCut','watermark','finish','shots'].map(k=>[k,p[k]]));
    await writeFile(join(folder,'project.json'),JSON.stringify(script,null,2));
    const temp=join(data,id+'.recent')
    await writeFile(temp,id);await rename(temp,join(data,'recent.txt'))
@@ -62,6 +79,35 @@ export async function start(api=local()){
    await run(['worker.py',id],script,x=>Object.assign(task,x));
    task.url='/movie/'+id;
    task.thumbnail='/thumbnail/'+id;
+   const done=task.stage
+   exportTitle=p.title||'FURU Animation'
+   task.stage='ダウンロードに保存中'
+   await persist(selection(p.downloads))
+   try{
+     task.stage='完成動画を再検査中'
+     task.checks=await inspect(run,folder,id,script)
+     const fix=retake(script,task.checks)
+     if(fix){
+       const rid=randomUUID(),dest=join(data,rid)
+       task.retake={cut:fix.cut,id:rid,status:'running'}
+       await mkdir(dest)
+       await copyFile(join(folder,'page'),join(dest,'page'))
+       await writeFile(join(dest,'project.json'),JSON.stringify(fix.script))
+       const candidate=await run(['worker.py',rid],fix.script,x=>{
+         task.stage='カット '+fix.cut+' の修正候補 • '+(x.stage||'生成中')
+         if(x.job)task.retake.job=x.job
+       })
+       task.stage='修正候補の再検査中'
+       const result=await inspect(run,dest,rid,fix.script,fix.cut)
+       const row=result.rows[0],before=task.checks.rows.find(r=>r.cut===fix.cut)
+       task.retake={cut:fix.cut,id:rid,status:improved(before,row)?'improved':'review',row,url:'/movie/'+rid,file:candidate.file}
+       await writeFile(join(folder,'retake.json'),JSON.stringify(task.retake))
+     }
+   }catch{
+     if(task.retake)task.retake.status='failed'
+     else task.checks={partial:true,failed:true,rows:[]}
+   }finally{task.stage=done}
+
  }
  async function op(route,p){
    switch(route){
@@ -81,10 +127,10 @@ export async function start(api=local()){
     case 'inspect':return run(['installer.py','inspect']);
     case 'pause':if(setup.busy)await writeFile(join(data,'pause'),'');return {};
     case 'install':{
-      idle();if(!['Studio','Runtime','Music','Start','Required','H3','ACE','Blender','AnimeSharpV2'].includes(p.group)||p.confirm!==true)throw Error('取得するモデルを確認してください');
+      idle();if(p.group?.includes('Flash')&&p.license!==true)throw Error('Flash利用規約の確認が必要です');if(!['Flash','FlashUpdate','StudioFlash','RequiredFlash','Visual','Studio','Runtime','Music','Start','Required','H3','ACE','Blender','AnimeSharpV2'].includes(p.group)||p.confirm!==true)throw Error('取得するモデルを確認してください');
       setup={busy:true,stage:'準備中',group:p.group,start:Date.now()};
       try{await rm(join(data,'pause'),{force:true})}catch(e){setup.busy=false;throw e}
-      run(['installer.py',p.group],{},x=>Object.assign(setup,x,{updated:Date.now()})).catch(e=>setup.error=e.message).finally(()=>setup.busy=false);return setup}
+      run(['installer.py',p.group],{license:p.license===true},x=>Object.assign(setup,x,{updated:Date.now()})).catch(e=>setup.error=e.message).finally(()=>setup.busy=false);return setup}
     case 'plan':{
      idle();ready();image(p);
      task.busy=true;
@@ -108,8 +154,16 @@ export async function start(api=local()){
     }
     case 'reviewed':review=null;return {};
     case 'draft':image(p);if(plan?.image!==p.image)review=null;plan=p;return {saved:true};
+    case 'retry-save':{
+      if(!task.url||p.id!==task.id||!task.downloads?.failed.length||saving)throw Error('再保存できるファイルがありません')
+      return persist(task.downloads.failed)
+    }
     case 'render':{
+      selection(p.downloads)
+      if(saving)throw Error('保存中です')
       idle();ready();image(p);validate(p);
+      p.checks=normalizeChecks(p.checks)
+      if(p.repair!==undefined&&typeof p.repair!=='boolean')throw Error('自動修正の指定を確認してください')
       if(p.shots.some(s=>s.line.trim()&&s.voiceGroup==='unknown'))throw Error('声の区分を選択してください');
       if(p.shots.some(s=>s.box[2]>p.width||s.box[3]>p.height))throw Error('コマ範囲を原稿内に収めてください');
       if(p.showTitle!==false&&p.blender&&!String(p.title||'').trim())throw Error('立体タイトルを入力してください');
@@ -134,7 +188,7 @@ export async function start(api=local()){
       if(req.headers.origin!==origin||req.headers['content-type']!=='application/json')return json({},403);
       return json(await op(route.slice(1),JSON.parse(await body(req))));
     }
-    const types={'/':['studio.html','text/html; charset=utf-8'],'/ui.css':['ui.css','text/css'],'/ui.js':['ui.js','text/javascript'],'/manual.pdf':['manual.pdf','application/pdf']};
+    const types={'/LICENSE-ACE-Music.txt':['LICENSE-ACE-Music.txt','text/plain; charset=utf-8'],'/':['studio.html','text/html; charset=utf-8'],'/ui.css':['ui.css','text/css'],'/ui.js':['ui.js','text/javascript'],'/manual.pdf':['manual.pdf','application/pdf']};
     if(Object.hasOwn(types,route)){
      const [f,t]=types[route];const b=await readFile(join(root,f));res.writeHead(200,{'Content-Type':t});return res.end(b)
     }
@@ -142,6 +196,12 @@ export async function start(api=local()){
      const b=await readFile(join(data,route.slice(11),'thumbnail.png'));
      res.writeHead(200,{'Content-Type':'image/png','Content-Length':b.length});
      return res.end(b)
+    }
+    const grid=route.match(/^\/compare\/([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})\/([1-9]|1[0-9]|2[0-4])$/)
+    if(grid){
+     const f=join(data,grid[1],'compare-'+grid[2]+'.jpg')
+     if(!existsSync(f))return json({},404)
+     res.writeHead(200,{'Content-Type':'image/jpeg'});return res.end(await readFile(f))
     }
     if(/^\/movie\/[a-f0-9-]{36}$/.test(route)){
      const f=join(data,route.slice(7),'anime.mp4'),{size}=await stat(f);

@@ -296,6 +296,13 @@ export function validateFinish(x={}){
  return x
 }
 
+export const checkLabels={identity:'人物の取り違え・分身・消失',hairstyle:'髪型',hairColor:'髪色',glasses:'眼鏡の有無',clothing:'服装',props:'小物',background:'背景',anatomy:'顔・手足の崩れ',voice:'話者と声の割り当て',dialogue:'台詞音声の重複・抜け',captions:'字幕と声のタイミング'}
+export const checksSchema={type:'object',additionalProperties:false,properties:Object.fromEntries(Object.entries(checkLabels).map(([k,description])=>[k,{description,type:'boolean',default:true}]))}
+export function normalizeChecks(x={}){
+ if(!x||Array.isArray(x)||typeof x!=='object'||Object.keys(x).some(k=>!Object.hasOwn(checkLabels,k)||typeof x[k]!=='boolean'))throw Error('再検査の項目を確認してください')
+ return Object.fromEntries(Object.keys(checkLabels).map(k=>[k,x[k]!==false]))
+}
+
 if(typeof document!=='undefined')await startEditor();
 async function startEditor(){
 const $=id=>document.getElementById(id),q=s=>document.querySelector(s);
@@ -342,7 +349,13 @@ for(const [k,[caption,v,min,max,step]] of Object.entries(finishSpecs)){
 $('finishReset').onclick=()=>{restoreFinish();markHint();changed()};
 syncFinish();
 
-function draft(){return {seEnabled:$('seEnabled').checked,finish:finish(),image:img.src,width:img.naturalWidth,height:img.naturalHeight,pages,pageOrder,fixedOrder,shots:cuts,note:instructions(),music:$('bgm').checked?$('music').value:'',stabilize:$('stable').checked,quality:$('quality').value,subtitles:$('subs').checked,title:$('title').value,...credits(),blender:$('three').checked&&$('showTitle').checked}}
+for(const [k,name] of Object.entries(checkLabels)){
+ const label=document.createElement('label'),el=document.createElement('input')
+ el.type='checkbox';el.checked=true;el.id='review-'+k;el.onchange=changed
+ label.append(el,' '+name);$('checkItems').append(label)
+}
+$('repair').onchange=changed;$('musicEngine').onchange=changed
+function draft(){return {musicEngine:$('musicEngine').value,checks:Object.fromEntries(Object.keys(checkLabels).map(k=>[k,$('review-'+k).checked])),repair:$('repair').checked,seEnabled:$('seEnabled').checked,finish:finish(),image:img.src,width:img.naturalWidth,height:img.naturalHeight,pages,pageOrder,fixedOrder,shots:cuts,note:instructions(),music:$('bgm').checked?$('music').value:'',stabilize:$('stable').checked,quality:$('quality').value,subtitles:$('subs').checked,title:$('title').value,...credits(),blender:$('three').checked&&$('showTitle').checked}}
 const colors={female:['Aoede','Kore','Zephyr','Leda','Callirrhoe'],male:['Puck','Charon','Fenrir','Orus','Achird']};
 const timbre={Aoede:'軽やか',Kore:'凛とした',Zephyr:'明るい',Leda:'若々しい',Callirrhoe:'柔らかい',Puck:'快活',Charon:'落ち着き',Fenrir:'力強い',Orus:'芯がある',Achird:'親しみやすい'};
 const voiceGroup=v=>colors.female.includes(v)?'female':colors.male.includes(v)?'male':'unknown';
@@ -466,7 +479,7 @@ function withRefs(p){
  return {...p,image,width:packed.width,height:packed.height,shots:p.shots.map(s=>{
   if(!selected.includes(s))return s;
   const {c,y}=map.get(s.actor.trim()||s);
-  return {...s,box:[p.width+8,y,packed.width-w+c.width,y+c.height],subject:s.subject+'. The reference views show ONE and the same person. Draw this person once only. Preserve the distinctive eye shape, hair part and fine ink lines. Use a stable animation palette, crisp tapered outlines, solid two-tone cel shading and no printed texture.'}
+  return {...s,panelBox:s.panelBox||s.box,box:[p.width+8,y,packed.width-w+c.width,y+c.height],subject:s.subject+'. The reference views show ONE and the same person. Draw this person once only. Preserve the distinctive eye shape, hair part and fine ink lines. Use a stable animation palette, crisp tapered outlines, solid two-tone cel shading and no printed texture.'}
  })}
 }
 
@@ -499,7 +512,7 @@ function changed(){
 }
 async function syncDraft(){
  const p=draft();
- try{const packed=withRefs(p);if(packed!==p)p.renderRefs={width:packed.width,height:packed.height,image:packed.image,shots:packed.shots.map(x=>({box:x.box,subject:x.subject}))}}catch{p.invalidRefs=true}
+ try{const packed=withRefs(p);if(packed!==p)p.renderRefs={width:packed.width,height:packed.height,image:packed.image,shots:packed.shots.map(x=>({box:x.box,panelBox:x.panelBox,subject:x.subject}))}}catch{p.invalidRefs=true}
  await api('draft',p)
 }
 function paint(box=cuts[idx]?.box){
@@ -767,6 +780,9 @@ function thumbCuts(value){
  e.value=String(Math.max(1,Math.min(Number(value)||1,n)))
 }
 function restoreCredits(p){
+ $('musicEngine').value=p.musicEngine||'step'
+ $('repair').checked=p.repair!==false
+ for(const [k,v] of Object.entries(normalizeChecks(p.checks)))$('review-'+k).checked=v
  restoreFinish(p);
  for(const k of Object.keys(creditFields))$(k).checked=p[k]!==false;
  for(const k of creditText)$(k).value=p[k]??$(k).defaultValue;
@@ -775,6 +791,15 @@ function restoreCredits(p){
 for(const k of ['note','music','title',...Object.keys(creditFields),...creditText,'thumbnailCut','subs','bgm','three','quality','stable'])$(k).oninput=()=>{syncCredits();changed()};
 $('change').onclick=()=>{cuts[idx].seed=Math.floor(Math.random()*1e9);changed();say('次回はこのカットを新しく生成します')};
 function connected(){return state.keys.openai&&state.keys.gemini}
+function outputSelection(){
+ return [$('outMP4').checked?'movie':null,$('outPNG').checked?'thumbnail':null].filter(Boolean)
+}
+function updateDownloadHint(){
+ const labels=outputSelection().map(k=>k==='movie'?'MP4':'PNG')
+ $('outHint').textContent=labels.length?labels.join(' と ')+' を保存します。同名ファイルには連番を付けます。':'自動保存はオフです。完成後に保存ボタンから選べます。'
+}
+$('outMP4').onchange=$('outPNG').onchange=updateDownloadHint
+updateDownloadHint()
 async function request(single,auto=false){
  if(!img.naturalWidth||loading||planning)return say('原稿の読み込みを確認してください');
  if(state.generationAllowed===false)return say('この検証パネルは接続確認専用です。生成許可付きで起動してください。');
@@ -807,7 +832,7 @@ async function request(single,auto=false){
  }else{
   if(submitting||state.task.busy||state.setup.busy)return
   submitting=true;$('make').disabled=$('try').disabled=true
-  try{await api('render',withRefs(p));await poll();$('result').scrollIntoView({behavior:'smooth'})}
+  try{await api('render',{...withRefs(p),downloads:single?[]:outputSelection()});await poll();$('result').scrollIntoView({behavior:'smooth'})}
   finally{submitting=false}
  }
 }
@@ -816,7 +841,9 @@ $('connect').onclick=async()=>{const p={openai:$('oa').value,gemini:$('gm').valu
 $('reset').onclick=async()=>{await api('clear');await poll();say('キーを消去しました')};
 $('setup').onclick=settings;$('close').onclick=()=>dialog.close();$('pause').onclick=async()=>{await api('pause');say('通信の区切りで停止します')};
 async function installGroup(group){
- await api('install',{group,confirm:true});
+ const license=group.includes('Flash')
+ if(license&&!confirm('ACE Music v1 Flash の利用規約と用途制限を確認し、同意して公式CLIとモデルを取得しますか？\nhttps://huggingface.co/ACE-Music/ACE-Music-V1-Flash/blob/main/LICENSE'))return
+ await api('install',{group,confirm:true,license});
  refresh=true;
  await poll();
  if(dialog.open)$('meter').scrollIntoView({block:'center'})
@@ -824,7 +851,18 @@ async function installGroup(group){
 async function settings(){
  if(!dialog.open)dialog.showModal();$('error').textContent='';$('local').textContent='PCの構成を確認しています…';$('list').replaceChildren();
  const a=await api('inspect');machine(a.hardware);$('local').textContent=(a.online?(a.missing.length?'不足ノード '+a.missing.join(', '):'ComfyUI 接続済み'):'ComfyUI 未接続')+'　'+a.folder+'　空き '+fmt(a.free)+(a.tools.length?'　不足 '+a.tools.join(', '):'');
- const defaults=a.items.filter(x=>['H3','ACE','AnimeSharpV2'].includes(x.group));
+ const flashBox=document.createElement('div');flashBox.className='model'
+ const credit=document.createElement('a');credit.href='https://acemusic.ai';credit.textContent='ACE Music';credit.target='_blank';credit.rel='noopener noreferrer'
+ const terms=document.createElement('a');terms.href='/LICENSE-ACE-Music.txt';terms.target='_blank';terms.rel='noopener';terms.textContent='利用規約と用途制限'
+ flashBox.append(credit,' v1 Flash　',terms)
+ const flashInfo=document.createElement('p');flashInfo.textContent=(a.flash?.ready?'導入済み ':'未導入 ')+(a.flash?.version||'')+'　'+(a.flash?.folder||'')+'　公式CLIと専用環境を使用します。モデルはGPUに応じて取得します。初回は約10 GiBの空きに加え、専用環境の容量が必要です。'
+ flashBox.append(flashInfo)
+ for(const [name,key] of [['Flash を導入・再開','Flash'],['Flash の更新を確認・適用','FlashUpdate']]){
+   if(key==='Flash'&&a.flash?.ready)continue
+   const b=document.createElement('button');b.textContent=name;b.disabled=state.setup.busy||state.task.busy;b.onclick=()=>installGroup(key);flashBox.append(b)
+ }
+ $('list').append(flashBox)
+ const defaults=a.items.filter(x=>['H3','AnimeSharpV2'].includes(x.group));
  const pending=defaults.filter(x=>x.status==='未導入');
  const r=a.runtime;
  if(r){
@@ -840,9 +878,9 @@ async function settings(){
    };
    const note='本体はGitHubの固定版、ライブラリはPyPIから新規専用環境へ、追加ノードは同梱ソースから配置します。既存の本体・同名ノードは置き換えません。Studio管理の本体はPC内で起動します。';
    const bytes=pending.reduce((n,x)=>n+Math.max(0,x.size-x.partial),0);
-   if(!r.ready||r.absent.length||pending.length)add('まとめて導入　ComfyUI・追加ノード・H3・ACE-Step・高画質化','Studio',note+' モデル残り '+fmt(bytes),defaults.some(x=>x.status==='サイズ不一致'));
+   if(!r.ready||r.absent.length||pending.length||!a.flash?.ready)add('まとめて導入　ComfyUI・追加ノード・H3・Flash・高画質化','StudioFlash',note+' モデル残り '+fmt(bytes),defaults.some(x=>x.status==='サイズ不一致'));
    if(!r.ready||r.absent.length)add('ComfyUI 本体と追加ノードのみ','Runtime',note);
-   if(!r.ready||pending.some(x=>x.group==='ACE'))add('音楽用　ComfyUI ＋ ACE-Step','Music','ComfyUIとACE-Step 1.5 Turboを準備します。H3は取得しません。モデル '+fmt(defaults.find(x=>x.group==='ACE').size)+'。Studio管理の場合は本体を起動します。',defaults.some(x=>x.group==='ACE'&&x.status==='サイズ不一致'));
+   if(a.items.some(x=>x.group==='ACE')&&(!r.ready||a.items.some(x=>x.group==='ACE'&&x.status==='未導入')))add('旧作品用　ComfyUI ＋ ACE-Step','Music','ComfyUIとACE-Step 1.5 Turboを準備します。H3は取得しません。モデル '+fmt(a.items.find(x=>x.group==='ACE').size)+'。Studio管理の場合は本体を起動します。',a.items.some(x=>x.group==='ACE'&&x.status==='サイズ不一致'));
    if(r.ready&&r.managed&&!a.online)add('ComfyUI を起動','Start','このPCの127.0.0.1で起動します。');
    $('list').append(box)
  }
@@ -850,12 +888,12 @@ async function settings(){
    const box=document.createElement('div'),b=document.createElement('button');
    box.className='model';
    const remaining=pending.reduce((n,x)=>n+Math.max(0,x.size-x.partial),0);
-   b.textContent='フルHD・BGM用の不足分を一括導入　'+fmt(remaining);
+   b.textContent='フルHD用の不足分を一括導入　'+fmt(remaining);
    b.dataset.blocked=String(defaults.some(x=>x.status==='サイズ不一致'));
    b.disabled=!!(state.setup.busy||state.task.busy||b.dataset.blocked==='true');
    b.onclick=async()=>{
      if(!confirm([...new Set(pending.map(x=>x.group))].join(' / ')+' の不足分を取得・検証します。保存先 '+a.folder+'　残り '+fmt(remaining)+'。続けますか？'))return;
-     await installGroup('Required')
+     await installGroup('Visual')
    };
    const hint=document.createElement('p');
    hint.textContent='既存モデルを残し、中断した分は途中から再開します。Blenderは任意です。';
@@ -868,6 +906,54 @@ async function settings(){
  b.onclick=async()=>{if(need&&!confirm(group+' を取得・検証して配置します。残り '+fmt(need)+'。続けますか？'))return;await installGroup(group)};
  d.append(b);for(const m of items){const t=document.createElement('p');t.textContent=m.status+'　'+m.repo+' / '+m.path.split('/').pop()+'　'+fmt(m.size);d.append(t)}$('list').append(d)
  }}
+let shownSave=''
+function showDownloads(t){
+ const result=t.downloads,el=$('exportStatus')
+ const key=t.id+JSON.stringify(result)
+ if(shownSave===key)return
+ shownSave=key;el.replaceChildren()
+ if(!result)return
+ if(result.saved.length)el.append('ダウンロードに保存しました　'+result.saved.map(x=>x.name).join('、'))
+ if(result.failed.length){
+  const b=document.createElement('button');b.type='button';b.textContent='保存だけ再試行'
+  const msg=document.createElement('p')
+  msg.textContent=result.failed.map(k=>k==='movie'?'MP4':'PNG').join('・')+' を保存できませんでした。フォルダーの権限と空き容量をご確認ください。'
+  b.onclick=async()=>{b.disabled=true;try{await api('retry-save',{id:t.id});shownSave='';await poll()}finally{b.disabled=false}}
+  el.append(msg,b)
+ }
+}
+let lastReport=''
+function displayReport(t){
+ const target=$('checkReport'),report=t.checks,fix=t.retake
+ const key=[t.id,!!report,fix?.status].join('/')
+ if(!target||key===lastReport)return
+ target.replaceChildren();lastReport=key
+ if(!report)return
+ function add(type,text,box=target){const elem=document.createElement(type);elem.textContent=text;box.append(elem);return elem}
+ if(report.disabled||report.failed){add('p',report.disabled?'再検査はオフです。':'再検査を完了できませんでした。元動画は保存済みです。');return}
+ const count=report.rows.filter(r=>Object.values(r.results).includes('issue')).length
+ add('h3','完成後の再検査　'+(count?'要確認 '+count+'カット':'確認できた範囲で大きな不一致なし'))
+ if(report.partial)add('p','判定できない映像があります。比較画像と動画でご確認ください。画像判定にはローカルの studio-vision を使います。')
+ if(fix){
+   add('p','カット '+fix.cut+'　'+({running:'修正候補を作成中',failed:'自動修正を完了できませんでした',improved:'不一致の改善を確認しました',review:'修正候補を確認してください。改善を断定できません'}[fix.status])+'。元動画は保持しています。')
+   if(fix.url){
+    const a=add('a','修正候補のMP4を保存 ↓');a.href=fix.url;a.download='retake.mp4'
+    const player=add('video','');player.controls=true;player.preload='metadata';player.src=fix.url;player.onloadedmetadata=()=>player.currentTime=fix.row?.start||0
+   }
+ }
+ for(const row of report.rows){
+  const d=add('details',''),labels={issue:'要確認',match:'一致',unknown:'判定保留',na:'対象外'}
+  const items=Object.entries(row.results)
+  const bad=items.filter(([,v])=>v==='issue').map(([k])=>checkLabels[k])
+  add('summary','カット '+row.cut+'　'+clock(row.start)+'　'+(bad.join('・')||(items.some(([,v])=>v==='unknown')?'一部保留':'確認済み')),d)
+  const b=add('button','元動画のこの場面へ',d);b.type='button';b.onclick=()=>{const v=q('#result > video');v.currentTime=row.start;v.scrollIntoView({block:'center'})}
+  for(const [v,l] of Object.entries(labels)){
+    const names=items.filter(([,x])=>x===v).map(([k])=>checkLabels[k])
+    if(names.length)add('p',l+'　'+names.join('、'),d)
+  }
+  if(row.times.length){const i=add('img','',d);i.loading='lazy';i.alt='左上が原稿、ほかは時系列の動画3コマ';i.src='/compare/'+t.id+'/'+row.cut;i.style.width='100%'}
+ }
+}
 async function poll(){
  state=await api('status');const {task:t,setup:s,keys:k}=state;
  $('proposal').hidden=!state.review;
@@ -880,7 +966,7 @@ async function poll(){
  $('form').hidden=state.linked;
  if(s.busy&&!dialog.open)$('mode').textContent+='　導入中';
  for(const i of ['try','make','auto'])$(i).disabled=!!(planning||submitting||t.busy||s.busy);
- if(t.id){$('result').hidden=false;$('step').textContent=t.error||t.stage+(t.busy?'　'+clock((Date.now()-t.start)/1000):'');$('busy').hidden=!t.busy;
+ if(t.id){showDownloads(t);displayReport(t);$('result').hidden=false;$('step').textContent=t.error||t.stage+(t.busy?'　'+clock((Date.now()-t.start)/1000):'');$('busy').hidden=!t.busy;
  $('where').textContent=[t.audit,t.busy&&t.job&&t.phase,t.file||t.job].filter(Boolean).join('　');const v=q('video');$('saveThumb').hidden=!t.thumbnail;if(t.thumbnail)$('saveThumb').href=t.thumbnail;
  v.hidden=$('save').hidden=!t.url;if(t.url&&seen!==t.url){if(t.thumbnail)v.poster=t.thumbnail;else v.removeAttribute('poster');v.src=$('save').href=seen=t.url}}
  if(s.stage||s.error){$('meter').hidden=false;$('stage').textContent=s.error||(s.group==='Required'?'不足分の一括導入':s.group)+'　'+s.stage+(s.busy?'　'+clock((Date.now()-s.start)/1000):'');

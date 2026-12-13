@@ -8,7 +8,7 @@ export function playerPage(clips,index){
  const clip=clips[index];
  return '<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+escape(clip.title)+'｜FURU Animation Studio</title>'+
  '<style>*{box-sizing:border-box}body{margin:0;background:#101317;color:#fff;font:16px system-ui}main{max-width:1160px;margin:auto;padding:20px}header,nav{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{justify-content:space-between;margin-bottom:14px}h1{font-size:clamp(16px,2.5vw,23px);margin:0}a{display:inline-block;text-decoration:none;background:#262d35;padding:10px 14px;border-radius:9px;color:#fff;font-size:14px}a[aria-current],a:hover{background:#c7fa61;color:#131812}video{display:block;width:100%;max-height:70vh;aspect-ratio:16/9;background:#050607;border-radius:12px}nav{margin-top:14px}p{color:#bec5cd;font-size:14px}</style>'+
- '<main><header><h1>'+escape(clip.title)+'</h1><a download="FURU-'+(index+1)+'.mp4" href="'+escape(clip.src)+'">MP4を保存</a></header>'+
+ '<main><header><h1>'+escape(clip.title)+'</h1><a href="https://acemusic.ai" target="_blank" rel="noopener noreferrer">ACE Music</a><a download="FURU-'+(index+1)+'.mp4" href="'+escape(clip.src)+'">MP4を保存</a></header>'+
  (clip.poster?'<a style="display:inline-block;margin-bottom:10px" download="thumbnail.png" href="'+escape(clip.poster)+'">サムネイルを保存</a>':'')+
  '<video controls playsinline preload="auto" '+(clip.poster?'poster="'+escape(clip.poster)+'" ':'')+'src="'+escape(clip.src)+'"></video>'+
  (clips.length>1?'<nav>'+clips.map((c,i)=>'<a '+(index===i?'aria-current="page" ':'')+'href="'+escape(c.page)+'">'+escape(c.label)+'</a>').join('')+'</nav>':'')+

@@ -55,6 +55,7 @@ def assess(threads, ram, gpu, vram, available, free, need=0):
           f'（導入分 {need/GIB:.1f} GiB を差し引いた目安）' if need else '')
     return rows
 
-def report(items,free,runtime):
-    remaining=sum(max(0,m['size']-m['partial']) for m in items if m['group'] in ('H3','ACE','AnimeSharpV2') and m['status']=='未導入')
+def report(items,free,runtime,flash=None):
+    remaining=sum(max(0,m['size']-m['partial']) for m in items if m['group'] in ('H3','AnimeSharpV2') and m['status']=='未導入')
+    if flash is not None and not flash.get('ready'):remaining+=10*GIB
     return assess(*measure(),free,remaining+(25*GIB if not runtime.get('core') else 0))

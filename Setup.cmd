@@ -1,6 +1,11 @@
 @echo off
 setlocal
-node -e "process.exit(Number(process.versions.node.split('.')[0])>=22?0:1)" >nul 2>&1 || (echo Node.js 22+ required. & pause & exit /b 1)
+if /i "%~1"=="--check" (
+  call "%~dp0NodeSetup.cmd" --check
+) else (
+  call "%~dp0NodeSetup.cmd"
+)
+if errorlevel 1 exit /b 1
 echo [Studio] Checking local requirements...
 if /i "%~1"=="--check" (
   wsl.exe -d Ubuntu --cd "%~dp0." --exec bash setup.sh --check

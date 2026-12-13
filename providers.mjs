@@ -1,4 +1,4 @@
-import {finishSpecs,planSounds,validateSounds,sounds,validateFinish,validatePages,pagePrompt,readingOrder} from './ui.js';
+import {normalizeChecks,finishSpecs,planSounds,validateSounds,sounds,validateFinish,validatePages,pagePrompt,readingOrder} from './ui.js';
 import { createHash } from 'node:crypto';
 import { access,writeFile,rename } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -66,12 +66,15 @@ export function completeAutomatic(a){
  'Subtle cinematic instrumental with a restrained melody and soft dynamics'
  return {pageOrder:a.pageOrder,title,author,showTitle:!!title,showAuthor:!!author,
   showWatermark:true,watermark:'FURU Animation Studio',thumbnailCut:1,showFooter:false,footer1:'',footer2:'FURU Animation Studio',
-  seEnabled:true,subtitles:!silent,blender:false,quality:'anime1080',stabilize:true,
+  musicEngine:"flash",checks:normalizeChecks(),repair:true,seEnabled:true,subtitles:!silent,blender:false,quality:'anime1080',stabilize:true,
   music:a.music?.trim()||music,finish,shots}
 }
 export function validate(p){
  validateFinish(p.finish);
  if(p.quality!==undefined&&!['anime1080','preview720'].includes(p.quality))throw Error('書き出し画質を確認してください');
+ if(p.musicEngine!==undefined&&!['flash','step'].includes(p.musicEngine))throw Error('音楽エンジンを確認してください')
+ normalizeChecks(p.checks);
+ if(p.repair!==undefined&&typeof p.repair!=='boolean')throw Error('補修設定を確認してください')
  if(p.seEnabled!==undefined&&typeof p.seEnabled!=='boolean')throw Error('SE設定を確認してください');
  if(!Array.isArray(p.shots)||!p.shots.length||p.shots.length>24)throw Error('1〜24カットで構成してください');
  if(p.watermark!==undefined&&(typeof p.watermark!=='string'||p.watermark.length>72))throw Error('透かしは72文字以内です');
@@ -144,11 +147,15 @@ export async function direct(api,p){
  plan.shots=plan.shots.map(planSounds);
  return {...readingOrder(validate(plan),p),model:r.model,id:r.id};
 }
-export async function speech(api,s,cache){
+function speechPayload(s){
  const group=castVoice(s);
  const profile=s.voiceProfile?((group==='female'?'女性声。':'男性声。')+s.voiceProfile+'。'):'';
  const payload={model:models.gemini,store:false,input:[{type:'user_input',content:[{type:'text',text:s.line,annotations:[{type:'speech_metadata',style:'自然な日本語のアニメの会話。台詞だけを一度、語尾まではっきり話す。'+profile+s.style}]}]}],response_format:{type:'audio',mime_type:'audio/wav',sample_rate:24000},generation_config:{speech_config:[{voice:s.voice}]}};
- const key=createHash('sha256').update(JSON.stringify(payload)).digest('hex'),f=join(cache,key+'.wav');
+ return payload
+}
+export const speechKey=s=>createHash('sha256').update(JSON.stringify(speechPayload(s))).digest('hex')
+export async function speech(api,s,cache){
+ const payload=speechPayload(s),key=speechKey(s),f=join(cache,key+'.wav');
  try{await access(f);return key}catch{}
  const r=await api.send(urls.gemini,payload);
  const a=[...(r.outputs||[]),...(r.steps||[]).filter(x=>x.type==='model_output').flatMap(x=>x.content||[]),r.output_audio].find(x=>x?.data&&(x.type==='audio'||x===r.output_audio));

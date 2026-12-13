@@ -4,6 +4,8 @@
 
 [操作マニュアル](manual.pdf) ・ [API設定ガイド（PDFの４ページ目）](manual.pdf#page=4) ・ [導入と詳細調整](SETUP-AND-EDITING.md)
 
+音楽生成　[ACE Music](https://acemusic.ai) v1 Flash ・ [利用規約](LICENSE-ACE-Music.txt)
+
 ## 原稿を入れたら、ボタンは2つ
 
 1. **シナリオ自動作成**　「おまかせ」を選び、表紙と本文をまとめてドロップします。このボタンで原稿をOpenAIに送り、読順、話者、台詞、演技、動き、声、間、BGM、SE、字幕、画質、クレジットを設定します。ここでは動画を作りません。
@@ -23,7 +25,7 @@
 |VRAM搭載量|12 GiB|16 GiB以上|
 |導入後に残す空き容量|20 GiB|60 GiB以上|
 
-「未確認」は情報を取得できない状態です。GPUが見えなければWindowsとUbuntuで nvidia-smi を確認してください。新規導入時はモデル約50.5 GBと本体用の約25 GBも見込みます。空きVRAMが少ない場合はほかのGPU処理が終わってから試します。
+「未確認」は情報を取得できない状態です。GPUが見えなければWindowsとUbuntuで nvidia-smi を確認してください。新規導入時は映像モデル約40.5 GB、Flash環境約18 GiB（例）と本体用の約25 GBも見込みます。空きVRAMが少ない場合はほかのGPU処理が終わってから試します。
 
 ## 最初の１カット
 
@@ -42,15 +44,17 @@
 |背景、深度、レイヤー|Gemini Nano Banana 3|参照画像、原稿または中間原画、指示|
 |人物原画、背景との統合|OpenAI GPT Image 2.6 Sunburst|人物の参照範囲と背景または原稿、指示|
 |音声|Gemini 3.8 Flash TTS|台詞、声の指定、演技指示|
-|人物の動きと劇伴|ローカルの ComfyUI、H3、ACE-Step|参照画像、動き、楽曲の指定|
+|人物の動きと劇伴|ローカルの ComfyUI、H3、ACE Music v1 Flash（旧作はACE-Stepも選択可）|参照画像、動き、楽曲の指定|
 |任意の立体タイトルと最終編集|Blender、FFmpeg|タイトル、動画、字幕、音声|
 
 外部APIは従量課金です。画像APIの利用回数はカットごとに確認できます。画像の生成は任意です。360度背景は２対１の推定パノラマから向きを選びます。深度は生成した明暗をぼかしに使い、前景モードは固定した物の裏に映像を重ねます。精密な３Ｄ復元、自動歩行経路、音素単位のリップシンクには対応していません。
 
 ## ダウンロードと保存
 
+「動画作成」のすぐ上で、完成時に自動保存するファイルを確認します。初期設定は動画（MP4）とサムネイル（PNG）の両方で、Windowsの「ダウンロード」フォルダーに保存されます。片方だけ選ぶことも、両方外して手動保存にすることもできます。既存ファイルがあれば連番を付けます。保存に失敗したときは「保存だけ再試行」を選ぶと、失敗した分だけを再保存します。動画を作り直す必要はありません。1カットの試作と修正候補は手動保存です。
+
 - モデル名、取得元の固定リビジョン、サイズ、SHA-256は [models.json](models.json) を参照してください。利用条件は各配布元で確認してください。重み、原稿、APIキーは同梱しません。
-- H3 約40.44GB、ACE-Step 約10.03GB。Blender は任意で、WSL側のPATHになければアプリ内の data/tools に取得・展開します。ComfyUI本体と追加ノードは初回導入に対応します。OS、GPUドライバー、ローカル検査モデルは別途用意してください。
+- H3 約40.44GB、Flash は構成により変動します。旧作専用のACE-Step は約10.03GB。Blender は任意で、WSL側のPATHになければアプリ内の data/tools に取得・展開します。ComfyUI本体と追加ノードは初回導入に対応します。OS、GPUドライバー、ローカル検査モデルは別途用意してください。
 - 一時停止したファイルは .part のまま残ります。同じ対象を選ぶと続きから取得します。配布元が部分取得に応じない場合は先頭から取得します。破損した取得ファイルは .bad- 付きで隔離され、既存ファイルは保持されます。
 - 初期設定はフルHD 1920×1080、軽量版は1280×720。いずれも24fps、H.264/AAC のMP4です。H3の生成解像度は通常の動画で864×480、音声駆動で1024×576、音声駆動の精細モードで1280×736です。字幕は初期設定でオン、オフにして再出力も可能です。元の絵を動かすモードと新しい原画から始めるモードがあります。
 - ComfyUI/output/FURU_Animation 以下に完成動画、アプリ内 data に途中素材、台本、原稿、音声や原画のキャッシュを保存します。ComfyUIの入出力や履歴にも素材が残ります。保存した編集JSONには原稿が含まれます。キーはローカルプロセスのメモリだけに保持します。
@@ -72,6 +76,22 @@
 ## BGMと効果音
 
 おまかせでは作品ごとに楽器とテンポを決め、台詞が聞こえるようカットごとのBGM音量を調整できます。SEは初期設定でオンです。雨の環境音と、足音、紙をめくる音、水しぶき、金属音など19種類の効果音を使えます。必要のないカットは無音のままにできます。効果音はカット内の位置、音量、左右を調整できます。SEをオフにしても声とBGMは残ります。
+
+### ACE Music v1 Flash を導入する
+
+新規作品の標準音源は [ACE Music](https://acemusic.ai) v1 Flash です。アプリ本体にモデルは含まれません。初回は Setup.cmd または「環境・API設定」で「Flash を導入・再開」を選びます。[利用規約と用途制限](LICENSE-ACE-Music.txt) を確認し、同意した場合に公式CLIとモデルを個別に取得します。利用条件には売上規模に応じた通知・別契約の規定があります。[提供元の規約](https://huggingface.co/ACE-Music/ACE-Music-V1-Flash/blob/main/LICENSE) をご確認ください。
+
+「Flash の更新を確認・適用」は公式の安定版と配布物のSHA-256を照合してからセットアップとモデル取得を実行します。バージョンごとに別の領域を使い、完了後に切り替えます。モデルと専用環境の合計は一例で約18 GiBです。更新時は新旧両方の空き容量を見込んでください。旧作品のACE-Stepは「従来版」で選べます。保存済みのMP4の音は変更されません。
+
+### 導入後に更新するとき
+
+Update.cmd はWindowsのNode.js LTSの更新を選択でき、Ubuntu側のアプリ専用Python環境があれば依存関係を更新します。停止中のStudio管理環境では、同意後にComfyUIの依存ライブラリを更新し、足りない追加ノードを補います。既存の外部環境、同名ノード、ComfyUI本体の版は維持します。アプリ本体は新しい配布版を別フォルダーに展開してください。確認だけなら Update.cmd --check を実行します。
+
+### 動画を見直す
+
+「完成後の再検査と自動修正」の11項目は標準でオンです。各カットの前半・中央・後半を原稿と並べます。人物の取り違えや分身、髪型、髪色、眼鏡、服装、小物、背景、顔や手足を自動で比べるには、LM Studioで画像対応モデルを studio-vision という識別名で読み込み、127.0.0.1 のポート1235で提供します。H3用のポート1234とは別です。画像判定は約3分を目安に打ち切り、未接続時や判断が難しい箇所は保留します。
+
+声は配役設定と生成音声の対応、台詞は完成音声と元の波形、字幕は出力用データと発声位置を照合します。声紋による本人識別や、映像全体の字幕の文字認識は行いません。明らかな映像の不一致が複数の時点に残るときは、最初の対象1カットだけローカルで修正を試します。追加の有料APIは使いません。「元動画のこの場面へ」で再生位置を合わせ、元動画と修正候補のどちらを使うか選んでください。
 
 ## MCP と制作スキル
 
@@ -111,9 +131,11 @@ Node.js で node --test を実行します。Python の依存を用意した環�
 
 ## English quick start
 
+Review the [Flash terms](LICENSE-ACE-Music.txt) before installing the model separately. Use Update.cmd to check the runtime and update Flash. Existing ACE-Step scores remain available. The optional local image review needs a vision model named studio-vision on port 1235. Review checks are enabled by default. Unknown findings are left for manual review. One local retake can be saved separately from the original.
+
 FURU Animation Studio turns manga into animated scenes with dialogue, music and sound effects. It runs locally on Windows 11 with Ubuntu on WSL2 and an NVIDIA GPU. Story planning, key art and speech use paid OpenAI and Google APIs. Only process material you are allowed to share with the selected providers.
 
 1. Install Node.js 22 or later on Windows. Prepare Python with venv, FFmpeg with libx264 and libass, ffprobe, Japanese fonts and compatible GPU drivers in Ubuntu. Allow 4 logical CPUs, 32 GiB RAM, 12 GiB VRAM and 20 GiB of free space after installation. Recommended figures are 8 threads, 64 GiB RAM, 16 GiB VRAM and 60 GiB free after installation.
-2. Run Setup.cmd and Start.cmd. Check space for approximately 50.5 GB of models plus 25 GB for a new environment. Use the setup prompt or the settings panel for ComfyUI, required custom nodes, H3, ACE-Step and AnimeSharpV2. Check the local prompt and verification services before rendering.
+2. Run Setup.cmd and Start.cmd. Check space for approximately 40.5 GB of video models, 18 GiB for Flash (example configuration) and 25 GB for a new environment. Use the setup prompt or the settings panel for ComfyUI, required custom nodes, H3, [ACE Music](https://acemusic.ai) v1 Flash and AnimeSharpV2. Check the local prompt and verification services before rendering.
 3. Connect both APIs and drop the cover and pages together. In おまかせ, select シナリオ自動作成 to prepare an editable plan. Select 動画作成 to start paid generation. You can change individual shots before rendering. Sound effects start enabled.
 4. Save the MP4, thumbnail and editable JSON separately. The JSON includes artwork. Keep it private. Read the [setup guide](SETUP-AND-EDITING.md) and [illustrated manual](manual.pdf) for details.

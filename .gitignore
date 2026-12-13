@@ -22,6 +22,8 @@ node_modules/
 *.local.*
 !requirements.txt
 !manual.pdf
+!NOTICE
+!LICENSE-ACE-Music.txt
 !skill/
 !skill/furu-animation-studio/
 !skill/furu-animation-studio/SKILL.md
