@@ -1,8 +1,14 @@
 # FURU Animation Studio
 
+[![FURU Animation Studio 全機能ガイドを YouTube で再生](assets/guide/animation-guide.png)](https://www.youtube.com/watch?v=WMRwHJHddio)
+
+[▶ 全機能ガイドを再生](https://www.youtube.com/watch?v=WMRwHJHddio)　·　[画像付きの導入ガイドを読む（note）](https://note.com/happy_duck780/n/nf9a11835069c)
+
+上の画像をクリックすると、ナレーション付きの解説が始まります。[原稿の読み込みから見る](https://www.youtube.com/watch?v=WMRwHJHddio&t=89s)　·　[声と音の調整から見る](https://www.youtube.com/watch?v=WMRwHJHddio&t=161s)　·　[完成作例を続けて見る](https://www.youtube.com/watch?v=WMRwHJHddio&t=328s)
+
 漫画の表紙・扉絵・本文を読み込み、シナリオ、芝居、声、劇伴、効果音を編集してアニメを書き出すWindows向けのローカルアプリです。1〜24ページ、合計24カットまで。台詞の多い長編は場面ごとに分けてください。
 
-[操作マニュアル](manual.pdf) ・ [API設定ガイド（PDFの４ページ目）](manual.pdf#page=4) ・ [導入と詳細調整](SETUP-AND-EDITING.md)
+[技術解説](TECHNICAL-JA.md) ・ [Technical paper](TECHNICAL-EN.md) ・ [操作マニュアル](manual.pdf) ・ [API設定ガイド（PDFの４ページ目）](manual.pdf#page=4) ・ [導入と詳細調整](SETUP-AND-EDITING.md)
 
 音楽生成　[ACE Music](https://acemusic.ai) v1 Flash ・ [利用規約](LICENSE-ACE-Music.txt)
 
@@ -12,6 +18,10 @@
 2. **動画作成**　シナリオ欄の上にあるボタンで開始します。おまかせではこの操作で原稿や台詞を必要なAPIに送り、生成料金が発生します。初回の環境準備とAPI登録は先に済ませてください。
 
 カットを選ぶと、候補からの選択や自由入力で変更できます。例として、同じ登場人物の声をまとめて変更し、最後の一言だけ間を少し延ばせます。「シナリオを作り直す」は編集済みカットを置き換えるため、今の状態を残すときは先に編集データを保存します。題名や著者名が読み取れなければ非表示で進みます。チェックを入れると手入力できます。
+
+![おまかせでシナリオを作成する](assets/guide/scene-08.jpg)
+
+![カットごとに台詞や演出を見直す](assets/guide/scene-10.jpg)
 
 ## PC環境の目安
 
@@ -27,6 +37,8 @@
 
 「未確認」は情報を取得できない状態です。GPUが見えなければWindowsとUbuntuで nvidia-smi を確認してください。新規導入時は映像モデル約40.5 GB、Flash環境約18 GiB（例）と本体用の約25 GBも見込みます。空きVRAMが少ない場合はほかのGPU処理が終わってから試します。
 
+![CPU、メモリ、ビデオカードと空き容量を確認する](assets/guide/scene-02.jpg)
+
 ## 最初の１カット
 
 1. Windows 11 に Node.js 22 以降、WSL2 Ubuntu に Python 3.10 以降、venv、FFmpeg、ffprobe、日本語フォントを用意します。FFmpeg は libx264 と libass が必要です。Ubuntu のシステム Python は tarfile の data_filter 対応版を使用してください。
@@ -35,6 +47,10 @@
 4. 「環境・API設定」で ComfyUI の接続、空き容量、不足ノードを確認します。必要なモデルを選んで取得します。既存モデルの置換は行いません。追加後にモデル一覧が変わらない場合、他のジョブが終わってから ComfyUI を再起動してください。
 5. OpenAI と Gemini の両方を登録し、原稿をまとめてドロップします。「自由入力」では「最後のひと言で全員が振り返る」のように指示できます。「手動で作成・編集」では画像をドラッグして範囲を選ぶか、自動解析を使います。
 6. 話者と台詞を確認し、必要なら原画を先に生成します。「このカットだけ試す」で芝居と音を確認したら、全体を書き出します。生成済みの映像や音声は条件が同じなら再利用されます。
+
+![制作環境のセットアップ](assets/guide/scene-04.jpg)
+
+![表紙と本文を読み込む](assets/guide/scene-07.jpg)
 
 ## 使う機能と外部送信
 
@@ -60,6 +76,8 @@
 - ComfyUI/output/FURU_Animation 以下に完成動画、アプリ内 data に途中素材、台本、原稿、音声や原画のキャッシュを保存します。ComfyUIの入出力や履歴にも素材が残ります。保存した編集JSONには原稿が含まれます。キーはローカルプロセスのメモリだけに保持します。
 - 同じPCを使うほかのプロセスを信頼できる環境で利用してください。ネットワークへの公開やポート転送はしないでください。長い台詞は息継ぎや話者の切り替わりに合わせて分割してください。
 
+![動画とサムネイルの保存を指定する](assets/guide/scene-23.jpg)
+
 ## フルHDで仕上げる
 
 「環境・API設定」の AnimeSharpV2 から [Kim2091 のモデル](https://github.com/Kim2091/Kim2091-Models) 2x-AnimeSharpV2_RPLKSR_Soft（約29.6 MB）を取得します。配布元とハッシュは models.json にあります。ComfyUI の .venv に CUDA対応PyTorch と spandrel が必要です。「書き出し画質」でフルHDを選ぶと、API生成を始める前に重みと実行環境を確認します。未導入のまま試すときは「軽量 720p」を選んでください。
@@ -73,9 +91,17 @@
 - 台詞の開始を各カットの先頭から秒で指定できます。声と字幕が同時に移動します。映像の動き方を見てから指定してください。動画の長さは台詞に合わせて延長します。台詞に合わせるモードは「話す前」と「話した後」を指定し、手動モードは秒数と開始位置を指定します。
 - 線や色の安定化ではOpenCVで前後のフレームの移動を推定し、色が近い部分だけを重ねます。別カットの画像は混ぜません。動きが速い箇所で残像が気になるときはオフにできます。初回は Setup.cmd を実行してください。
 
+![人物資料を用意する](assets/guide/scene-11.jpg)
+
+![登場人物の声と演技を試す](assets/guide/scene-13.jpg)
+
 ## BGMと効果音
 
 おまかせでは作品ごとに楽器とテンポを決め、台詞が聞こえるようカットごとのBGM音量を調整できます。SEは初期設定でオンです。雨の環境音と、足音、紙をめくる音、水しぶき、金属音など19種類の効果音を使えます。必要のないカットは無音のままにできます。効果音はカット内の位置、音量、左右を調整できます。SEをオフにしても声とBGMは残ります。
+
+![効果音を動作に合わせる](assets/guide/scene-15.jpg)
+
+![音楽を場面に合わせる](assets/guide/scene-16.jpg)
 
 ### ACE Music v1 Flash を導入する
 
@@ -92,6 +118,10 @@ Update.cmd はWindowsのNode.js LTSの更新を選択でき、Ubuntu側のアプ
 「完成後の再検査と自動修正」の11項目は標準でオンです。各カットの前半・中央・後半を原稿と並べます。人物の取り違えや分身、髪型、髪色、眼鏡、服装、小物、背景、顔や手足を自動で比べるには、LM Studioで画像対応モデルを studio-vision という識別名で読み込み、127.0.0.1 のポート1235で提供します。H3用のポート1234とは別です。画像判定は約3分を目安に打ち切り、未接続時や判断が難しい箇所は保留します。
 
 声は配役設定と生成音声の対応、台詞は完成音声と元の波形、字幕は出力用データと発声位置を照合します。声紋による本人識別や、映像全体の字幕の文字認識は行いません。明らかな映像の不一致が複数の時点に残るときは、最初の対象1カットだけローカルで修正を試します。追加の有料APIは使いません。「元動画のこの場面へ」で再生位置を合わせ、元動画と修正候補のどちらを使うか選んでください。
+
+![完成動画の再検査](assets/guide/scene-20.jpg)
+
+![必要なカットを再調整する](assets/guide/scene-22.jpg)
 
 ## MCP と制作スキル
 
@@ -122,12 +152,22 @@ Node.js で node --test を実行します。Python の依存を用意した環�
 
 「サムネイル PNG」で使用するカットを選びます。その冒頭に同じタイトルと作者名を入れ、下部の説明は2行まで編集できます。説明全体をオフにするか、不要な行を空欄にします。書き出し後はMP4の横にある「サムネイルを保存」から取得できます。保存先のファイル名は thumbnail.png です。 「動画末尾の文言を2行目にコピー」はサムネイル用の欄だけを更新します。コピー後は別々に変更できます。
 
+![タイトル・作者名とエンディングの透かしを設定する](assets/guide/scene-17.jpg)
+
 ## 台詞のあるカットを仕上げる
 
 - 「画面内の文字」は字幕と別に表示します。スマホの投稿などは見出しと本文を各32文字まで入力してください。左側に重なるため、演技の指示では左に余白を取ります。
 - 原画・台詞を保って動きだけを直すには、シードと「動き・カメラ」を維持し「動きの再指定」に新しい演技を入力します。空欄に戻すと元の指示を使います。
 - 細い髪や服の柄が重要なカットは、描き直した原画と音声で口を動かす設定で「精細モード」をオンにします。1536×864の原画を中間処理で縮小せずに渡し、H3で生成した映像を上下8ピクセルずつ切って16対9に整えます。フルHDではさらにAnimeSharpV2で2倍に処理します。時間とGPUメモリの使用量が増えます。細部の再現にはカットごとに差があります。
 
+
+## 作例　街が、声を覚える。
+
+[▶ 短編ホラーアニメ『街が、声を覚える。』本編をXで観る（67.5秒・作／FURU）](https://x.com/FURUYAN123456/status/2132059499527590116)
+
+[▶ 短編ホラーアニメ『街が、声を覚える。』の抜粋を観る（本編67.5秒・作／FURU）](https://www.youtube.com/watch?v=WMRwHJHddio&t=334s)
+
+水に沈んだ地下駅で、姉と弟が逃げ込んだのは放送室。台車の金属音、足元の水しぶき、マイクを通した声の違いに耳を澄ませてください。原作は扉絵と本文5ページです。映像はMiniMax H3、声はGemini TTS、作例の音楽はACE-Stepで制作しました。ホラー表現を含みます。
 
 ## English quick start
 
@@ -139,3 +179,31 @@ FURU Animation Studio turns manga into animated scenes with dialogue, music and 
 2. Run Setup.cmd and Start.cmd. Check space for approximately 40.5 GB of video models, 18 GiB for Flash (example configuration) and 25 GB for a new environment. Use the setup prompt or the settings panel for ComfyUI, required custom nodes, H3, [ACE Music](https://acemusic.ai) v1 Flash and AnimeSharpV2. Check the local prompt and verification services before rendering.
 3. Connect both APIs and drop the cover and pages together. In おまかせ, select シナリオ自動作成 to prepare an editable plan. Select 動画作成 to start paid generation. You can change individual shots before rendering. Sound effects start enabled.
 4. Save the MP4, thumbnail and editable JSON separately. The JSON includes artwork. Keep it private. Read the [setup guide](SETUP-AND-EDITING.md) and [illustrated manual](manual.pdf) for details.
+
+
+## AI Manga Creative Suite / アプリとワークフロー一覧
+
+[Overview / シリーズ総合案内](https://note.com/happy_duck780/n/nbdf826604ce7)
+
+| Tool / ツール | Role / 役割 | Repository and guide / 配布元と使い方 |
+| --- | --- | --- |
+| Super FURU AI 4-koma System / Super FURU AI 4コマシステム | AI 4-panel manga generation / AI 4コマ漫画生成 | [nano-banana-pro](https://github.com/FURUYAN1234/nano-banana-pro) · [Guide / 解説](https://note.com/happy_duck780/n/ndf063558c1f5) |
+| Story Maker | Story and plot generation / 物語・プロット生成 | [story-maker](https://github.com/FURUYAN1234/story-maker) · [Guide / 解説](https://note.com/happy_duck780/n/nd3d972922868) |
+| AI Character Sheet Maker / AIキャラクターシートメーカー | Character reference generation / キャラクター資料生成 | [character-sheet-maker](https://github.com/FURUYAN1234/character-sheet-maker) · [Guide / 解説](https://note.com/happy_duck780/n/neccbebd7d957) |
+| AI Comic Translation Tool / AI漫画翻訳ツール | Manga translation and regeneration / 漫画翻訳・再生成 | [comic-translation](https://github.com/FURUYAN1234/comic-translation) · [Guide / 解説](https://note.com/happy_duck780/n/ne462dfc55ec8) |
+| 360° AI Panorama Generator / 360度AIパノラマ生成ツール | 360-degree background generation / 360度背景生成 | [panoforge](https://github.com/FURUYAN1234/panoforge) · [Guide / 解説](https://note.com/happy_duck780/n/nb53b121fef88) |
+| AI Voice Comic Maker / AI音声コミックメーカー | Voice comic video generation / フルボイス動画化 | [ai-voice-comic-maker](https://github.com/FURUYAN1234/ai-voice-comic-maker) · [Guide / 解説](https://note.com/happy_duck780/n/ndc6533c1512f) |
+| Monogatari Buzz Maker / 物語バズメーカー | Trend research and creative planning / トレンド調査・創作企画 | [viral-radar](https://github.com/FURUYAN1234/viral-radar) · [Guide / 解説](https://note.com/happy_duck780/n/ncc593101d77f) |
+| Narration Video Maker / ナレーション動画メーカー | Video generation with narration, subtitles, and BGM / ナレーション・字幕・BGM付き動画生成 | [gemini-narration-studio](https://github.com/FURUYAN1234/gemini-narration-studio) · [Guide / 解説](https://note.com/happy_duck780/n/n97d49c1c98b1) |
+| AI Image Bridge / クリスタ用AI画像編集プラグイン | Edit CLIP STUDIO PAINT layers with AI / クリスタのレイヤーをAIで編集 | [GitHub](https://github.com/FURUYAN1234/ai-image-bridge) · [Guide / 解説](https://note.com/happy_duck780/n/n6747a089fce7) |
+| MiniMax H3 Video / MiniMax H3動画生成 | T2V, I2V and Ref2V workflows / 文章・開始画像・参照画像から動画生成 | [GitHub](https://github.com/FURUYAN1234/comfyui-h3-workflows) · [Guide / 解説](https://note.com/happy_duck780/n/n15e732b3147b) |
+| MiniMax H3 MV / MiniMax H3ミュージックビデオ | Music videos from completed songs / 完成曲からMV制作 | [GitHub](https://github.com/FURUYAN1234/comfyui-h3-workflows) · [Guide / 解説](https://note.com/happy_duck780/n/ne8a84cb6db37) |
+| KomaOrbit / 一枚絵から3D構図を探すツール | Explore viewpoints and export images / 視点の調整・画像出力 | [GitHub](https://github.com/FURUYAN1234/comfyui-h3-workflows) · [Guide / 解説](https://note.com/happy_duck780/n/n3f68482d5edd) |
+| Long Video AnimeSharp Upscaler / 長尺動画AnimeSharpアップスケーラー | Video upscaling with audio retention / 音声を保持して動画を拡大 | [GitHub](https://github.com/FURUYAN1234/comfyui-long-video-upscaler) · [Guide / 解説](https://note.com/happy_duck780/n/n0f190160e307) |
+| Japanese Song Creation / 日本語おまかせ作曲（LM Studio × YuE2） | Lyrics and song creation / 歌詞・歌の制作 | [GitHub](https://github.com/FURUYAN1234/ComfyUI-YuE2-Japanese) · [Guide / 解説](https://note.com/happy_duck780/n/n57df44cf7fd2) |
+| Japanese Narration / 日本語おまかせナレーション | Voice consultation and speech synthesis / 声の相談・音声生成 | [GitHub](https://github.com/FURUYAN1234/ComfyUI-Local-Narration-Japanese) · [Guide / 解説](https://note.com/happy_duck780/n/nda7ed302d544) |
+| MangaScreen JP / 日本語操作・原寸出力対応版 | Manga lines, fills and screentones / 漫画の線画・ベタ・網点処理 | [GitHub](https://github.com/FURUYAN1234/ComfyUI-MangaScreen-JP) · [Guide / 解説](https://note.com/happy_duck780/n/n5c89a250fb82) |
+| Codex Usage / Codex 残量 | Windows usage overlay / Windows用の利用枠表示ツール | [GitHub / ソースコード](https://github.com/FURUYAN1234/codex-usage-overlay) · [Guide / 解説](https://note.com/happy_duck780/n/n98e53f17d74a) |
+| Local Handoff MCP / ローカルの作業引き継ぎ | Resume work between Codex and Antigravity in the same project folder / 同じ作業フォルダーでCodexとAntigravityの作業を引き継ぐ | [GitHub](https://github.com/FURUYAN1234/local-handoff-mcp) · [Guide / 解説](https://note.com/happy_duck780/n/n806c7bc6de94) |
+| AI Tracer Nazori-kun / AIトレーサー なぞり君 | Replay inking and original-color fills in a browser / ブラウザーでペン入れと元色の彩色を再生 | [GitHub](https://github.com/FURUYAN1234/ai-tracer-nazori-kun) · [Guide / 解説](https://note.com/happy_duck780/n/n75301de9493a) |
+| CLIP Drop / 習作・ベータ版 | Extract vector strokes and export PSD / CLIP原稿の線をSVGに抽出しPSDを保存 | [GitHub](https://github.com/FURUYAN1234/clip-drop) · [Guide / 解説](https://note.com/happy_duck780/n/n8a38199a75db) |
