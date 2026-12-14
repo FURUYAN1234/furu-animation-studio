@@ -12,20 +12,26 @@ def timestamp(t):
     c=round(t*100)
     return f'{c//360000}:{c//6000%60:02}:{c//100%60:02}.{c%100:02}'
 from finish import color,options,mix
-def subtitle(path,line,start,end,o=None):
+def subtitle(path,line,start,end,o=None,*,vertical=False,raised=False):
     o=o or options({})
     size=o['captionSize']
+    width,height=(720,1280) if vertical else (1280,720)
+    left,right=(46,130) if vertical else (38,38)
+    margin=max(o['captionMargin'],228) if vertical and o['captionPosition']!='top' else o['captionMargin']
+    border=4 if vertical and raised else o['captionBorder']
+    shadow=3 if raised else 2
+    shade='&H10151A32' if raised else '&H70000000'
     align=8 if o['captionPosition']=='top' else 2
-    words=textwrap.wrap(re.sub(r'[\\{}]+','',line),min(o['captionChars'],int(1160/size)))
-    with path.open('w') as f:
+    words=textwrap.wrap(re.sub(r'[\\{}]+','',line),min(o['captionChars'],int((width-left-right-44)/size)))
+    with path.open('w',encoding='utf8') as f:
         f.write(f"""[Script Info]
 ScriptType: v4.00+
-PlayResX: 1280
-PlayResY: 720
+PlayResX: {width}
+PlayResY: {height}
 WrapStyle: 2
 [V4+ Styles]
 Format: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,Bold,Italic,Underline,StrikeOut,ScaleX,ScaleY,Spacing,Angle,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding
-Style: Dialogue,Noto Sans CJK JP,{size},&H00{color(o['captionColor'])},&H00FFFFFF,&H001F1422,&H70000000,-1,0,0,0,100,100,0,0,1,{o['captionBorder']},2,{align},38,38,{o['captionMargin']},1
+Style: Dialogue,Noto Sans CJK JP,{size},&H00{color(o['captionColor'])},&H00FFFFFF,&H001F1422,{shade},-1,0,0,0,100,100,0,0,1,{border},{shadow},{align},{left},{right},{margin},1
 [Events]
 Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text
 """)
@@ -185,7 +191,7 @@ def movie(p,d):
             filt+=',eq=brightness=-0.11:saturation=0.79,vignette=PI/4'
         ass=d/f'line{i}.ass'
         line=s['line'] if p.get('subtitles',True) else ''
-        subtitle(ass,line,max(0,offset-o['captionLead']),min(t,voice+offset+o['captionTail']) if voice else t-.12,o)
+        subtitle(ass,line,max(0,offset-o['captionLead']),min(t,voice+offset+o['captionTail']) if voice else t-.12,o,raised=p.get('captionRaised') is True)
         marks(ass,{**p,'showTitle':False,'showAuthor':False} if preview else p,starts[i],t,total)
         from credits import message,cover,preview_card
         if s.get('pvCard') or s.get('pvOverlay'):preview_card(ass,s,p,t,timestamp)

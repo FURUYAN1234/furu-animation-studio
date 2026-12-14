@@ -118,7 +118,7 @@ test('panel coordinates, consistent casting, bad bounds',async()=>{
  assert.deepEqual(p.shots[0].box,[0,0,600,800]);p.shots[0].box[2]=1;
  assert.throws(()=>validate(p))
 });
-test('stdio initialization, six tools and live status',async()=>{
+test('stdio initialization, tool discovery and live status',async()=>{
  const cp=spawn(process.execPath,['server.mjs','--mcp'],{windowsHide:true});
  const it=createInterface({input:cp.stdout})[Symbol.asyncIterator]();
  async function rpc(id,method,params){
@@ -128,7 +128,9 @@ test('stdio initialization, six tools and live status',async()=>{
  try{
  assert.equal((await rpc(1,'initialize',{protocolVersion:'2025-06-18'})).protocolVersion,'2025-06-18');
  await rpc(undefined,'notifications/initialized',{});
- assert.equal((await rpc(2,'tools/list',{})).tools.length,6);
+ assert.deepEqual((await rpc(2,'tools/list',{})).tools.map(t=>t.name).sort(),[
+  'studio_environment','studio_plan','studio_propose','studio_render','studio_short_advice','studio_status','studio_storyboard'
+ ]);
  const out=await rpc(3,'tools/call',{name:'studio_status',arguments:{}});
  assert.equal(JSON.parse(out.content[0].text).keys.openai,false)
  }finally{cp.stdin.end()}
@@ -166,5 +168,27 @@ test('credits remain editable when hidden; validate two-line notices and thumbna
   for(const [key,v] of Object.entries(values))assert.equal(prop[key],v);
   for(const arg of [{showAuthor:1},{author:'文'.repeat(73)},{showFooter:'off'},{thumbnailCut:0},{footer1:123},{footer2:'行\n行'}])assert.throws(()=>validate({...board,...arg}));
   assert.throws(()=>validate({...board,shots:[{...board.shots[0],screenText:'1\n2\n3'}]}));
+ }finally{app.close()}
+});
+
+test('short editor timing advice is shared through the production MCP',async()=>{
+ const app=await start();
+ try{
+  await assert.rejects(invoke(app,'studio_short_advice'),/切り替え/);
+  await app.op('production-mode',{value:'short'});
+  assert.equal((await invoke(app,'studio_short_advice')).recommendation,null);
+  const r=await fetch(app.origin);
+  const cookie=r.headers.get('set-cookie').split(';')[0];
+  const post=p=>fetch(app.origin+'/short-material',{
+   method:'POST',headers:{cookie,origin:app.origin,'content-type':'application/json'},body:JSON.stringify(p)
+  });
+  assert.equal((await post({spans:[4,4,4],songSpan:20})).status,200);
+  assert.equal((await invoke(app,'studio_short_advice')).recommendation.seconds,12);
+  assert.equal((await post({spans:[4,4],seconds:10})).status,200);
+  const chosen=await invoke(app,'studio_short_advice');
+  assert.equal(chosen.preferredSeconds,10);
+  assert.equal(chosen.recommendation,null);
+  assert.equal((await post({spans:[-5]})).status,400);
+  await assert.rejects(invoke(app,'studio_render',{confirmed:true}),/専用画面/);
  }finally{app.close()}
 });

@@ -18,6 +18,12 @@ def driven(s,wav,frames,offset):
     motion=(s.get('motionAction') or '').strip() or s['action']
     action=wav is None
     key=digest('action2',hashlib.sha256(data).hexdigest(),motion,s['subject'],s['seed'],frames,bool(s.get('detail'))) if action else digest('talkHD2' if s.get('detail') else 'talk1',hashlib.sha256(data).hexdigest(),motion,s['subject'],s['line'],s['seed'],s['audio'],offset,frames)
+    width,height=(1280,736) if s.get('detail') else (1024,576)
+    if s.get('singing'):
+        key=digest(key,'singing1')
+    if s.get('vertical'):
+        width,height=height,width
+        key=digest(key,'vertical',width,height)
     pic='furu_'+key+'.png'
     sound='furu_'+key+'.wav'
     dst=OUTPUT.parent/'input'/sound
@@ -31,6 +37,11 @@ def driven(s,wav,frames,offset):
        'A continuous Japanese cel anime shot, acting immediately. '+motion+
        ' The sole speaker is '+speaker+'. Precise Japanese lip movements driven by the provided voice. Lips meet in the pauses and stay closed after the last syllable. Other faces are listening silently. Natural small acting gestures. Both pupils aligned, consistent line weight, hair and eye color. Preserve the original framing. No text, no cuts.\n'
        'overall_soundscape: One clean Japanese voice says 「'+s['line']+'」.\nnon_diegetic_music: None.')
+    if s.get('singing'):
+        prompt=(prompt.split(' The sole speaker is ')[0]+' The sole singer is '+speaker+
+                '. Perform the melody in the supplied audio. Match the lip closures, sustained vowels, breath and rests. '
+                'Keep the singer’s mouth visible. Other characters do not sing. Preserve the hand-drawn face, expression, styling and framing. '
+                'One continuous shot. No captions or cuts.\noverall_soundscape: The supplied singing conveys the performance.')
     if action:
         prompt=prompt.split(' The sole speaker is ')[0]+' Continuous physical motion from frame one, with full body weight and follow-through. Faces stay on model. No spoken lines, no lip syncing, no typography, no cuts.\noverall_soundscape: Ambient only.\nnon_diegetic_music: None.'
     base=json.loads((ROOT/'h3.json').read_text())
@@ -38,7 +49,7 @@ def driven(s,wav,frames,offset):
     g['165']['inputs']['image']=pic
     g['92']['inputs'].update(filename_prefix='FURU_Animation/cuts/'+key,video=['14',0])
     g.update({
-     '6':node('MiniMaxH3ImageToVideo',clip=['128',0],vae=['119',0],prompt=prompt,width=1280 if s.get("detail") else 1024,height=736 if s.get("detail") else 576,length=length,first_frame=['165',0]),
+     '6':node('MiniMaxH3ImageToVideo',clip=['128',0],vae=['119',0],prompt=prompt,width=width,height=height,length=length,first_frame=['165',0]),
      '7':node('BasicGuider',model=['161',0],conditioning=['6',0]),
      '8':node('RandomNoise',noise_seed=s['seed']),
      '11':node('SamplerCustomAdvanced',noise=['8',0],guider=['7',0],sampler=['123',0],sigmas=['124',0],latent_image=['17',0]),

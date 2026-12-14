@@ -26,6 +26,7 @@
 <div class="production-mode">
   <label>制作モード<select id="productionMode">
     <option value="manga">まんがアニメ化（原稿・台詞主体）</option>
+    <option value="short">縦型ショート（9:16）</option>
     <option value="mv">OP・MV（曲主体）</option>
     <option value="trailer">予告編・作品PV（作品の見せ場・ナレーション主体）</option>
   </select></label>
@@ -34,13 +35,23 @@
   </label>
 </div>
 <section id="mvWorkspace" hidden>
+  <article id="shortSettings" hidden>
+    <h2>縦型ショートの尺</h2>
+    <p id="shortAdvice" role="status">希望の秒数を入力するか、素材を入れてください。</p>
+    <div class="fields">
+      <label>希望の秒数<input type="number" id="shortSeconds" min="6" max="30" step="0.25" placeholder="おまかせ"></label>
+      <label>曲の開始（秒）<input type="number" id="shortSongStart" min="0" step="0.25" value="0"></label>
+      <label>解像度<select id="shortResolution"><option value="1080">1080 × 1920</option><option value="720">720 × 1280</option></select></label>
+    </div>
+    <button type="button" id="shortApply" disabled>尺に合わせてカットを調整</button>
+  </article>
   <article>
     <h2>曲と映像素材</h2>
     <div class="fields">
       <label>基準の曲<input id="mvSong" type="file" accept=".wav,.mp3,.m4a,.aac,.ogg,.flac,audio/*"></label>
       <label>映像クリップ<input id="mvVideos" type="file" accept=".mp4,.mov,.webm,.mkv,video/*" multiple></label>
     </div>
-    <label>透過アニメーションロゴ<input id="mvGraphics" type="file" accept=".webm,video/webm" multiple></label>
+    <label>透過ロゴ・文字画像（WebM）<input id="mvGraphics" type="file" accept=".webm,video/webm" multiple></label>
     <audio id="mvListen" controls hidden></audio>
     <details><summary>新しい曲を作る</summary>
       <label>曲の方向性<textarea id="mvScoreBrief" rows="3" maxlength="1000" placeholder="楽器、テンポ、歌詞、始まりとサビの変化"></textarea></label>
@@ -59,6 +70,15 @@
         <label>尺（秒）<input id="mvNewSeconds" type="number" min="1" max="8" step=".25" value="4"></label>
       </div>
       <label>動かす内容<textarea id="mvMotion" rows="2" maxlength="1200" placeholder="どの人物や物が、どこからどこへ動くか"></textarea></label>
+      <details id="mvSinging"><summary>このカットで歌わせる</summary>
+        <div class="fields">
+          <label>歌う人<input id="mvSinger" maxlength="280" placeholder="この原画で歌う人物の名前・特徴"></label>
+          <label>元曲の開始時刻（秒）<input id="mvSingStart" type="number" min="0" step="any"></label>
+          <label>同じ時刻にそろえた歌声トラック（任意）<input id="mvVocalGuide" type="file" accept="audio/*,.wav,.mp3,.m4a,.flac"></label>
+        </div>
+        <label>歌詞の一節（任意）<input id="mvSingLine" maxlength="280"></label>
+        <p>歌う人と開始時刻を入れた時だけ、原画を音声に合わせて動かします。歌声トラックが空欄の場合は元曲を使います。</p>
+      </details>
       <button id="mvGenerate" type="button">H3でクリップを生成</button>
     </details>
   </article>
@@ -188,7 +208,7 @@
 <p id="outHint" aria-live="polite"></p></div><button class="primary full" id="make" aria-describedby="renderCost">動画作成</button><p id="renderCost">押すと原稿・台詞・指示を使用するAPI（OpenAI・Gemini）に送信し、従量課金の生成を開始します。映像とBGMはPCで生成します。</p></div></div>
 </fieldset></article></section>
 <article id="result" hidden><div class="row"><h2 id="step" aria-live="polite"></h2><a id="saveThumb" hidden download="thumbnail.png">サムネイルを保存 ↓</a><a id="save" hidden download="anime.mp4">MP4を保存 ↓</a></div><progress id="busy"></progress><video controls hidden playsinline></video><p id="where"></p><div id="exportStatus" role="status"></div><a href="https://acemusic.ai" target="_blank" rel="noopener noreferrer">ACE Music</a><section id="checkReport" aria-live="polite"></section></article>
-<footer>FURU ANIMATION STUDIO　/　1.1.2 <span>MULTI PAGE　 ·　 1080p / 720p　 ·　 24 fps</span></footer>
+<footer>FURU ANIMATION STUDIO　/　1.2.0 <span>MULTI PAGE　 ·　 1080p / 720p　 ·　 24 fps</span></footer>
 </main>
 <dialog><div class="row"><h2>環境・API設定</h2><button id="close">閉じる</button></div>
 <p id="mode"></p><div id="form"><label>OpenAI API キー<input type="password" id="oa" autocomplete="off"></label><label>Gemini API キー<input type="password" id="gm" autocomplete="off"></label>

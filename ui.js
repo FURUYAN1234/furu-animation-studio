@@ -448,7 +448,8 @@ if(logoInput)logoInput.onchange=async()=>{
  reader.onerror=()=>say('作品タイトルロゴを読み込めません');
  reader.readAsDataURL(file);
 };
-function draft(){return {productionMode:$('productionMode').value,sourceDialogue:$('sourceDialogue').value,musicEngine:$('musicEngine').value,checks:Object.fromEntries(Object.keys(checkLabels).map(k=>[k,$('review-'+k).checked])),repair:$('repair').checked,seEnabled:$('seEnabled').checked,finish:finish(),image:img.src,width:img.naturalWidth,height:img.naturalHeight,pages,pageOrder,fixedOrder,shots:cuts,note:instructions(),music:$('bgm').checked?$('music').value:'',stabilize:$('stable').checked,quality:$('quality').value,subtitles:$('subs').checked,title:$('title').value,...credits(),blender:$('three').checked&&$('showTitle').checked}}
+let captionRaised=true;
+function draft(){return {captionRaised,productionMode:$('productionMode').value,sourceDialogue:$('sourceDialogue').value,musicEngine:$('musicEngine').value,checks:Object.fromEntries(Object.keys(checkLabels).map(k=>[k,$('review-'+k).checked])),repair:$('repair').checked,seEnabled:$('seEnabled').checked,finish:finish(),image:img.src,width:img.naturalWidth,height:img.naturalHeight,pages,pageOrder,fixedOrder,shots:cuts,note:instructions(),music:$('bgm').checked?$('music').value:'',stabilize:$('stable').checked,quality:$('quality').value,subtitles:$('subs').checked,title:$('title').value,...credits(),blender:$('three').checked&&$('showTitle').checked}}
 const colors={female:['Aoede','Kore','Zephyr','Leda','Callirrhoe'],male:['Puck','Charon','Fenrir','Orus','Achird']};
 const timbre={Aoede:'軽やか',Kore:'凛とした',Zephyr:'明るい',Leda:'若々しい',Callirrhoe:'柔らかい',Puck:'快活',Charon:'落ち着き',Fenrir:'力強い',Orus:'芯がある',Achird:'親しみやすい'};
 const voiceGroup=v=>colors.female.includes(v)?'female':colors.male.includes(v)?'male':'unknown';
@@ -697,7 +698,7 @@ async function load(p){
   original.getContext('2d').drawImage(tmp,0,0);
   img.src=original.toDataURL('image/jpeg',.97);
  }else img.src=p.image;
- await img.decode();pages=parts;pageOrder=ids;fixedOrder=p.fixedOrder??true;active=ids[0]-1;materials=[];
+ await img.decode();captionRaised=p.captionRaised===true;pages=parts;pageOrder=ids;fixedOrder=p.fixedOrder??true;active=ids[0]-1;materials=[];
  $('sourceDialogue').value=typeof p.sourceDialogue==='string'?p.sourceDialogue.slice(0,1600):'';
  automaticReady=false;
  trailerLogo=undefined;
@@ -766,10 +767,11 @@ $('method').onchange=()=>{mode();showAssets();changed()};
 const productionMode=$('productionMode');
 let manuscriptDirection;
 productionMode.onchange=()=>{
- const value=productionMode.value,mv=value==='mv',trailer=value==='trailer';
+ const value=productionMode.value,short=value==='short',mv=value==='mv'||short,trailer=value==='trailer';
  $('storyWorkspace').hidden=mv;$('mvWorkspace').hidden=!mv;
+ document.dispatchEvent(new CustomEvent('studio-production-mode',{detail:value}));
  if($('pvLogoField'))$('pvLogoField').hidden=!trailer;
- $('productionHeading').textContent=mv?'曲に映像を合わせる':trailer?'見せ場から予告編を作る':'漫画をアニメに';
+ $('productionHeading').textContent=short?'縦型ショートを作る':mv?'曲に映像を合わせる':trailer?'見せ場から予告編を作る':'漫画をアニメに';
  for(const id of ['storyMethod','storyFormat','storyPace'])$(id).hidden=trailer;
  if(trailer&&$('format').value!==trailerFormat){
   manuscriptDirection=[$('method').value,$('format').value];

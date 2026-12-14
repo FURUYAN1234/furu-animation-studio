@@ -1,10 +1,16 @@
-import {mvCaptionMode,mvFps,mvLayouts,mvLyrics,mvProject,mvTitleCues} from './mv-plan.mjs';
+import {recommendShort, mvCaptionMode,mvFps,mvLayouts,mvLyrics,mvProject,mvTitleCues} from './mv-plan.mjs';
 
 const $=id=>document.getElementById(id);
-const assets=[];
-const graphics=[];
-const cuts=[];
+let short=false,adviceTimer;
+let assets=[];
+let graphics=[];
+let cuts=[];
+const editingFields=['mvTitle','mvTitlePlacement','mvLyrics','mvCaptionMode','shortSeconds','shortSongStart','shortResolution'];
+let activeMode='mv';
+const projects=new Map();
 let song, audioUrl, currentJob, lastClip, lastScore, pending=false, studioBusy=false;
+let currentJobMode;
+let defaultFields;
 const framesFor=seconds=>Math.round(seconds*mvFps);
 const seconds=frames=>(frames/mvFps).toFixed(3);
 
@@ -17,9 +23,10 @@ async function request(path, body, headers={'Content-Type':'application/json'}){
 
 function buttons(){
  const locked=studioBusy||pending;
- for(const id of ['mvSong','mvVideos','mvGraphics','mvScore','mvStill','mvGenerate'])$(id).disabled=locked;
+ $('productionMode').disabled=locked;
+ for(const id of ['mvSong','mvVideos','mvGraphics','mvScore','mvStill','mvGenerate','mvVocalGuide'])$(id).disabled=locked;
  $('mvAdd').disabled=locked||!assets.length||cuts.length>=120;
- $('mvRender').disabled=locked||!song||!cuts.length;
+ $('mvRender').disabled=locked||(!short&&!song)||!cuts.length;
 }
 
 function titleHint(frames){
@@ -45,11 +52,25 @@ function updateSchedule(){
  });
  titleHint(position);
  const difference=song?position-framesFor(song.duration):0;
+ if(short){
+  const requested=$('shortSeconds').valueAsNumber;
+  const usableSong=song?Math.max(0,song.duration-($('shortSongStart').valueAsNumber||0)):null;
+  const spans=cuts.map(c=>c.to-c.from).filter(x=>Number.isFinite(x)&&x>0);
+  const pick=recommendShort(spans,usableSong);
+  clearTimeout(adviceTimer);
+  adviceTimer=setTimeout(()=>{
+   const valid=Number.isFinite(requested)&&requested>=6&&requested<=30;
+   void request('/short-material',JSON.stringify({spans,songSpan:usableSong,seconds:valid?requested:null})).catch(()=>{});
+  },160);
+  $('shortAdvice').textContent=Number.isFinite(requested)?'希望尺 '+requested+'秒。':pick?.reason||'希望の秒数を入力するか、映像素材を入れてください。';
+  $('shortApply').disabled=!cuts.length||(!Number.isFinite(requested)&&!pick)||studioBusy||pending;
+ }
  $('mvSchedule').textContent=cuts.length?(
   '映像 '+seconds(position)+' 秒（'+position+'フレーム）'+
-  (song?(difference?' ／ 曲との尺差 '+(difference>0?'+':'')+difference+'フレーム':' ／ 曲と映像の尺が一致'):'')
+  (!short&&song?(difference?' ／ 曲との尺差 '+(difference>0?'+':'')+difference+'フレーム':' ／ 曲と映像の尺が一致'):'')
  ):'映像クリップを取り込むとカットを編集できます。';
  buttons();
+ saveWorkspace();
 }
 
 function node(tag,label){
@@ -85,7 +106,7 @@ function composition(cut){
  const titleField=node('label','画面に重ねる題字');
  const title=node('input');
  Object.assign(title,{maxLength:32,value:cut.title});
- title.oninput=()=>{cut.title=title.value};
+ title.oninput=()=>{cut.title=title.value;saveWorkspace()};
  field.append(select);
  titleField.append(title);
  group.append(field,titleField);
@@ -104,7 +125,7 @@ function composition(cut){
  const notes=node('textarea');
  Object.assign(notes,{rows:2,maxLength:500,value:cut.reviewNote,
   placeholder:'人物や物の位置、動作の前後で変わるもの・変わらないもの'});
- notes.oninput=()=>{cut.reviewNote=notes.value};
+ notes.oninput=()=>{cut.reviewNote=notes.value;saveWorkspace()};
  review.append(notes);
  editor.append(review);
  const layerRows=node('div');
@@ -123,7 +144,7 @@ function composition(cut){
    const start=node('label','追加映像の開始（秒）');
    const time=node('input');
    Object.assign(time,{type:'number',min:'0',step:'any',value:layer.from});
-   time.oninput=()=>{layer.from=time.valueAsNumber};
+   time.oninput=()=>{layer.from=time.valueAsNumber;saveWorkspace()};
    name.append(image);
    start.append(time);
    row.append(name,start);
@@ -170,6 +191,7 @@ function draw(){
    const field=node('label',label);
    const input=node('input');
    Object.assign(input,{type:'number',min:'0',max:String(max),step:'any',value:seconds(cut[key]*mvFps)});
+   input.disabled=Boolean(cut.asset.singing);
    input.oninput=()=>{
     cut[key]=input.valueAsNumber;
     updateSchedule();
@@ -195,6 +217,17 @@ function draw(){
    button.setAttribute('aria-label',title);
    button.onclick=()=>{action();draw()};
    actions.append(button);
+  }
+  if(cut.asset.singing){
+   const sync=cut.asset.singing;
+   row.append(node('p','歌唱カット　元曲 '+seconds(sync.start)+'秒から。元の速さで使用します。'));
+  }
+  if(short){
+   const label=node('label','縦型の切り抜き位置（左 ← → 右）');
+   const input=node('input');
+   Object.assign(input,{type:'range',min:'0',max:'1',step:'.01',value:String(cut.focus??.5)});
+   input.oninput=()=>{cut.focus=input.valueAsNumber;saveWorkspace()};
+   label.append(input);row.append(label);
   }
   row.append(actions,composition(cut));
   rows.append(row);
@@ -284,7 +317,7 @@ $('mvScore').onclick=()=>void perform(async()=>{
  const kind=$('mvScoreKind').value;
  const lyrics=kind==='vocal'?$('mvScoreLyrics').value.trim():'';
  const job=await request('/mv-score',JSON.stringify({brief,seconds,bpm,kind,lyrics}));
- currentJob=job.id;
+ currentJob=job.id;currentJobMode=activeMode;
  studioBusy=true;
 });
 
@@ -295,20 +328,25 @@ $('mvAdd').onclick=()=>{
 
 $('mvRender').onclick=()=>void perform(async()=>{
  const project=mvProject({
+  ...(short?{format:'short',resolution:Number($('shortResolution').value),songStart: song?framesFor($('shortSongStart').valueAsNumber):0}:{}),
+  captionRaised:true,
   title:$('mvTitle').value,
   titlePlacement:$('mvTitle').value.trim()?$('mvTitlePlacement').value:'none',
-  song:song.id,
-  cuts:cuts.map(({asset,from,to,length,layout,layers,title,graphic,reviewNote})=>({asset:asset.id,from,to,frames:framesFor(length),
-   label:asset.name,layout,layers,title,graphic,reviewNote})),
+  song:song?.id??null,
+  cuts:cuts.map(({asset,from,to,length,layout,layers,title,graphic,reviewNote,focus})=>({asset:asset.id,from,to,frames:framesFor(length),
+   label:asset.name,layout,layers,title,graphic,reviewNote,focus})),
   lyrics:mvLyrics($('mvLyrics').value),
   captionMode:$('mvCaptionMode').value,
  });
- mvCaptionMode(project.captionMode,project.lyrics,song.kind,true);
- if(Math.abs(project.durationFrames-framesFor(song.duration))>1){
+ mvCaptionMode(project.captionMode,project.lyrics,song?song.kind:'instrumental',true);
+ if(short&&$('shortSeconds').value&&project.durationFrames!==framesFor($('shortSeconds').valueAsNumber)){
+  throw Error('希望尺とカットの尺が一致しません。尺に合わせるか、希望の秒数を調整してください。');
+ }
+ if(!short&&Math.abs(project.durationFrames-framesFor(song.duration))>1){
   throw Error('曲の長さに合わせて、カットの尺を調整してください');
  }
- const job=await request('/mv-render',JSON.stringify(project));
- currentJob=job.id;
+ const job=await request(short?'/short-render':'/mv-render',JSON.stringify(project));
+ currentJob=job.id;currentJobMode=activeMode;
  studioBusy=true;
 });
 
@@ -332,15 +370,24 @@ $('mvGenerate').onclick=()=>void perform(async()=>{
  const motion=$('mvMotion').value.trim();
  const length=$('mvNewSeconds').valueAsNumber;
  if(!motion||!(length>=1&&length<=8))throw Error('動きと1〜8秒の尺を指定してください');
- const job=await request('/mv-clip',JSON.stringify({...await readImage(file),seconds:length,motion}));
- currentJob=job.id;
+ const singer=$('mvSinger').value.trim();
+ const start=$('mvSingStart').valueAsNumber;
+ const guideFile=$('mvVocalGuide').files[0];
+ let singing;
+ if(singer||Number.isFinite(start)||guideFile){
+  if(!singer||!song||!Number.isFinite(start)||start<0)throw Error('基準の曲、歌手、元曲の歌い出しの時刻を指定してください。');
+  const guide=guideFile?(await load(guideFile,'audio')).id:null;
+  singing={song:song.id,singer,start:framesFor(start),guide,lyrics:$('mvSingLine').value.trim()};
+ }
+ const job=await request('/mv-clip',JSON.stringify({...await readImage(file),seconds:length,motion,format:short?'short':'mv',singing}));
+ currentJob=job.id;currentJobMode=activeMode;
  studioBusy=true;
 });
 
 document.addEventListener('studio-task',({detail:{task,setup}})=>{
  studioBusy=Boolean(task.busy||setup.busy);
  if(task.id===currentJob&&!task.busy&&task.error)$('mvError').textContent=task.error;
- if(task.mvScore&&lastScore!==task.mvScore.id){
+ if(task.id===currentJob&&currentJobMode===activeMode&&task.mvScore&&lastScore!==task.mvScore.id){
   lastScore=task.mvScore.id;
   song={id:lastScore,duration:task.mvScore.seconds,name:'ACE Musicで作った曲',kind:task.mvScore.kind};
   if(audioUrl)URL.revokeObjectURL(audioUrl);
@@ -350,9 +397,9 @@ document.addEventListener('studio-task',({detail:{task,setup}})=>{
   $('mvAudioInfo').textContent=song.name+' ／ '+seconds(song.duration*mvFps)+'秒';
   updateSchedule();
  }
- if(task.mvClip&&lastClip!==task.mvClip.id){
+ if(task.id===currentJob&&currentJobMode===activeMode&&task.mvClip&&lastClip!==task.mvClip.id){
   lastClip=task.mvClip.id;
-  const asset={id:lastClip,duration:task.mvClip.seconds,name:'H3で生成したカット '+(assets.length+1)};
+  const asset={id:lastClip,duration:task.mvClip.seconds,singing:task.mvClip.singing,name:'H3で生成したカット '+(assets.length+1)};
   assets.push(asset);
   if(cuts.length<120)cuts.push(defaultCut(asset));
   draw();
@@ -364,4 +411,71 @@ document.addEventListener('studio-task',({detail:{task,setup}})=>{
  }
  buttons();
 });
+function saveWorkspace(){
+ if(!defaultFields)return;
+ const fields=Object.fromEntries(editingFields.map(id=>[id,$(id).value]));
+ const snapshot={assets,graphics,cuts,song,fields};
+ projects.set(activeMode,snapshot);
+ try{sessionStorage.setItem('studio.media.'+activeMode,JSON.stringify(snapshot));}catch{}
+}
+function restoreWorkspace(mode){
+ let previous=projects.get(mode);
+ if(!previous){
+  try{previous=JSON.parse(sessionStorage.getItem('studio.media.'+mode));}catch{}
+ }
+ assets=previous?.assets||[];
+ graphics=previous?.graphics||[];
+ cuts=previous?.cuts||[];
+ song=previous?.song;
+ for(const id of editingFields)$(id).value=previous?.fields?.[id]??(mode==='short'&&id==='mvTitlePlacement'?'none':defaultFields[id]);
+ if(audioUrl)URL.revokeObjectURL(audioUrl);
+ audioUrl=undefined;
+ const listen=$('mvListen');
+ if(song){listen.src='/mv-audio/'+song.id;$('mvAudioInfo').textContent=song.name+' ／ '+seconds(song.duration*mvFps)+'秒';}
+ else{listen.removeAttribute('src');listen.load();$('mvAudioInfo').textContent='';}
+ listen.hidden=!song;
+}
+defaultFields=Object.fromEntries(editingFields.map(id=>[id,$(id).value]));
+restoreWorkspace(activeMode);
 draw();
+
+document.addEventListener('studio-production-mode',({detail})=>{
+ if(detail!=='short'&&detail!=='mv')return;
+ clearTimeout(adviceTimer);
+ if(activeMode!==detail){
+  saveWorkspace();
+  activeMode=detail;
+  restoreWorkspace(detail);
+ }
+ short=detail==='short';
+ $('shortSettings').hidden=!short;
+ $('mvRender').textContent=short?'縦型ショートを書き出す':'OP／MVを書き出す';
+ draw();
+});
+for(const id of ['shortSeconds','shortSongStart','shortResolution','mvTitle','mvLyrics','mvCaptionMode']) $(id).oninput=updateSchedule;
+$('shortApply').onclick=()=>{
+ const input=$('shortSeconds');
+ const songSpan=song?Math.max(0,song.duration-($('shortSongStart').valueAsNumber||0)):null;
+ const pick=recommendShort(cuts.map(c=>c.to-c.from),songSpan);
+ if(cuts.some(c=>c.asset.singing)){
+  $('mvError').textContent='歌唱カットの尺は固定です。他のカットを手動で調整してください。';
+  return;
+ }
+ const frames=Number.isFinite(input.valueAsNumber)?framesFor(input.valueAsNumber):pick?.frames;
+ if(!frames||frames<144||frames>720||frames<cuts.length||!cuts.every(c=>c.to>c.from)){
+  $('mvError').textContent='6〜30秒の尺と、各カットの使える範囲を確認してください。';
+  return;
+ }
+ let remain=frames;
+ let weight=cuts.reduce((n,c)=>n+c.to-c.from,0);
+ for(const [i,c] of cuts.entries()){
+  const span=c.to-c.from;
+  const count=i===cuts.length-1?remain:Math.max(1,Math.min(remain-(cuts.length-i-1),Math.round(remain*span/weight)));
+  c.length=count/mvFps;
+  remain-=count;
+  weight-=span;
+ }
+ input.value=Number((frames/mvFps).toFixed(3));
+ $('mvError').textContent='';
+ draw();
+};

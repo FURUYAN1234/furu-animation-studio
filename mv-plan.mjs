@@ -42,7 +42,8 @@ export function mvTitleCues(placement,frames){
 }
 
 export function mvProject(input){
- if(!input||!validId(input.song)||!Array.isArray(input.cuts)||!input.cuts.length||input.cuts.length>120)
+ const short=input?.format==='short';
+ if(!input||!(validId(input.song)||(short&&input.song===null))||!Array.isArray(input.cuts)||!input.cuts.length||input.cuts.length>120)
   throw Error('曲と1〜120カットの映像を指定してください');
  let durationFrames=0;
  const cuts=input.cuts.map((c,i)=>{
@@ -51,6 +52,9 @@ export function mvProject(input){
    throw Error('カット '+(i+1)+' の素材・開始・終了・長さを確認してください');
   durationFrames+=c.frames;
   const layout=c.layout??'single';
+  if(short&&layout!=='single')throw Error('縦型ショートは単画面で編集してください');
+  const focus=c.focus??.5;
+  if(short&&(!Number.isFinite(focus)||focus<0||focus>1))throw Error('縦型の切り抜き位置を確認してください');
   const layers=c.layers??[];
   if(!Object.hasOwn(mvLayouts,layout)||!Array.isArray(layers)||layers.length!==mvLayouts[layout]||
     layers.some(layer=>!validId(layer.asset)||!Number.isFinite(layer.from)||layer.from<0||layer.from>3600))
@@ -61,9 +65,14 @@ export function mvProject(input){
   const reviewNote=typeof c.reviewNote==='string'?c.reviewNote.trim():'';
   if(reviewNote.length>500)throw Error('カット '+(i+1)+' の確認指示は500字以内です');
   return {asset:c.asset,from:c.from,to:c.to,frames:c.frames,label:String(c.label||'カット '+(i+1)).slice(0,72),
-   layout,layers:layers.map(({asset,from})=>({asset,from})),title,...(graphic?{graphic}:{}),...(reviewNote?{reviewNote}:{})};
+   layout,layers:layers.map(({asset,from})=>({asset,from})),title,...(graphic?{graphic}:{}),...(reviewNote?{reviewNote}:{}),...(short?{focus}:{})};
  });
  if(durationFrames>mvFps*300)throw Error('OP／MVは5分以内で編集してください');
+ const songStart=input.songStart??0;
+ const resolution=input.resolution??1080;
+ if(short&&(durationFrames<6*mvFps||durationFrames>30*mvFps))throw Error('縦型ショートの尺は6〜30秒です');
+ if(short&&(!Number.isInteger(songStart)||songStart<0||songStart>3600*mvFps||(!input.song&&songStart!==0)))throw Error('曲の開始位置を確認してください');
+ if(short&&![720,1080].includes(resolution))throw Error('縦型ショートの解像度を確認してください');
  const raw=input.lyrics??[];
  if(!Array.isArray(raw)||raw.length>300)throw Error('歌詞字幕を確認してください');
  const lyrics=raw.map((x,i)=>{
@@ -80,6 +89,24 @@ export function mvProject(input){
  if(titleCues.length&&!name.replace(/[\\{}\s]/gu,''))throw Error('画面に表示する作品名を入力してください');
  const title=name||'FURU Animation Studio';
  const captionMode=input.captionMode??'auto';
+ const captionRaised=input.captionRaised??short;
+ if(typeof captionRaised!=='boolean')throw Error('字幕スタイルを確認してください');
  mvCaptionMode(captionMode,lyrics);
- return {song:input.song,cuts,durationFrames,lyrics,title,titlePlacement,titleCues,captionMode};
+ return {song:input.song,cuts,durationFrames,lyrics,title,titlePlacement,titleCues,captionMode,
+  ...(short?{format:'short',songStart,resolution}:{}),...((short||input.captionRaised!==undefined)?{captionRaised}:{})};
+}
+
+export function recommendShort(spans, songSpan=null){
+ const durations=spans.filter(span=>Number.isFinite(span)&&span>0);
+ if(!durations.length)return null;
+ const material=durations.reduce((sum,value)=>sum+value,0);
+ const budget=songSpan!==null?Math.min(30,songSpan):30;
+ if(!Number.isFinite(budget)||budget<6)return null;
+ // In an editable clip timeline, the selected source intervals are stronger evidence than the number of files.
+ const frames=Math.min(Math.floor(budget*mvFps),Math.max(6*mvFps,Math.round(material*mvFps)));
+ const seconds=Number((frames/mvFps).toFixed(2));
+ const why=material<6?'選んだ動きの合計が短いため、追加素材か短い余韻を検討してください。':
+  material>budget?'選択した曲区間または上限に収まる尺です。歌や台詞の終わりを試聴してください。':
+  '選択した映像区間をほぼ元の速さで使えます。';
+ return {frames,seconds,reason:`${seconds}秒がおすすめです。${why}`};
 }

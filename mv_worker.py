@@ -24,10 +24,17 @@ def review_timeline(project, folder):
     for cut in project['cuts']:
         boundaries.append(boundaries[-1] + cut['frames'])
     movie = folder / 'anime.mp4'
-    track = 'unknown'
+    vertical = project.get('format') == 'short'
+    track = 'unknown' if project.get('song') else 'na'
     try:
-        from appearance import audio
+        if not project.get('song'):
+            raise ValueError('No soundtrack')
+        from appearance import audio, RATE
         intended = audio(ASSETS / (project['song']+'.audio'))
+        if vertical:
+            begin = round(project['songStart']*RATE/FPS)
+            end = begin+round(project['durationFrames']*RATE/FPS)
+            intended = intended[begin:end]
         actual = audio(movie)
         n = min(len(intended),len(actual))
         if n > 8000 and np.std(intended) > .0001:
@@ -52,14 +59,15 @@ def review_timeline(project, folder):
                 begin, end = boundaries[index:index+2]
                 # Include the actual last frame. A prop can vanish after a sampled near-end frame.
                 samples = [begin + round((end - begin - 1) * fraction) for fraction in (0, .33, .67, 1)]
-                grid = Image.new('RGB', (960, 540))
+                sw, sh = (270,480) if vertical else (480,270)
+                grid = Image.new('RGB', (sw*2, sh*2))
                 for j, frame in enumerate(samples):
                     capture.set(cv2.CAP_PROP_POS_FRAMES, frame)
                     ok, picture = capture.read()
                     if not ok:
                         break
-                    sample = cv2.resize(picture, (480, 270), interpolation=cv2.INTER_AREA)
-                    grid.paste(Image.fromarray(sample[:, :, ::-1]), ((j % 2)*480, (j // 2)*270))
+                    sample = cv2.resize(picture, (sw, sh), interpolation=cv2.INTER_AREA)
+                    grid.paste(Image.fromarray(sample[:, :, ::-1]), ((j % 2)*sw, (j // 2)*sh))
                 else:
                     grid.save(folder / f'compare-{row["cut"]}.jpg', quality=90)
                     row['times'] = [round(frame/FPS, 3) for frame in samples]
@@ -69,12 +77,15 @@ def review_timeline(project, folder):
             'captionCount': len(project['lyrics']), 'captionMode': project.get('captionStatus', 'unknown')}
 
 
-def prepare_picture(source, start, span, frames, out, caption=None):
+def prepare_picture(source, start, span, frames, out, caption=None, size=(1920, 1080), focus=.5, locked=False):
     target=frames/FPS
-    fit=('scale=1920:1080:force_original_aspect_ratio=increase:flags=lanczos,'
-         'crop=1920:1080,setsar=1')
-    filters=(f'setpts={(target/span):.10f}*(PTS-STARTPTS),fps=24,{fit},'
-             'tpad=stop_mode=clone:stop_duration=1')
+    width, height = size
+    fit=(f'scale={width}:{height}:force_original_aspect_ratio=increase:flags=lanczos,'
+         f'crop={width}:{height}:x=(in_w-out_w)*{focus:.6f},setsar=1')
+    speed = 1 if locked else target/span
+    filters=f'setpts={speed:.10f}*(PTS-STARTPTS),fps=24,{fit}'
+    if not locked:
+        filters+=',tpad=stop_mode=clone:stop_duration=1'
     if caption:
         filters+=','+caption
     ff('-ss',start,'-t',span,'-i',source,'-map','0:v:0','-an','-vf',filters,
@@ -82,28 +93,47 @@ def prepare_picture(source, start, span, frames, out, caption=None):
        '17','-pix_fmt','yuv420p',out)
 
 
-def write_mv_title(stream, name, start, end):
+def write_mv_title(stream, name, start, end, vertical=False, layer=2):
     # Separate from the lower lyric line and per-cut captions. ASS coordinates are 1280 x 720.
     text = name.replace('\\', '').replace('{', '').replace('}', '')
-    rows = [text] if len(text) <= 24 else [text[:(len(text)+1)//2], text[(len(text)+1)//2:]]
-    size = min(94, 1100 // max(map(len, rows)))
+    max_chars = 14 if vertical else 24
+    rows = [text[i:i+max_chars] for i in range(0,len(text),max_chars)] if vertical else (
+        [text] if len(text)<=24 else [text[:(len(text)+1)//2],text[(len(text)+1)//2:]])
+    size = min(62 if vertical else 94, (510 if vertical else 1100) // max(map(len, rows)))
+    x, y = (315,300) if vertical else (640,210)
     fade = min(240, (end-start-1)*1000//(FPS*4))
-    style = rf'{{\an5\pos(640,210)\fs{size}\b1\bord4\shad2\3c&H25243B&\fad({fade},{fade})}}'
+    style = rf'{{\an5\pos({x},{y})\fs{size}\b1\bord4\shad2\3c&H25243B&\fad({fade},{fade})}}'
     lines = r'\N'.join(rows)
     # Floor to centiseconds so a boundary is active on exactly the requested frame.
     def at(frame):
         return timestamp((frame*100//FPS)/100)
-    stream.write(f'Dialogue: 2,{at(start)},{at(end)},Dialogue,,0,0,0,,{style}{lines}\n')
+    stream.write(f'Dialogue: {layer},{at(start)},{at(end)},Dialogue,,0,0,0,,{style}{lines}\n')
 
 
 def export_timeline(project, folder):
-    song = ASSETS / (project['song'] + '.audio')
-    song_length = duration(song)
+    vertical = project.get('format') == 'short'
+    height = (project['resolution'] * 16)//9 if vertical else 1080
+    width = project['resolution'] if vertical else 1920
+    song = ASSETS / (project['song'] + '.audio') if project.get('song') else None
+    start_frame = project.get('songStart', 0)
     length = project['durationFrames'] / FPS
-    if abs(song_length - length) > 1 / FPS + .005:
+    if song and vertical and duration(song) + .005 < (start_frame + project['durationFrames'])/FPS:
+        raise ValueError('選んだ曲の範囲に映像の全体尺が収まりません。')
+    if song and not vertical and abs(duration(song) - length) > 1 / FPS + .005:
         raise ValueError('曲と映像の全体尺が一致しません。最後のカットを調整してください。')
-    parts = []
+    timeline = []
+    position = 0
     for index, cut in enumerate(project['cuts']):
+        info=ASSETS/(cut['asset']+'.singing.json')
+        sync=json.loads(info.read_text(encoding='utf8')) if info.is_file() else None
+        if sync and (sync['song']!=project['song'] or sync['start']!=start_frame+position or
+                     cut['from']!=0 or abs(cut['to']*FPS-cut['frames'])>.03 or sync['frames']!=cut['frames']):
+            raise ValueError(f'カット {index+1} の歌唱素材と曲の位置・尺が一致しません。')
+        timeline.append((cut, position, bool(sync)))
+        position += cut['frames']
+    parts = []
+    cut_titles = []
+    for index, (cut, position, locked) in enumerate(timeline):
         report(stage=f'OP／MV • カット {index+1} / {len(project["cuts"])}')
         source = ASSETS / (cut['asset'] + '.video')
         if cut['to'] > duration(source) + .05:
@@ -111,12 +141,15 @@ def export_timeline(project, folder):
         part = folder / f'mv-{index:03}.mp4'
         frames=cut['frames']
         target=frames/FPS
-        title=title_card(folder/f'title-{index:03}.ass',cut['title'],target,ROOT) if cut.get('title') else None
+        title=title_card(folder/f'title-{index:03}.ass',cut['title'],target,ROOT) if cut.get('title') and not vertical else None
         layers=cut.get('layers',[])
         graphic=cut.get('graphic')
         composed=folder/f'composite-{index:03}.mp4' if graphic else part
         main=folder/f'base-{index:03}.mp4' if layers else composed
-        prepare_picture(source,cut['from'],cut['to']-cut['from'],frames,main,None if layers or graphic else title)
+        prepare_picture(source,cut['from'],cut['to']-cut['from'],frames,main,None if layers or graphic else title,
+                        size=(width,height),focus=cut.get('focus',.5),locked=locked)
+        if vertical and cut.get('title'):
+            cut_titles.append((cut['title'], position, position+frames))
         if layers:
             extra=[]
             for pos,layer in enumerate(layers):
@@ -134,18 +167,21 @@ def export_timeline(project, folder):
             ass=','+title if title else ''
             ff('-i',composed,'-c:v','libvpx-vp9','-i',layer,
                '-filter_complex_threads',2,'-filter_complex',
-               '[1:v]scale=1920:1080,format=yuva420p[art];[0:v][art]overlay=eof_action=pass'+ass,
+               f'[1:v]scale={width}:{height}:force_original_aspect_ratio=decrease,format=yuva420p[art];'
+               '[0:v][art]overlay=(W-w)/2:(H-h)/2:eof_action=pass'+ass,
                '-an','-frames:v',frames,'-c:v','libx264','-threads',3,'-preset','fast','-crf','17','-pix_fmt','yuv420p',part)
         parts.append("file '{}'".format(part.name))
     concat = folder / 'mv-parts.txt'
     concat.write_text('\n'.join(parts)+'\n', encoding='utf8')
     extra = ['-c:v', 'copy']
-    if project['lyrics'] or project.get('titleCues'):
+    if project['lyrics'] or project.get('titleCues') or cut_titles:
         ass = folder / 'lyrics.ass'
-        subtitle(ass, '', 0, 0)
+        subtitle(ass, '', 0, 0, vertical=vertical, raised=project.get('captionRaised',vertical))
         with ass.open('a', encoding='utf8') as stream:
             for cue in project.get('titleCues', []):
-                write_mv_title(stream, project['title'], cue['start'], cue['end'])
+                write_mv_title(stream, project['title'], cue['start'], cue['end'], vertical)
+            for name, begin, end in cut_titles:
+                write_mv_title(stream, name, begin, end, vertical, layer=1)
             for cue in project['lyrics']:
                 text = cue['text'].replace('\\', '').replace('{', '').replace('}', '').replace('\n', r'\N')
                 stream.write(f'Dialogue: 0,{timestamp(cue["from"])},{timestamp(cue["to"])},Dialogue,,0,0,0,,{text}\n')
@@ -153,13 +189,23 @@ def export_timeline(project, folder):
                  '-threads', 4, '-preset', 'fast', '-crf', '17']
     report(stage='OP／MV • 曲を合わせてMP4を書き出し')
     result = folder / 'anime.mp4'
-    ff('-f', 'concat', '-safe', '1', '-i', concat, '-i', song, '-map', '0:v:0', '-map', '1:a:0',
-       *extra, '-t', length, '-c:a', 'aac', '-b:a', '320k', '-ar', '48000',
+    audio_input = ['-i', song] if song else []
+    audio_map = ['-map', '1:a:0'] if song else []
+    af = []
+    if song and vertical:
+        begin = start_frame*2000
+        end = begin+project['durationFrames']*2000
+        af = ['-af', f'aresample=48000,atrim=start_sample={begin}:end_sample={end},asetpts=PTS-STARTPTS']
+    ff('-f', 'concat', '-safe', '1', '-i', concat, *audio_input, '-map', '0:v:0', *audio_map,
+       *extra, '-t', length, *af, '-c:a', 'aac', '-b:a', '320k', '-ar', '48000',
        '-movflags', '+faststart', '-metadata', 'title='+project['title'], result)
     actual_frames = cmd('ffprobe','-v','error','-select_streams','v:0','-show_entries','stream=nb_frames',
                         '-of','csv=p=0',result).strip()
     if int(actual_frames) != project['durationFrames'] or abs(duration(result)-length) > 1/FPS:
         raise ValueError('曲に対する映像の長さを確認できません。')
+    dimensions=cmd('ffprobe','-v','error','-select_streams','v:0','-show_entries','stream=width,height','-of','csv=p=0',result).strip()
+    if dimensions != f'{width},{height}':
+        raise ValueError('書き出しの解像度を確認できません。')
     thumbnail = folder / 'thumbnail.png'
     ff('-i', result, '-frames:v', 1, '-threads', 2, thumbnail)
     destination = OUTPUT/'FURU_Animation'/folder.name
@@ -172,25 +218,47 @@ def export_timeline(project, folder):
 def make_clip(settings, folder):
     picture = folder / 'keyframe.png'
     with Image.open(folder/'page') as src:
-        ImageOps.fit(src.convert('RGB'),(1024,576),Image.Resampling.LANCZOS).save(picture)
+        size=(576,1024) if settings.get('vertical') else (1024,576)
+        ImageOps.fit(src.convert('RGB'),size,Image.Resampling.LANCZOS).save(picture)
     CACHE.joinpath('art').mkdir(parents=True, exist_ok=True)
     key = hashlib.sha256(picture.read_bytes()).hexdigest()
     shutil.copyfile(picture, CACHE/'art'/(key+'.png'))
     shot = {'keyframe':key,'action':settings['motion'],'line':'','subject':'the same subject and background as the provided keyframe',
-            'seed':int(folder.name[:8],16),'detail':False}
+            'seed':int(folder.name[:8],16),'detail':False,'vertical':settings.get('vertical',False)}
     frames = round(settings['seconds']*FPS)
+    sync=settings.get('singing')
+    guide=None
+    if sync:
+        original=ASSETS/(sync['song']+'.audio')
+        vocal=ASSETS/((sync.get('guide') or sync['song'])+'.audio')
+        begin=sync['start']*2000
+        start=begin+sync.get('offset',0)
+        end=start+frames*2000
+        if start<0 or duration(original)+.005<(sync['start']+frames)/FPS or duration(vocal)+.005<end/48000:
+            raise ValueError('歌唱範囲が曲またはガイドの範囲外です。')
+        guide=folder/'singing-guide.wav'
+        ff('-i',vocal,'-vn','-af',f'aresample=48000,atrim=start_sample={start}:end_sample={end},asetpts=PTS-STARTPTS',
+           '-ac',2,'-c:a','pcm_s16le',guide)
+        from appearance import audio
+        samples=audio(guide)
+        if len(samples)<frames*8000/FPS-8 or np.max(np.abs(samples))<.001:
+            raise ValueError('歌唱ガイドが無音か、指定した範囲に足りません。')
+        shot.update(singing=True, subject=sync['singer'],line=sync.get('lyrics',''),
+                    audio=hashlib.sha256(guide.read_bytes()).hexdigest())
     report(stage='OP／MV • H3でカットを生成')
-    move = render(*driven(shot,None,frames,0))
+    move = render(*driven(shot,guide,frames,0))
     ASSETS.mkdir(exist_ok=True,parents=True)
     asset=ASSETS/(folder.name+'.video')
     ff('-i',move,'-map','0:v:0','-an','-vf','fps=24','-frames:v',frames,'-c:v','libx264',
        '-threads',3,'-preset','fast','-crf','16','-f','mp4',asset)
+    if sync:
+        (ASSETS/(folder.name+'.singing.json')).write_text(json.dumps({**sync,'frames':frames}),encoding='utf8')
     try:
         events = scan_movie(asset, [0, frames], frames)
     except (OSError, ValueError, subprocess.SubprocessError):
         events = None
-    report(stage='OP／MV • 生成したクリップを素材に追加',
-           mvClip={'id': folder.name, 'seconds': duration(asset), 'events': events})
+    report(stage='OP／MV • 生成したクリップを素材に追加', phase='',
+           mvClip={'id': folder.name, 'seconds': duration(asset), 'events': events, 'singing':sync, 'vertical':bool(settings.get('vertical'))})
 
 
 def make_score(settings, folder):

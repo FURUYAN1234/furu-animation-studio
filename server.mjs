@@ -7,7 +7,7 @@ import {createServer} from 'node:http';
 import {createReadStream,createWriteStream,existsSync} from 'node:fs';
 import {Transform} from 'node:stream';
 import {pipeline} from 'node:stream/promises';
-import {mvCaptionMode,mvProject} from './mv-plan.mjs';
+import {mvCaptionMode,mvProject,recommendShort} from './mv-plan.mjs';
 import {readFile,writeFile,mkdir,rm,stat,rename} from 'node:fs/promises';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {join,resolve} from 'node:path';
@@ -109,7 +109,7 @@ export async function start(api=local(),{stdio=false,port=studioPort()}={}){
     .catch(e=>setup.error=e.message).finally(()=>setup.busy=false);
   return setup;
  }
- let exportTitle='',saving=false,productionMode='manga'
+ let exportTitle='',saving=false,productionMode='manga',shortMaterial={spans:[],songSpan:null,seconds:null,updated:0}
  async function persist(items){
   if(saving)throw Error('保存中です')
   const current=task
@@ -129,7 +129,7 @@ export async function start(api=local(),{stdio=false,port=studioPort()}={}){
    const folder=join(data,id);await mkdir(folder);
    await writeFile(join(folder,'page'),image(p));
    for(const s of p.shots){delete s.audio;delete s.keyframe;delete s.overlay}
-   const script=Object.fromEntries(['productionMode','pages','pageOrder','fixedOrder','width','height','title','note','music','musicEngine','checks','repair','seEnabled','subtitles','blender','quality','stabilize','showTitle','author','showAuthor','showWatermark','showFooter','footer1','footer2','thumbnailCut','watermark','finish','shots'].map(k=>[k,p[k]]));
+   const script=Object.fromEntries(['productionMode','pages','pageOrder','fixedOrder','width','height','title','note','music','musicEngine','checks','repair','seEnabled','subtitles','blender','quality','captionRaised','stabilize','showTitle','author','showAuthor','showWatermark','showFooter','footer1','footer2','thumbnailCut','watermark','finish','shots'].map(k=>[k,p[k]]));
    await writeFile(join(folder,'project.json'),JSON.stringify(script,null,2));
    const temp=join(data,id+'.recent')
    await writeFile(temp,id);await rename(temp,join(data,'recent.txt'))
@@ -191,8 +191,21 @@ export async function start(api=local(),{stdio=false,port=studioPort()}={}){
     case 'status':return {recent:existsSync(join(data,'recent.txt')),voicePreview:true,installDefaults:true,generationAllowed:api.allowWrite!==false,keys:auth(),linked:!!api.source,imageModels,models,voices,task,setup,sample:existsSync(join(root,'sample.png'))&&existsSync(join(root,'sample.json')),review,productionMode,mcp:mcpState()};
     case 'mcp-access':return mcpAccess(p);
     case 'production-mode':{
-      if(!['manga','mv','trailer'].includes(p?.value))throw Error('制作モードを確認してください');
+      if(!['manga','mv','trailer','short'].includes(p?.value))throw Error('制作モードを確認してください');
       productionMode=p.value;return {productionMode};
+    }
+    case 'short-material':{
+      if(!Array.isArray(p.spans)||p.spans.length>120||p.spans.some(x=>!Number.isFinite(x)||x<=0||x>3600)||
+         (p.songSpan!=null&&(!Number.isFinite(p.songSpan)||p.songSpan<0||p.songSpan>3600))||
+         (p.seconds!=null&&(!Number.isFinite(p.seconds)||p.seconds<6||p.seconds>30)))throw Error('使用する素材と希望尺を確認してください');
+      shortMaterial={spans:p.spans,songSpan:p.songSpan??null,seconds:p.seconds??null,updated:Date.now()};
+      return {saved:true};
+    }
+    case 'short-advice':{
+      if(productionMode!=='short')throw Error('制作モードを縦型ショートに切り替えてください');
+      const {spans,songSpan,seconds,updated}=shortMaterial;
+      return {preferredSeconds:seconds,clipCount:spans.length,songSpan,updated,
+       recommendation:seconds===null?recommendShort(spans,songSpan):null};
     }
     case 'keys':if(!api.register)throw Error('API検証パネルから登録してください');await api.register(p);return auth();
     case 'clear':idle();api.clear?.();return auth();
@@ -228,6 +241,19 @@ export async function start(api=local(),{stdio=false,port=studioPort()}={}){
     case 'mv-clip':{
       idle();
       const seconds=p.seconds,motion=String(p.motion||'').trim();
+      const vertical=p.format==='short';
+      const singing=p.singing;
+      if(singing!=null){
+       if(!mediaId.test(singing.song)||!Number.isInteger(singing.start)||singing.start<0||singing.start>3600*24||
+          typeof singing.singer!=='string'||!singing.singer.trim()||singing.singer.length>280||
+          (singing.guide!=null&&!mediaId.test(singing.guide))||!Number.isInteger(singing.offset??0)||Math.abs(singing.offset??0)>480000||
+          typeof (singing.lyrics??'')!=='string'||(singing.lyrics??'').length>280)
+        throw Error('歌手と歌唱範囲を確認してください');
+       for(const id of [singing.song,singing.guide].filter(Boolean)){
+        if(!(await stat(join(mvAssets,id+'.audio')).catch(()=>null))?.isFile())throw Error('歌唱素材を取り込み直してください');
+       }
+       idle();
+      }
       if(!Number.isFinite(seconds)||seconds<1||seconds>8||!motion||motion.length>1200)throw Error('動きと1〜8秒の尺を指定してください');
       const id=randomUUID(),folder=join(data,id);
       const page=image(p);
@@ -235,7 +261,7 @@ export async function start(api=local(),{stdio=false,port=studioPort()}={}){
       const current=task;
       (async()=>{
        await mkdir(folder);await writeFile(join(folder,'page'),page);
-       await run(['mv_worker.py','clip',id],{seconds,motion},x=>Object.assign(current,x));
+       await run(['mv_worker.py','clip',id],{seconds,motion,vertical,singing},x=>Object.assign(current,x));
       })().catch(e=>current.error=e.message).finally(()=>current.busy=false);
       return task}
     case 'mv-score':{
@@ -252,23 +278,27 @@ export async function start(api=local(),{stdio=false,port=studioPort()}={}){
       run(['mv_worker.py','score',id],{brief,seconds,bpm,kind,lyrics},x=>Object.assign(current,x))
         .catch(e=>current.error=e.message).finally(()=>current.busy=false);
       return task}
+    case 'short-render':
     case 'mv-render':{
-      idle();const project=mvProject(p);
+      idle();
+      const short=route==='short-render';
+      const project=mvProject({...p,format:short?'short':undefined});
+      const modeName=short?'縦型ショート':'OP／MV';
       // Read the generated song's own metadata, so direct clients get the same check as the UI.
-      const song=await readFile(join(mvAssets,project.song+'.score.json'),'utf8').then(JSON.parse).catch(error=>{
+      const song=project.song&&await readFile(join(mvAssets,project.song+'.score.json'),'utf8').then(JSON.parse).catch(error=>{
         if(error.code!=='ENOENT')throw error;
         return null;
       });
-      project.captionStatus=mvCaptionMode(project.captionMode,project.lyrics,song?.kind,true);
-      project.songKind=song?.kind??'unknown';
+      project.captionStatus=mvCaptionMode(project.captionMode,project.lyrics,project.song?song?.kind:'instrumental',true);
+      project.songKind=project.song?(song?.kind??'unknown'):'instrumental';
       idle();
       const id=randomUUID(),folder=join(data,id);
-      task={id,stage:'OP／MV • 曲とカットを照合中',busy:true,start:Date.now(),cutLabels:project.cuts.map(c=>c.label)};
+      task={id,stage:modeName+' • 素材とカットを照合中',busy:true,start:Date.now(),cutLabels:project.cuts.map(c=>c.label)};
       const current=task;
       (async()=>{
        const videos=new Set(project.cuts.flatMap(c=>[c.asset,...c.layers.map(layer=>layer.asset)]));
        const graphics=new Set(project.cuts.map(c=>c.graphic).filter(Boolean));
-       for(const [asset,role] of [[project.song,'audio'],...[...videos].map(asset=>[asset,'video']),
+       for(const [asset,role] of [...(project.song?[[project.song,'audio']]:[]),...[...videos].map(asset=>[asset,'video']),
                                   ...[...graphics].map(asset=>[asset,'graphic'])]){
         if(!mediaId.test(asset)||!(await stat(join(mvAssets,asset+'.'+role)).catch(()=>null))?.isFile())
          throw Error('OP／MVの素材を取り込み直してください');
@@ -276,15 +306,15 @@ export async function start(api=local(),{stdio=false,port=studioPort()}={}){
        await mkdir(folder);await writeFile(join(folder,'mv.json'),JSON.stringify(project));
        await run(['mv_worker.py','render',id],project,x=>Object.assign(current,x));
        current.url='/movie/'+id;current.thumbnail='/thumbnail/'+id;
-       current.stage='OP／MV • 完成映像を再検査中';
+       current.stage=modeName+' • 完成映像を再検査中';
        try{
         current.checks=await inspectMv(run,folder,id,project,(cut,total)=>{
-          current.stage='OP／MV • 連続性を確認 '+cut+' / '+total;
+          current.stage=modeName+' • 連続性を確認 '+cut+' / '+total;
         });
        }catch{current.checks={mv:true,failed:true};}
        const flags=current.checks?.events?.length||current.checks.track==='issue'||
         current.checks?.rows?.some(row=>Object.values(row.results).includes('issue'));
-       current.stage='OP／MV 書き出し完了'+(current.checks.failed||current.checks.partial||flags?' • 内容を確認してください':'');
+       current.stage=modeName+' 書き出し完了'+(current.checks.failed||current.checks.partial||flags?' • 内容を確認してください':'');
       })().catch(e=>current.error=e.message).finally(()=>current.busy=false);
       return task}
     case 'retry-save':{

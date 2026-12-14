@@ -1,4 +1,4 @@
-# FURU Animation Studio v1.1.2 — Manga animation, music-led editing and trailers
+# FURU Animation Studio v1.2.0 — Manga animation, music-led editing and trailers
 
 ## Abstract
 
@@ -34,3 +34,9 @@ The local vision model compares frames against references. Persistent difference
 ## Example and reproduction
 
 The short film made from a cover and five pages runs for 67.5 seconds. This is a single output duration, not a processing benchmark or an accuracy estimate. The short retains its ACE-Step score. The tutorial uses ACE Music v1 Flash. See [setup and hardware requirements](README.md). Render one shot and inspect the end of each line, mouth movement, captions and saved files before rendering the entire sequence.
+
+## Vertical shorts and singing shots
+
+The vertical editor suggests 6–30 second durations from selected clips and respects a specified length. It exports 720×1280 or 1080×1920 at 24 fps and lets users position each crop. Captions, work titles and transparent artwork are independent layers.
+
+A singing shot stores the source song offset and frame count on a 48 kHz audio clock. A separate vocal guide can drive H3. Export preserves the shot speed, rejects a mismatch with the timeline before encoding, and merges the original soundtrack. A matching soundtrack does not establish phoneme accuracy. Users choose the sung intervals in the editor.

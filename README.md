@@ -1,6 +1,6 @@
 # FURU Animation Studio
 
-[![Download the Windows ZIP and run Start.cmd / Windows版をダウンロードして Start.cmd で起動](assets/guide/studio-windows-zip.png)](https://github.com/FURUYAN1234/furu-animation-studio/releases/download/v1.1.2/FURU-Animation-Studio-v1.1.2.zip)
+[![Download the Windows ZIP and run Start.cmd / Windows版をダウンロードして Start.cmd で起動](assets/guide/studio-windows-zip.png)](https://github.com/FURUYAN1234/furu-animation-studio/releases/download/v1.2.0/FURU-Animation-Studio-v1.2.0.zip)
 
 [![Read the illustrated note guide / noteの操作ガイドを読む](assets/guide/studio-note-guide.png)](https://note.com/happy_duck780/n/nf9a11835069c)
 
@@ -31,6 +31,7 @@ Music generation / 音楽生成　[ACE Music](https://acemusic.ai) v1 Flash · [
 | Mode / モード | Starting point and result / 入力と出力 |
 |---|---|
 | Manga animation / まんがアニメ化（原稿・台詞主体） | Start with ordered pages, speakers and dialogue. Check the script, generate the cuts, and export the anime. / 原稿の読順、話者、台詞を基準に、台本を確認してアニメを書き出します。 |
+| Vertical short / 縦型ショート（9:16） | Choose or estimate a short duration from the selected material. Reframe each cut, choose a song excerpt or work silently, and add transparent artwork for the copy. / 素材からおすすめの秒数を確認し、縦の切り抜き、曲の範囲、コピーを編集します。 |
 | OP / MV / OP・MV（曲主体） | Load the master track and video clips. Set source times and each cut’s length, then time the default SRT lyrics to the vocals. Display the song title at the start, at the end or at both points. Use per-cut titles and diagonal split screens for individual shots. Generate a missing clip from a keyframe with the local H3 environment. / 曲を取り込み、映像の素材範囲とカット尺を合わせます。歌入り曲は既定で歌詞SRTを使います。「作品名の表示」でオープニングのみ、エンディングのみ、両方を選べます。専用ロゴを使うなら自動表示を切れます。カット別の題字と斜めの2画面・5画面も使えます。足りないカットは原画からH3で生成できます。ACE Musicで歌詞付きの新曲を作り、カットに透過アニメーションを重ねることもできます。 |
 | Trailer / Promo / 予告編・作品PV（作品の見せ場・ナレーション主体） | Design three to five moving scenes for the trailer, then layer short lines, narration and a work-specific ending over the footage. Import a transparent PNG title logo if available. / 予告専用の動く映像を3〜5カット組み、作品固有の言葉と語りを映像に重ねます。透過PNGの題名ロゴを読み込めます。 |
 
