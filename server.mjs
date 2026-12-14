@@ -174,7 +174,7 @@ export async function start(api=local()){
       if(p.shots.some(s=>s.line.trim()&&s.voiceGroup==='unknown'))throw Error('声の区分を選択してください');
       if(p.shots.some(s=>s.box[2]>p.width||s.box[3]>p.height))throw Error('コマ範囲を原稿内に収めてください');
       if(p.showTitle!==false&&p.blender&&!String(p.title||'').trim())throw Error('立体タイトルを入力してください');
-      const id=randomUUID();task={id,stage:'準備中',busy:true,start:Date.now()};
+      const id=randomUUID();task={id,stage:'準備中',busy:true,start:Date.now(),cutLabels:p.shots.map(s=>s.label||'')};
       production(p,id).catch(e=>task.error=e.message).finally(()=>task.busy=false);return task}
     default:throw Error('未対応の操作');
    }

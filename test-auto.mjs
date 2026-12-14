@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {direct,validate,completeAutomatic} from './providers.mjs'
-import {categoryDirection,finishSpecs} from './ui.js'
+import {categoryDirection,currentOperation,dialogueMismatch,finishSpecs} from './ui.js'
 const shot={actor:'弟',voice:'Puck',voiceGroup:'unknown',action:'running',subject:'young man',box:[10,20,920,900],line:'姉ちゃん、上！'}
 function ask(plan,automatic=true){
  return direct({send:async()=>({output:[{content:[{type:'output_text',text:JSON.stringify(plan)}]}]})},{width:640,height:640,automatic})
@@ -34,6 +34,24 @@ test('Auto validation still rejects broken action or SE, manual keeps unknown vo
  assert.throws(()=>completeAutomatic({shots:[]}))
  assert.equal((await ask({music:'',shots:[{...shot,style:'普通',seconds:3,label:'屋外'}]},false)).shots[0].voiceGroup,'unknown')
 })
+test('the progress row identifies the active stage and does not reuse old cut names',()=>{
+ const task={id:'test',busy:true,stage:'H3 • カット 2 / 3',start:1000,cutLabels:['導入','反応','余韻'],job:'job',phase:'演算中'};
+ assert.deepEqual(currentOperation(task,{}),{message:'映像生成（H3） • カット 2 / 3　反応　演算中',start:1000,detail:'result'});
+ assert.equal(currentOperation({...task,cutLabels:undefined},{}).message,'映像生成（H3） • カット 2 / 3　演算中');
+ assert.equal(currentOperation(task,{},2000).start,2000);
+ assert.equal(currentOperation({},{busy:true,stage:'ComfyUI 起動確認中',start:3000}).detail,'setup');
+ assert.deepEqual(currentOperation({id:'test',error:'生成エラー'},{}),{message:'生成エラー',detail:'result'});
+ assert.equal(currentOperation({},{}),null);
+});
+test('a supplied transcript catches omitted and rewritten lines, and ensures narration stays off screen',()=>{
+ const source='この小説、AIレビューまで付いてるね。\nその感想もAIが書いたの？\n［語り］五人は原稿を見つめる。';
+ const shots=[{line:'この小説、AIレビューまで付いてるね。'},{line:'その感想もAIが書いたの?'},{line:'五人は原稿を見つめる。',speechMode:'off'}];
+ assert.equal(dialogueMismatch('',shots),'');
+ assert.equal(dialogueMismatch(source,shots),'');
+ assert.match(dialogueMismatch(source,[shots[0],shots[2]]),/3件に対し、台本は2件/);
+ assert.match(dialogueMismatch(source,[{line:'この小説、AIで書いたって。'},...shots.slice(1)]),/1件目/);
+ assert.match(dialogueMismatch(source,[...shots.slice(0,2),{...shots[2],speechMode:'drive'}]),/3件目/);
+});
 test('category formats send distinct direction without replacing the manga dialogue',async()=>{
  assert.equal(categoryDirection('日常コメディ','音楽を軸にした映像'),'日常コメディ、音楽を軸にした映像')
  const formats=[

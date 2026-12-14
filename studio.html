@@ -2,6 +2,10 @@
 <title>FURU Animation Studio</title><link rel="stylesheet" href="/ui.css">
 <header><div class="brand"><b>▶</b> FURU <span>Animation Studio</span></div><nav><a href="https://acemusic.ai" target="_blank" rel="noopener noreferrer">ACE Music</a><button id="setup">環境・API設定</button><a href="/manual.pdf#page=4" target="_blank" rel="noopener">API設定ガイド ↗</a><a href="/manual.pdf" target="_blank" rel="noopener">マニュアル ↗</a></nav></header>
 <main>
+<section id="operation" hidden aria-label="作業の進捗">
+  <p id="operationStage" role="status"></p><span id="operationTime"></span>
+  <button id="operationDetails" type="button" hidden>詳細を見る</button>
+</section>
 <div class="top"><div><small>01　/　STORYBOARD</small><h1>漫画をアニメに</h1></div><div id="keys">接続確認中</div></div>
 <details id="hardware"><summary id="hwSummary">PC環境を確認しています…</summary>
 <div id="hwRows"></div><p>WSLでローカル生成する際の目安です。VRAMは搭載量で判定します。空きが少ない場合はほかのGPU処理が終わるまでお待ちください。</p><button type="button" id="hwRefresh">再確認</button></details>
@@ -16,6 +20,7 @@
 <fieldset id="direction"><label>ジャンル<select id="genre"><option>日常コメディ</option><option>歴史・古典</option><option>青春</option><option>ファンタジー</option><option>ドラマ</option><option>ホラー・サスペンス</option><option>アクション</option><option>解説</option></select></label>
 <label>構成<select id="format"><option>漫画の読順に沿う</option><option>4コマの起承転結</option><option>ショートアニメ</option><option>音楽を軸にした映像</option><option>予告編・作品PV</option><option>キャラクター紹介</option><option>ナレーション付き解説</option></select></label>
 <label>どんなアニメにする？<textarea id="note" rows="3" placeholder="例　テンポのいい日常コメディ。最後は全員の反応を少し長めに。"></textarea></label>
+<label id="sourceDialogueField" hidden>照合用の台詞（任意）<textarea id="sourceDialogue" rows="4" maxlength="1600" placeholder="原稿どおりに1行1発話。画面外の語りは［語り］を行頭に。"></textarea></label>
 <label>カット構成<select id="pace"><option value="fast">お手軽 • 4〜6カットを目安にまとめる</option><option value="full">じっくり • 台詞とリアクションを細かく描く</option></select></label>
 </fieldset><button id="auto" class="primary full">①　シナリオ自動作成</button>
 <p>原稿と指示をOpenAIに送信します。生成は従量課金です。</p></article>
