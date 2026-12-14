@@ -101,7 +101,7 @@ def preview_card(path, shot, project, length, timestamp):
             row(headline,640,231,43,accent,.12,length,2)
         if project.get('showTitle',True) and not shot.get('pvLogoImage'):
             row(project.get('title'),640,378,99,white,.38,length,1.5)
-        if project.get('showAuthor',True):
+        if project.get('showAuthor') is True:
             row(project.get('author'),640,539 if shot.get('pvLogoImage') else 485,29,accent,.66,length,1)
     elif not shot.get('pvLetteringImage'):
         row(shot.get('screenText'),x,y,69,white,min(.32,length*.11),max(.5,length-.23),2.25)
@@ -112,7 +112,7 @@ def cover(d, p, movie, ff, subtitle, root, w, h):
     subtitle(ass, '', 0, 1)
     rect, text = layout(ass, '0:00:00.00', '0:00:02.00')
     title = clean(p.get('title')) if p.get('showTitle', True) else ''
-    author = clean(p.get('author')) if p.get('showAuthor', True) else ''
+    author = clean(p.get('author')) if p.get('showAuthor') is True else ''
     if title:
         text(title, 38, 27, 76, 810, 'F3FCFF', 5)
     if author:

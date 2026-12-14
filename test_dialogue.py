@@ -14,12 +14,15 @@ class Dialogue(unittest.TestCase):
         f=Path(tmp)/'m.ass'
         for at,expected in [(0,'作品'),(4,''),(8,'作者')]:
             subtitle(f,'',0,2)
-            marks(f,{'title':'作品','watermark':'作者'},at,2,10)
+            marks(f,{'title':'作品','watermark':'作者','showWatermark':True},at,2,10)
             text=f.read_text()
             self.assertEqual('作品' in text,expected=='作品');self.assertEqual('作者' in text,expected=='作者')
         subtitle(f,'',0,2)
         marks(f,{'title':'作品','watermark':'','showTitle':False},0,1,1)
         self.assertNotIn('Dialogue:',f.read_text())
+        subtitle(f,'',0,2)
+        marks(f,{'author':'非公開の作者','watermark':'非公開の末尾'},0,2,2)
+        self.assertNotIn('非公開',f.read_text())
  def test_fit_hd(self):
     with tempfile.TemporaryDirectory() as tmp:
         f=Path(tmp)/'a.mp4'

@@ -83,7 +83,7 @@ class SetupRuntime(unittest.TestCase):
     def test_trailer_end_graphic_keeps_approved_title_and_author(self):
         out = self.home.parent/'pv.ass'
         worker.subtitle(out,'',0,2)
-        preview_card(out,{'pvOverlay':{'role':'end','treatment':'noir'},'screenText':'名前を呼ばないで'},dict(title='街が、声を覚える。',author='作・FURU'),2,worker.timestamp)
+        preview_card(out,{'pvOverlay':{'role':'end','treatment':'noir'},'screenText':'名前を呼ばないで'},dict(title='街が、声を覚える。',author='作・FURU',showAuthor=True),2,worker.timestamp)
         text = out.read_text()
         self.assertNotIn('次回',text)
         self.assertNotIn('\\nDialogue:',text.split('[Events]',1)[0])
@@ -91,7 +91,7 @@ class SetupRuntime(unittest.TestCase):
             self.assertIn(word,text)
 
     def test_controls(self):
-        p=dict(title='題名',author='作者',finish=dict(creditSide='right',captionSize=52,captionColor='#331100',captionPosition='top',markSide='left',markTime=.5,fadeIn=.5,fadeOut=0,musicGain=9))
+        p=dict(title='題名',author='作者',showWatermark=True,watermark='任意の末尾',finish=dict(creditSide='right',captionSize=52,captionColor='#331100',captionPosition='top',markSide='left',markTime=.5,fadeIn=.5,fadeOut=0,musicGain=9))
         s=self.home.parent/'line.ass';o=options(p)
         worker.subtitle(s,'テスト',0,2,o)
         worker.marks(s,p,0,3,3)
