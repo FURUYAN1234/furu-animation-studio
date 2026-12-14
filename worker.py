@@ -55,12 +55,12 @@ def marks(path,p,at,t,total):
     title=p.get('showTitle',True) and str(p.get('title') or '').strip()
     if title and not p.get('blender'):
         label(title,0,credit,9 if right else 7,1242 if right else 38,23,o['titleSize'],color(o['titleColor']))
-    if p.get('showAuthor',True):
+    if p.get('showAuthor') is True:
         label(p.get('author',''),0,credit,9 if right else 7,1238 if right else 42, (222 if p.get('blender') else 30+o['titleSize']) if title else 28,o['authorSize'],color(o['authorColor']))
     card=(p.get('shots') or [{}])[-1].get('endCard')
     if card:label(card,max(0,total-1.05),total,5,640,360,62,'FFFFFF')
-    if p.get('showWatermark',True):
-        label(p.get('watermark','FURU Animation Studio'),max(0,total-o['markTime']),total,1 if left else 3,37 if left else 1243,692,o['markSize'],color(o['markColor']))
+    if p.get('showWatermark') is True:
+        label(p.get('watermark',''),max(0,total-o['markTime']),total,1 if left else 3,37 if left else 1243,692,o['markSize'],color(o['markColor']))
 
 
 def enhanced(src,label):

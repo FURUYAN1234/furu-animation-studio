@@ -96,6 +96,12 @@
       <option value="none">自動表示なし</option>
     </select></label>
     <p id="mvTitleHint" role="status"></p>
+    <details><summary>作者名と末尾のクレジット（任意）</summary>
+      <label><input id="mvShowAuthor" type="checkbox"> 冒頭に作者名を表示</label>
+      <label>作者名<input id="mvAuthor" maxlength="72" disabled></label>
+      <label><input id="mvShowEnding" type="checkbox"> 末尾にクレジットを表示</label>
+      <label>末尾の文言<input id="mvEnding" maxlength="72" disabled></label>
+    </details>
     <button id="mvRender" type="button" class="primary full">OP／MVを書き出す</button>
     <p id="mvError" role="status"></p>
   </article>
@@ -183,12 +189,12 @@
 <fieldset class="credits"><legend>動画の冒頭　タイトルと作者名</legend>
 <label><input id="showTitle" type="checkbox" checked> タイトルを表示</label>
 <input id="title" aria-label="タイトル" placeholder="作品のタイトル" maxlength="72">
-<label><input id="showAuthor" type="checkbox" checked> 作者名を表示</label>
+<label><input id="showAuthor" type="checkbox"> 作者名を表示</label>
 <input id="author" aria-label="作者名" maxlength="72" placeholder="作者名を入力">
 <p>タイトルと作者名はサムネイルにも入ります。動画の位置と表示時間は「詳細調整」で変更できます。</p></fieldset>
 <fieldset class="credits"><legend>動画の最後　ウォーターマーク</legend><p id="markHint"></p>
-<label><input id="showWatermark" type="checkbox" checked> 動画の最後にウォーターマークを表示</label>
-<input id="watermark" aria-label="動画末尾のウォーターマーク" value="FURU Animation Studio" placeholder="空欄で非表示" maxlength="72">
+<label><input id="showWatermark" type="checkbox"> 動画の最後にウォーターマークを表示</label>
+<input id="watermark" aria-label="動画末尾のウォーターマーク" placeholder="空欄で非表示" maxlength="72">
 </fieldset>
 <fieldset class="credits"><legend>サムネイル PNG</legend>
 <label>使うカット<select id="thumbnailCut"><option value="1">カット 1</option></select></label>

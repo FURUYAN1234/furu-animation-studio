@@ -5,7 +5,8 @@ let short=false,adviceTimer;
 let assets=[];
 let graphics=[];
 let cuts=[];
-const editingFields=['mvTitle','mvTitlePlacement','mvLyrics','mvCaptionMode','shortSeconds','shortSongStart','shortResolution'];
+const editingFields=['mvTitle','mvTitlePlacement','mvLyrics','mvCaptionMode','shortSeconds','shortSongStart','shortResolution','mvAuthor','mvEnding'];
+const editingChecks=['mvShowAuthor','mvShowEnding'];
 let activeMode='mv';
 const projects=new Map();
 let song, audioUrl, currentJob, lastClip, lastScore, pending=false, studioBusy=false;
@@ -45,6 +46,8 @@ function titleHint(frames){
 $('mvTitlePlacement').onchange=updateSchedule;
 
 function updateSchedule(){
+ $('mvAuthor').disabled=!$('mvShowAuthor').checked;
+ $('mvEnding').disabled=!$('mvShowEnding').checked;
  let position=0;
  [...$('mvRows').children].forEach((row,index)=>{
   row.querySelector('time').textContent=seconds(position)+'秒';
@@ -330,6 +333,8 @@ $('mvRender').onclick=()=>void perform(async()=>{
  const project=mvProject({
   ...(short?{format:'short',resolution:Number($('shortResolution').value),songStart: song?framesFor($('shortSongStart').valueAsNumber):0}:{}),
   captionRaised:true,
+  showAuthor:$('mvShowAuthor').checked,author:$('mvAuthor').value,
+  showWatermark:$('mvShowEnding').checked,watermark:$('mvEnding').value,
   title:$('mvTitle').value,
   titlePlacement:$('mvTitle').value.trim()?$('mvTitlePlacement').value:'none',
   song:song?.id??null,
@@ -414,7 +419,8 @@ document.addEventListener('studio-task',({detail:{task,setup}})=>{
 function saveWorkspace(){
  if(!defaultFields)return;
  const fields=Object.fromEntries(editingFields.map(id=>[id,$(id).value]));
- const snapshot={assets,graphics,cuts,song,fields};
+ const checked=Object.fromEntries(editingChecks.map(id=>[id,$(id).checked]));
+ const snapshot={assets,graphics,cuts,song,fields,checked};
  projects.set(activeMode,snapshot);
  try{sessionStorage.setItem('studio.media.'+activeMode,JSON.stringify(snapshot));}catch{}
 }
@@ -428,6 +434,7 @@ function restoreWorkspace(mode){
  cuts=previous?.cuts||[];
  song=previous?.song;
  for(const id of editingFields)$(id).value=previous?.fields?.[id]??(mode==='short'&&id==='mvTitlePlacement'?'none':defaultFields[id]);
+ for(const id of editingChecks)$(id).checked=previous?.checked?.[id]===true;
  if(audioUrl)URL.revokeObjectURL(audioUrl);
  audioUrl=undefined;
  const listen=$('mvListen');
@@ -452,7 +459,7 @@ document.addEventListener('studio-production-mode',({detail})=>{
  $('mvRender').textContent=short?'縦型ショートを書き出す':'OP／MVを書き出す';
  draw();
 });
-for(const id of ['shortSeconds','shortSongStart','shortResolution','mvTitle','mvLyrics','mvCaptionMode']) $(id).oninput=updateSchedule;
+for(const id of ['shortSeconds','shortSongStart','shortResolution','mvTitle','mvLyrics','mvCaptionMode','mvAuthor','mvEnding',...editingChecks]) $(id).oninput=updateSchedule;
 $('shortApply').onclick=()=>{
  const input=$('shortSeconds');
  const songSpan=song?Math.max(0,song.duration-($('shortSongStart').valueAsNumber||0)):null;

@@ -88,11 +88,22 @@ export function mvProject(input){
  const titleCues=mvTitleCues(titlePlacement,durationFrames);
  if(titleCues.length&&!name.replace(/[\\{}\s]/gu,''))throw Error('画面に表示する作品名を入力してください');
  const title=name||'FURU Animation Studio';
+ const credit={};
+ for(const [flag,field] of [['showAuthor','author'],['showWatermark','watermark']]){
+  if(input[flag]===undefined&&input[field]===undefined)continue;
+  const enabled=input[flag]??false;
+  const value=input[field]??'';
+  if(typeof enabled!=='boolean'||typeof value!=='string'||value.length>72||/[\r\n]/.test(value))throw Error('クレジットの表示と文言を確認してください');
+  const sanitized=value.replace(/[\\{}]/gu,'').trim();
+  if(enabled&&!sanitized)throw Error('表示するクレジットの文言を入力してください');
+  credit[flag]=enabled;
+  credit[field]=sanitized;
+ }
  const captionMode=input.captionMode??'auto';
  const captionRaised=input.captionRaised??short;
  if(typeof captionRaised!=='boolean')throw Error('字幕スタイルを確認してください');
  mvCaptionMode(captionMode,lyrics);
- return {song:input.song,cuts,durationFrames,lyrics,title,titlePlacement,titleCues,captionMode,
+ return {song:input.song,cuts,durationFrames,lyrics,title,titlePlacement,titleCues,captionMode,...credit,
   ...(short?{format:'short',songStart,resolution}:{}),...((short||input.captionRaised!==undefined)?{captionRaised}:{})};
 }
 

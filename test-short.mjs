@@ -26,3 +26,16 @@ test('duration suggestion responds to visible clip lengths and usable music',()=
  assert.equal(recommendShort([7,7],9).seconds,9);
  assert.equal(recommendShort([4,6],5),null);
 });
+
+test('credit labels remain independent and round-trip without adding defaults',()=>{
+ const spec={format:'short',song,cuts:[cut]};
+ const initial=mvProject(spec);
+ assert.equal(initial.showAuthor,undefined);
+ assert.equal(initial.showWatermark,undefined);
+ const selected=mvProject({...spec,showAuthor:true,author:'Example author',
+  showWatermark:false,watermark:'Optional closing'});
+ assert.equal(selected.author,'Example author');
+ assert.equal(selected.showWatermark,false);
+ assert.deepEqual(mvProject(selected),selected);
+ assert.throws(()=>mvProject({...spec,showWatermark:true,watermark:' '}),/文言/);
+});

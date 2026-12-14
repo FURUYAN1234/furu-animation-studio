@@ -64,8 +64,8 @@ export function completeAutomatic(a){
  const music=/恐怖|ホラー|逃走|horror|terrified|pursuit/i.test(mood)?'Tense low strings, soft pulses and sparse percussion, instrumental':
  /笑い|喜劇|comedy|laughs/i.test(mood)?'Light pizzicato strings and playful woodwinds, instrumental':
  'Subtle cinematic instrumental with a restrained melody and soft dynamics'
- return {pageOrder:a.pageOrder,title,author,showTitle:!!title,showAuthor:!!author,
-  showWatermark:true,watermark:'FURU Animation Studio',thumbnailCut:1,showFooter:false,footer1:'',footer2:'FURU Animation Studio',
+ return {pageOrder:a.pageOrder,title,author,showTitle:!!title,showAuthor:false,
+  showWatermark:false,watermark:'',thumbnailCut:1,showFooter:false,footer1:'',footer2:'FURU Animation Studio',
   musicEngine:"flash",checks:normalizeChecks(),repair:true,seEnabled:true,subtitles:!silent,blender:false,quality:'anime1080',stabilize:true,
   music:a.music?.trim()||music,finish,shots}
 }
@@ -129,6 +129,11 @@ export async function direct(api,p){
  const out=r.output?.flatMap(x=>x.content||[]).find(x=>x.type==='output_text')?.text||'';
  let plan;try{plan=JSON.parse(out.replace(/^\x60{3}(json)?\s*|\s*\x60{3}\s*$/gi,''))}catch{throw Error('絵コンテを読み取れません。原稿と指示を確認してください。')}
  if(p.automatic===true)plan=completeAutomatic(plan);
+ // Credit visibility comes from the editor or explicit MCP choice.
+ for(const [flag,field] of [['showAuthor','author'],['showWatermark','watermark']]){
+  plan[flag]=p[flag]===true;
+  if(typeof p[field]==='string'&&(p[field].trim()||field==='watermark'))plan[field]=p[field];
+ }
  const cast=new Map();
  // A delivery annotation is not a new speaker. Only merge when the unqualified name also occurs.
  const names=new Set(plan.shots.map(s=>s.actor.trim()));

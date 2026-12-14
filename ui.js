@@ -958,7 +958,7 @@ function restoreCredits(p){
  $('repair').checked=p.repair!==false
  for(const [k,v] of Object.entries(normalizeChecks(p.checks)))$('review-'+k).checked=v
  restoreFinish(p);
- for(const k of Object.keys(creditFields))$(k).checked=p[k]!==false;
+ for(const k of Object.keys(creditFields))$(k).checked=k==='showTitle'?p[k]!==false:p[k]===true;
  for(const k of creditText)$(k).value=p[k]??$(k).defaultValue;
  thumbCuts(p.thumbnailCut);syncCredits()
 }
@@ -1006,7 +1006,7 @@ async function request(single,auto=false){
    if(automaticReady){
     $('stable').checked=a.stabilize;$('subs').checked=a.subtitles;$('bgm').checked=!!a.music
     $('seEnabled').checked=a.seEnabled;seState();$('quality').value=a.quality;$('three').checked=a.blender
-    restoreCredits(a)
+    restoreCredits({...a,showAuthor:p.showAuthor,author:p.author||a.author||'',showWatermark:p.showWatermark,watermark:p.watermark})
    }else{
     $('method').value='manual';$('author').value=p.author||a.author||''
    }

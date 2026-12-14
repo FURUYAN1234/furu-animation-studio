@@ -110,6 +110,24 @@ def write_mv_title(stream, name, start, end, vertical=False, layer=2):
     stream.write(f'Dialogue: {layer},{at(start)},{at(end)},Dialogue,,0,0,0,,{style}{lines}\n')
 
 
+def write_mv_credit(stream, text, frames, *, ending, vertical):
+    if not text:
+        return
+    span=min(48,max(1,frames//3))
+    start,end=(frames-span,frames) if ending else (0,span)
+    if vertical:
+        x,y,align=(52,1016,1) if ending else (52,120,7)
+        width=505
+    else:
+        x,y,align=(1234,675,3) if ending else (46,78,7)
+        width=950
+    font=max(10,min(32,width//max(1,len(text))))
+    override=rf'{{\an{align}\pos({x},{y})\fs{font}\b1\bord3\shad2\3c&H25243B&}}'
+    def at(frame):
+        return timestamp((frame*100//FPS)/100)
+    stream.write(f'Dialogue: 3,{at(start)},{at(end)},Dialogue,,0,0,0,,{override}{text}\n')
+
+
 def export_timeline(project, folder):
     vertical = project.get('format') == 'short'
     height = (project['resolution'] * 16)//9 if vertical else 1080
@@ -174,7 +192,7 @@ def export_timeline(project, folder):
     concat = folder / 'mv-parts.txt'
     concat.write_text('\n'.join(parts)+'\n', encoding='utf8')
     extra = ['-c:v', 'copy']
-    if project['lyrics'] or project.get('titleCues') or cut_titles:
+    if project['lyrics'] or project.get('titleCues') or cut_titles or project.get('showAuthor') or project.get('showWatermark'):
         ass = folder / 'lyrics.ass'
         subtitle(ass, '', 0, 0, vertical=vertical, raised=project.get('captionRaised',vertical))
         with ass.open('a', encoding='utf8') as stream:
@@ -182,6 +200,10 @@ def export_timeline(project, folder):
                 write_mv_title(stream, project['title'], cue['start'], cue['end'], vertical)
             for name, begin, end in cut_titles:
                 write_mv_title(stream, name, begin, end, vertical, layer=1)
+            if project.get('showAuthor'):
+                write_mv_credit(stream, project['author'], project['durationFrames'], ending=False, vertical=vertical)
+            if project.get('showWatermark'):
+                write_mv_credit(stream, project['watermark'], project['durationFrames'], ending=True, vertical=vertical)
             for cue in project['lyrics']:
                 text = cue['text'].replace('\\', '').replace('{', '').replace('}', '').replace('\n', r'\N')
                 stream.write(f'Dialogue: 0,{timestamp(cue["from"])},{timestamp(cue["to"])},Dialogue,,0,0,0,,{text}\n')

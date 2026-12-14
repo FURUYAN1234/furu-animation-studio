@@ -26,6 +26,8 @@ For API charges, check the provider's current rates for the models used in this 
 
 Music generation / 音楽生成　[ACE Music](https://acemusic.ai) v1 Flash · [Terms of use / 利用規約](LICENSE-ACE-Music.txt)
 
+Author and ending credits are optional and start off for new projects. Edit each label and turn it on when needed. / 作者名と末尾クレジットは新規作品ではオフです。表示の有無と文言はそれぞれ自由に変更できます。
+
 ## Production modes / 制作モード
 
 | Mode / モード | Starting point and result / 入力と出力 |
