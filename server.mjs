@@ -410,9 +410,9 @@ async function probeStudio(port,editor){
 export async function startupTarget(port=studioPort(),allowAlternates=!process.env.STUDIO_PORT){
  const editor=await readFile(join(root,'studio.html'),'utf8');
  const preferred=await probeStudio(port,editor);
- if(preferred.origin||port===0)return preferred;
- if(!allowAlternates||(!preferred.available&&!preferred.otherVersion)){
-   if(preferred.available)return preferred;
+ if(port===0||(preferred.origin&&preferred.version===preferred.localVersion))return preferred;
+ if(!allowAlternates||(!preferred.available&&!preferred.origin&&!preferred.otherVersion)){
+   if(preferred.available||preferred.origin)return preferred;
    throw portConflict(port);
  }
  // A conflicting Studio is allowed to keep its session. Search this app's
@@ -423,6 +423,7 @@ export async function startupTarget(port=studioPort(),allowAlternates=!process.e
    if(candidate.origin&&candidate.version===candidate.localVersion)return candidate;
    if(candidate.available&&!available)available=candidate;
  }
+ if(preferred.origin)return preferred;
  if(available)return available;
  throw Error('旧版はポート '+port+' で稼働中で、新しい編集画面用の空きポートがありません。STUDIO_PORT に空きポートを指定してください。');
 }
@@ -465,8 +466,10 @@ async function startWithBrowser(startComfy){
 async function main(){
  const mcp=process.argv.includes('--mcp');
  if(mcp&&process.argv.includes('--attach-running')){
+  const target=await startupTarget();
+  if(!target.origin)throw Error('起動中の FURU Animation Studio が見つかりません。Start.cmd で開いてください。');
   const {serveAttached}=await import('./mcp.mjs');
-  return serveAttached('http://'+loopback+':'+studioPort());
+  return serveAttached(target.origin);
  }
  const startComfy=process.argv.includes('--start-comfy');
  if(!mcp&&process.argv.includes('--reuse-running')){

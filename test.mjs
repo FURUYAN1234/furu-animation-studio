@@ -85,10 +85,10 @@ test('launcher preserves the previous editor session during a compatible update'
   assert.equal(await (await fetch('http://127.0.0.1:'+port)).text(),previous);
  }finally{legacy.close()}
 });
-test('launcher starts this editor beside an incompatible earlier Studio and reuses it',async()=>{
+test('launcher prefers this version beside an earlier Studio and keeps the earlier editor running',async()=>{
  const current=await readFile(new URL('./studio.html',import.meta.url),'utf8');
- const previous=current.replace('FURU Animation Studio','FURU Animation Studio legacy example')
-   .replace(/(　\/　)\d+\.\d+\.\d+(?= <span>)/u,(_,prefix)=>prefix+'1.0.1');
+ const compatible=current.replace(/(　\/　)\d+\.\d+\.\d+(?= <span>)/u,(_,prefix)=>prefix+'1.0.1');
+ let previous=compatible.replace('FURU Animation Studio','FURU Animation Studio legacy example');
  const legacy=createServer((req,res)=>{
   res.setHeader('Set-Cookie','studio_0000000000='+'0'.repeat(60)+'; HttpOnly; SameSite=Strict; Path=/');
   res.end(previous);
@@ -105,6 +105,9 @@ test('launcher starts this editor beside an incompatible earlier Studio and reus
   assert.equal((await startupTarget(oldPort,true)).origin,currentEditor.origin);
   assert.equal(await (await fetch(currentEditor.origin)).text(),current);
   assert.equal(await (await fetch('http://127.0.0.1:'+oldPort)).text(),previous);
+  previous=compatible;
+  assert.equal((await startupTarget(oldPort,true)).origin,currentEditor.origin);
+  assert.equal((await startupTarget(oldPort,false)).version,'1.0.1');
  }finally{
   currentEditor?.close();
   legacy.close();

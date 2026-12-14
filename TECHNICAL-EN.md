@@ -1,4 +1,4 @@
-# FURU Animation Studio v1.1.1 — Manga animation, music-led editing and trailers
+# FURU Animation Studio v1.1.2 — Manga animation, music-led editing and trailers
 
 ## Abstract
 
