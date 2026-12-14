@@ -19,6 +19,7 @@ const root=fileURLToPath(new URL('.',import.meta.url)),data=join(root,'data'),ca
 const win=process.platform==='win32';
 const loopback='127.0.0.1';
 const studioPort=()=>Number(process.env.STUDIO_PORT||18748);
+const alternatePortCount=5;
 const dir=win?root.replace(/^\\\\wsl(?:\.localhost|\$)\\Ubuntu\\/i,'/').replace(/^([A-Za-z]):/,(_,d)=>'/mnt/'+d.toLowerCase()).replaceAll('\\','/'):root;
 const token=()=>randomBytes(30).toString('hex');
 const mcpLifetime=75_000;
@@ -62,7 +63,7 @@ async function body(req,limit=64*1024*1024){
  const chunks=[];let n=0;for await(const c of req){n+=c.length;if(n>limit)throw Error('入力が大きすぎます');chunks.push(c)}
  return Buffer.concat(chunks).toString()
 }
-export async function start(api=local(),{stdio=false}={}){
+export async function start(api=local(),{stdio=false,port=studioPort()}={}){
  await mkdir(cache,{recursive:true});
  let origin,grant,valid=0,cookie=token(),task={},setup={},plan=null,review=null;
  const key='studio_'+token().slice(0,10),auth=()=>({openai:api.hasKey('openai'),gemini:api.hasKey('gemini')});
@@ -372,38 +373,58 @@ export async function start(api=local(),{stdio=false}={}){
     json({},404);
    }catch(e){if(!res.headersSent)json({error:e instanceof SyntaxError?'入力形式エラー':e.message},400)}
  });
- await new Promise((ok,bad)=>http.once('error',bad).listen(api.source?0:studioPort(),loopback,ok));
+ await new Promise((ok,bad)=>http.once('error',bad).listen(api.source?0:port,loopback,ok));
  origin='http://'+loopback+':'+http.address().port;
  const studio={origin,startComfy(){return beginSetup('AutoStart')},issue(){grant=token();valid=Date.now()+60000;return {action:origin+'/activate',grant}},revoke(){grant=null;cookie=token();attachment=null},close(){api.clear?.();http.close()},op,getDraft:()=>plan,propose:x=>review=x,
   mcpEnabled:()=>directMcp};
  return studio;
 }
-async function runningStudio(){
- const port=studioPort();
- if(port===0)return null;
+const versionLabel=/(<footer>FURU ANIMATION STUDIO\s*\/\s*)(\d+\.\d+\.\d+)(?= <span>)/u;
+const portConflict=port=>Error('ポート '+port+' は使用中ですが、この版の FURU Animation Studio を確認できません。');
+
+async function probeStudio(port,editor){
+ if(port===0)return {port,available:true};
  const origin='http://'+loopback+':'+port;
- const conflict=()=>Error('ポート '+port+' は使用中ですが、この版の FURU Animation Studio を確認できません。');
  let response;
  try{
    response=await fetch(origin,{redirect:'manual',signal:AbortSignal.timeout(1500)});
  }catch(error){
-   if(error.cause?.code==='ECONNREFUSED')return null;
-   throw conflict();
+   return error.cause?.code==='ECONNREFUSED'?{port,available:true}:{port};
  }
- // Older running instances already identify the editor with this session cookie and page.
+ // Only reuse a Studio editor, never a generic HTTP listener.
  const studioCookie=/^studio_[a-f0-9]{10}=[a-f0-9]{60};/.test(response.headers.get('set-cookie')||'');
  if(!response.ok||!studioCookie){
    await response.body?.cancel();
-   throw conflict();
+   return {port};
  }
- const editor=await readFile(join(root,'studio.html'),'utf8');
- const served=await response.text().catch(()=>{throw conflict()});
- const versionLabel=/(<footer>FURU ANIMATION STUDIO\s*\/\s*)(\d+\.\d+\.\d+)(?= <span>)/u;
+ const served=await response.text().catch(()=>null);
+ if(!served)return {port};
  const version=served.match(versionLabel)?.[2];
  const localVersion=editor.match(versionLabel)?.[2];
- // Compatible launcher-only updates can reopen the same editor without losing its session.
- if(served!==editor&&(!version||!localVersion||served.replace(versionLabel,'$1')!==editor.replace(versionLabel,'$1')))throw conflict();
- return {origin,version,localVersion};
+ if(served===editor||(version&&localVersion&&served.replace(versionLabel,'$1')===editor.replace(versionLabel,'$1'))){
+   return {port,origin,version,localVersion};
+ }
+ return {port,otherVersion:version};
+}
+
+export async function startupTarget(port=studioPort(),allowAlternates=!process.env.STUDIO_PORT){
+ const editor=await readFile(join(root,'studio.html'),'utf8');
+ const preferred=await probeStudio(port,editor);
+ if(preferred.origin||port===0)return preferred;
+ if(!allowAlternates||(!preferred.available&&!preferred.otherVersion)){
+   if(preferred.available)return preferred;
+   throw portConflict(port);
+ }
+ // A conflicting Studio is allowed to keep its session. Search this app's
+ // small, loopback-only range for this version before reserving a new port.
+ let available=preferred.available?preferred:null;
+ for(let offset=1;offset<=alternatePortCount;offset++){
+   const candidate=await probeStudio(port+offset,editor);
+   if(candidate.origin&&candidate.version===candidate.localVersion)return candidate;
+   if(candidate.available&&!available)available=candidate;
+ }
+ if(available)return available;
+ throw Error('旧版はポート '+port+' で稼働中で、新しい編集画面用の空きポートがありません。STUDIO_PORT に空きポートを指定してください。');
 }
 
 function openStudio(origin){
@@ -413,16 +434,32 @@ function openStudio(origin){
  }
 }
 
-async function reuseStudio(){
- const existing=await runningStudio();
- if(!existing)return false;
+async function reopenStudio(existing,startComfy){
  console.log('[Studio] Running instance found.');
  if(existing.version&&existing.version!==existing.localVersion){
    console.log('[Studio] 編集中の v'+existing.version+' を表示します。v'+existing.localVersion+' へ切り替えるときは編集を保存し、旧版の起動バッチを終了してから開き直してください。');
  }
  openStudio(existing.origin);
- if(process.argv.includes('--start-comfy'))await run(['installer.py','AutoStart']).then(x=>console.log('[Studio] '+x.stage),error=>console.error('[Studio] '+error.message));
- return true;
+ if(startComfy)await run(['installer.py','AutoStart']).then(x=>console.log('[Studio] '+x.stage),error=>console.error('[Studio] '+error.message));
+}
+
+async function startWithBrowser(startComfy){
+ for(let attempt=0; ;attempt++){
+   const target=await startupTarget();
+   if(target.origin)return reopenStudio(target,startComfy);
+   let studio;
+   try{
+     studio=await start(local(),{port:target.port});
+   }catch(error){
+     // A concurrent launcher can bind the chosen port during setup.
+     if(error.code==='EADDRINUSE'&&attempt===0)continue;
+     throw error;
+   }
+   if(target.port!==0&&target.port!==studioPort())console.log('[Studio] 既存の編集画面を保持し、ポート '+target.port+' で起動します。');
+   if(startComfy)studio.startComfy();
+   openStudio(studio.origin);
+   return;
+ }
 }
 
 async function main(){
@@ -431,26 +468,20 @@ async function main(){
   const {serveAttached}=await import('./mcp.mjs');
   return serveAttached('http://'+loopback+':'+studioPort());
  }
+ const startComfy=process.argv.includes('--start-comfy');
  if(!mcp&&process.argv.includes('--reuse-running')){
-   if(!await reuseStudio())process.exitCode=2;
+   const target=await startupTarget();
+   if(target.origin)await reopenStudio(target,startComfy);
+   else process.exitCode=2;
    return;
  }
- const open=!mcp&&process.argv.includes('--open');
- // Another launcher may finish starting while this one checks its prerequisites.
- const studio=await start(local(),{stdio:mcp}).catch(async error=>{
-   if(open&&error.code==='EADDRINUSE'&&await reuseStudio())return null;
-   throw error;
- });
- if(!studio)return;
+ if(!mcp&&process.argv.includes('--open'))return startWithBrowser(startComfy);
+ const studio=await start(local(),{stdio:mcp});
  if(mcp){
    console.error(studio.origin);
    const {serve}=await import('./mcp.mjs');
    serve(studio);
- }else if(open){
-   if(process.argv.includes('--start-comfy'))studio.startComfy();
-   openStudio(studio.origin);
- }
- else console.log(studio.origin);
+ }else console.log(studio.origin);
 }
 if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.url){
  try{await main()}

@@ -5,7 +5,7 @@ description: Turn one or more supplied manga pages into an editable anime storyb
 
 # FURU Animation Studio
 
-For an already running editor, start the local stdio client with Node 22 or newer, the absolute path to server.mjs, and the arguments `--mcp --attach-running`. Match its short code to the one shown in Studio, then use the editor’s MCP Connect button. MCP Disconnect revokes that connection and leaves jobs running. Use `--mcp` alone on a free port when a separate editor is needed, and use the URL from studio_status. Reuse the approved editor's API registration. Keep secret values out of chat.
+For an already running editor, start the local stdio client with Node 22 or newer, the absolute path to server.mjs, and the arguments `--mcp --attach-running`. Set STUDIO_PORT to the port shown in the target editor URL when it differs from 18748, including when Start.cmd opens this release alongside an older one. Match the short code to the one shown in that editor, then use MCP Connect. MCP Disconnect revokes that connection and leaves jobs running. Use `--mcp` alone on a free port when a separate editor is needed, and use the URL from studio_status. Reuse the approved editor's API registration. Keep secret values out of chat.
 
 Choose the production mode in Studio before preparing a project.
 

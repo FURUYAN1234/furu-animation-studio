@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {start} from './server.mjs';
+import {start,startupTarget} from './server.mjs';
 import {invoke} from './mcp.mjs';
 import {direct,validate} from './providers.mjs';
 import {execFile,spawn} from 'node:child_process';
@@ -84,6 +84,31 @@ test('launcher preserves the previous editor session during a compatible update'
   assert.ok(stdout.includes('http://127.0.0.1:'+port));
   assert.equal(await (await fetch('http://127.0.0.1:'+port)).text(),previous);
  }finally{legacy.close()}
+});
+test('launcher starts this editor beside an incompatible earlier Studio and reuses it',async()=>{
+ const current=await readFile(new URL('./studio.html',import.meta.url),'utf8');
+ const previous=current.replace('FURU Animation Studio','FURU Animation Studio legacy example')
+   .replace(/(　\/　)\d+\.\d+\.\d+(?= <span>)/u,(_,prefix)=>prefix+'1.0.1');
+ const legacy=createServer((req,res)=>{
+  res.setHeader('Set-Cookie','studio_0000000000='+'0'.repeat(60)+'; HttpOnly; SameSite=Strict; Path=/');
+  res.end(previous);
+ });
+ let currentEditor;
+ try{
+  await new Promise((resolve,reject)=>legacy.once('error',reject).listen(0,'127.0.0.1',resolve));
+  const oldPort=legacy.address().port;
+  const unused=await startupTarget(oldPort,true);
+  assert.ok(unused.available);
+  assert.ok(unused.port>oldPort&&unused.port<=oldPort+5);
+  await assert.rejects(startupTarget(oldPort,false),/この版の FURU Animation Studio を確認できません/);
+  currentEditor=await start(undefined,{port:unused.port});
+  assert.equal((await startupTarget(oldPort,true)).origin,currentEditor.origin);
+  assert.equal(await (await fetch(currentEditor.origin)).text(),current);
+  assert.equal(await (await fetch('http://127.0.0.1:'+oldPort)).text(),previous);
+ }finally{
+  currentEditor?.close();
+  legacy.close();
+ }
 });
 test('panel coordinates, consistent casting, bad bounds',async()=>{
  const p=await direct({send:async()=>({output:[{content:[{type:'output_text',text:JSON.stringify(board)}]}]})},board);

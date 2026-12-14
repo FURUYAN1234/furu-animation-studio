@@ -1,4 +1,4 @@
-# FURU Animation Studio v1.1.0 — Manga animation, music-led editing and trailers
+# FURU Animation Studio v1.1.1 — Manga animation, music-led editing and trailers
 
 ## Abstract
 
@@ -21,7 +21,7 @@ Pages → Shots → References and casting → Speech and motion → Mix and cap
 
 ## Windows startup and updates
 
-`Start.cmd` checks the local HTTP response and opens the running Studio if it serves the same editor. It checks the shape of the Studio session cookie and the editor page. If only the version label differs, the launcher retains the running session and reports both versions. If another service occupies the port, the launcher reports the port and stops. Use `Update.cmd` for dependency maintenance and extract the release ZIP into a separate folder to upgrade the app.
+`Start.cmd` checks the local HTTP response and opens the running Studio if it serves the same editor. It checks the shape of the Studio session cookie and the editor page. If only the version label differs, the launcher retains the running session and reports both versions. If the default port holds an incompatible Studio editor, the launcher reopens this version from a nearby loopback port or starts it on a free port there. A port explicitly set through STUDIO_PORT remains fixed. If another service occupies the default port, the launcher reports the port and stops. Use `Update.cmd` for dependency maintenance and extract the release ZIP into a separate folder to upgrade the app.
 
 ## Synchronization
 
