@@ -11,7 +11,7 @@ export function coverName(name){
  return /(?:^|[ ._・　-])(?:表紙|扉絵?|front[ _-]?cover|cover|title[ _-]?page)(?=$|[ ._・　-])/iu.test(name.normalize('NFKC').replace(/\.[^.]+$/,''))
 }
 const categoryBriefs={
- '予告編・作品PV':'冒頭に作品の雰囲気が伝わる画を置き、見せ場で画角や間を変えて興味をつなぐ。結末やオチを先に説明するカットは加えない。原稿の読順と台詞を維持し、発売日や宣伝文句を創作しない。',
+ '予告編・作品PV':'原作の結末を明かさず、語り・音楽・文字の切り替えで見せ場を再構成する短い予告。原作にない画や動きを作ってよい。全台詞や原作の読順に固定しない。発売日や実在しない情報は加えない。',
  'キャラクター紹介':'原稿と設定画に登場する人物から主役を決める。表情、仕草、台詞で個性が分かるカットを優先し、外見・声・衣装を統一する。原稿にない名前、プロフィール、関係性を作らない。',
  'ナレーション付き解説':'原稿にある要点を、場面の説明と登場人物の台詞に分けて伝える。原稿で語りが示される箇所のナレーションは画面外の声として扱い、話者の口を動かさない。資料にない事実や数字を加えず、元の話者と台詞を維持する。'
 };
@@ -19,6 +19,42 @@ export function categoryDirection(genre,format){
  const label=[genre,format].join('、');
  const brief=Object.hasOwn(categoryBriefs,format)?categoryBriefs[format]:'';
  return brief?label+'。'+brief:label;
+}
+const trailerFormat='予告編・作品PV';
+export const trailerCards=['hook','bridge','end'];
+export const trailerDirection='予告編のための特別仕様。通常アニメ向けの全ページ・全台詞・読順の指示より、この指定を優先する。目を引く原作の一場面と、原作と整合する描き下ろしの情景または象徴的な動きの二つを選ぶ。shotsはその2カットだけ、boxは0〜1000で幅と高さを100以上にする。各shotは人物または象徴物をsubjectに英語で描き、actionには実際の動き、秒数は2.5〜4.5秒。両方ともlineは空文字とし、PVのために新たに考えた短い語りはJSONのpv.narration（日本語30文字以内）に入れる。pv.hookとpv.bridgeには作品のモチーフを使った別々のオリジナル短文を各18文字以内で入れる。音楽は歌なしで導入は抑え、見せ場に向けて楽器を重ね、最後に短い決めを作る。ここでは文字カードをshotsに入れない。';
+
+export function trailerStoryboard(board,source){
+ const short=value=>typeof value==='string'?value.trim().replace(/\s+/gu,' '):'';
+ const valid=(value,limit)=>value&&value.length<=limit;
+ const hero=short(board.pv?.hook),bridge=short(board.pv?.bridge),voice=short(board.pv?.narration);
+ if(!valid(hero,18)||!valid(bridge,18)||!valid(voice,30)||hero===bridge)
+  throw Error('作品固有の予告ナレーションと見出し2件を作れませんでした。');
+ if(board.shots?.length!==2)throw Error('予告に使う動きのある映像カットを2件選んでください。');
+ const clips=board.shots.map((s,i)=>{
+  const [x,y,r,b]=s.box;
+  const index=source.pages.findIndex(page=>page.y<=(y+b)/2&&page.y+page.height>(y+b)/2);
+  const page=source.pages[index];
+  if(!page||Math.min(r,page.width)-x<40||Math.min(b,page.y+page.height)-Math.max(y,page.y)<40)
+   throw Error('予告の参照カットが原稿の範囲外です。');
+  return {...s,page:index+1,box:[x,Math.max(y,page.y),Math.min(r,page.width),Math.min(b,page.y+page.height)],
+   label:i?'描き下ろし映像':'原作の見せ場',line:'',screenText:'',seconds:i?3.5:3,
+   speechMode:'off',animation:'action',art:i?'gpt':'nano',musicLevel:i?100:65,
+   motionAction:s.motionAction||s.action};
+ });
+ const card=(kind,label,headline,seconds,musicLevel,line='')=>({
+  pvCard:kind,label,screenText:headline,seconds,musicLevel,line,
+  box:[...clips[0].box],page:clips[0].page,seed:452361+trailerCards.indexOf(kind),
+  actor:line?'予告ナレーション':'',subject:'motion graphic title card',
+  action:'Animate the original editorial typography.',style:'予告編の自然で緊張感がある語り',
+  voice:'Charon',voiceGroup:'male',voiceProfile:'明瞭な落ち着いた低めの声',
+  speechMode:'off',timing:'manual',cue:.16,tail:.23,art:'raw',
+ });
+ return [
+  card('hook','予告ナレーション',hero,2.6,32,voice),clips[0],
+  card('bridge','転調カード',bridge,1.25,42),clips[1],
+  card('end','次回予告','',2.2,85),
+ ];
 }
 export function dialogueMismatch(source,shots){
  const reference=source.trim().split(/\r?\n/u).map(line=>line.trim()).filter(Boolean);
@@ -642,13 +678,14 @@ function mode(){
  const m=$('method').value, auto=m==='auto',lock=(auto&&!automaticReady)||planning;
  $('editor').disabled=lock;$('editor').inert=lock;
  $('direction').disabled=auto||planning||m==='manual';
- $('note').disabled=m!=='text'; $('format').disabled=$('genre').disabled=m!=='category';
- $('sourceDialogueField').hidden=m!=='category'&&!$('sourceDialogue').value;
+ const preview=m==='category'&&$('format').value===trailerFormat;
+ $('note').disabled=m!=='text'&&!preview; $('format').disabled=$('genre').disabled=m!=='category';
+ $('sourceDialogueField').hidden=preview||(m!=='category'&&!$('sourceDialogue').value);
  $('sourceDialogue').disabled=planning;
  $('auto').hidden=false;$('method').disabled=planning;
  $('drop').classList.toggle('locked',lock);$('assets').inert=planning;
  if(!planning)$('auto').textContent=auto?(automaticReady?'シナリオを作り直す':'①　シナリオ自動作成'):m==='manual'?'漫画から台本を自動解析':'指示に沿ってシナリオを解析';
- $('reviewHint').textContent=auto?(automaticReady?'設定済みです。このまま動画を作成できます。変更したいときは下のカットや設定を編集してください。':'原稿を入れて「シナリオ自動作成」を押すと、声・動き・BGM・効果音・書き出しをまとめて設定します。'):'行を選んで演技や台詞を編集できます。'
+ $('reviewHint').textContent=cuts.some(s=>s.pvCard)?'予告ナレーション、見せ場、転調、描き下ろし映像、次回予告の順で確認できます。':auto?(automaticReady?'設定済みです。このまま動画を作成できます。変更したいときは下のカットや設定を編集してください。':'原稿を入れて「シナリオ自動作成」を押すと、声・動き・BGM・効果音・書き出しをまとめて設定します。'):'行を選んで演技や台詞を編集できます。'
  $('make').textContent=auto?'②　動画作成':'動画作成'
  const place=auto?$('quickRender'):$('normalRender')
  place.append($('renderAction'))
@@ -656,11 +693,13 @@ function mode(){
  $('quickRender').hidden=!auto||!automaticReady
 }
 $('method').onchange=()=>{mode();showAssets();changed()};
-for(const k of ['genre','format','pace'])$(k).onchange=()=>changed()
+for(const k of ['genre','format','pace'])$(k).onchange=()=>{mode();changed()}
 $('sourceDialogue').oninput=changed;
 function instructions(){
  const m=$('method').value
  const text=m==='text'?$('note').value:m==='category'?categoryDirection($('genre').value,$('format').value):''
+ if(m==='category'&&$('format').value===trailerFormat)
+  return [trailerDirection,text,$('note').value,'作品名と署名が原稿にある場合は正確に書き、不明なら空欄。'].join(' ');
  const transcript=$('sourceDialogue').value.trim();
  const reference=transcript?'原稿から確認済みの音声台詞です。各行を読順どおり1発話として必ず逐語で採用し、全行の件数を照合してください。［語り］付きは印を発声せず speechMode=off。その他の台詞は追加しないでください。\n'+transcript+'\n':'';
  return [pagePrompt({pages,pageOrder,fixedOrder,height:img.naturalHeight}),text,reference,m==='auto'||m==='manual'?'物語に合わせて尺とカット数を選ぶ。':$('pace').value==='full'?'丁寧に反応も描く。':'短くテンポよく。全台詞は維持。',castPrompt].join(' ')
@@ -853,17 +892,20 @@ async function request(single,auto=false){
  if(!auto&&$('editor').disabled)return say('シナリオを確認してください');
  if(!auto&&$('showTitle').checked&&$('three').checked&&!$('title').value.trim())return say('立体タイトルを入力してください');
  const p=draft();
- if(!auto){const mismatch=dialogueMismatch(p.sourceDialogue,p.shots);if(mismatch)return say(mismatch)}
+ const preview=auto&&$('method').value==='category'&&$('format').value===trailerFormat;
+ const previewDraft=p.shots.some(s=>s.pvCard);
+ if(!auto&&!previewDraft){const mismatch=dialogueMismatch(p.sourceDialogue,p.shots);if(mismatch)return say(mismatch)}
  if(single){p.shots=[cuts[idx]];p.thumbnailCut=1}
  if(!auto&&p.shots.some(s=>s.line&&s.voiceGroup==='unknown'))return say('声の区分を選択してください');
- if(!auto&&!single&&pages.some((_,i)=>!cuts.some(s=>scenePage(s)===i))&&!confirm('カットがないページがあります。対象外として続けますか？'))return;
+ if(!auto&&!single&&!previewDraft&&pages.some((_,i)=>!cuts.some(s=>scenePage(s)===i))&&!confirm('カットがないページがあります。対象外として続けますか？'))return;
  if(!auto&&(single||!automaticReady||$('method').value!=='auto')&&p.shots.length&&!confirm([single?'選択カットを生成':'シナリオを確認して生成開始',p.showTitle?p.title:'題名なし',p.showAuthor?p.author:'作者表示なし',p.showWatermark?p.watermark:'透かしなし',...p.shots.map((s,i)=>(i+1)+'　'+s.actor+'　'+(s.line||s.screenText||'無言')),'使用するAPIに原稿・指示・台詞を送信します。生成を開始しますか？'].join('\n')))return;
  if(!auto&&!p.shots.length)return say('先にカットを作成してください');
  if(auto){
   if(cuts.length&&!confirm('解析結果で現在のカットを置き換えますか？'))return;
   planning=true;planningStarted=Date.now();showOperation();mode();$('auto').textContent='Astra が原稿を読んでいます…';const rev=revision;
-  try{const response=await api('plan',{automatic:$('method').value==='auto',image:p.image,note:p.note,width:p.width,height:p.height,pages,pageOrder,fixedOrder});
-   const a=readingOrder(response,p);
+  try{const response=await api('plan',{automatic:$('method').value==='auto',image:p.image,note:p.note,width:p.width,height:p.height,
+    ...(preview?{presentation:'trailer'}:{pages,pageOrder,fixedOrder})});
+   const a=preview?{...response,shots:trailerStoryboard(response,p)}:readingOrder(response,p);
    if(rev!==revision&&!confirm('編集中の内容を解析結果に置き換えますか？'))return;
    automaticReady=$('method').value==='auto'
    idx=0;cuts=a.shots;pageOrder=a.pageOrder||pageOrder
@@ -872,10 +914,13 @@ async function request(single,auto=false){
     $('seEnabled').checked=a.seEnabled;seState();$('quality').value=a.quality;$('three').checked=a.blender
     restoreCredits(a)
    }else{
-    $('method').value='manual';$('author').value=a.author||$('author').value
+    $('method').value='manual';$('author').value=p.author||a.author||''
    }
-   $('title').value=a.title||'';$('music').value=a.music;edit();$('reviewHint').scrollIntoView({block:'center'})
-   const mismatch=dialogueMismatch(p.sourceDialogue,cuts);if(mismatch)say(mismatch);
+   $('title').value=(preview&&p.title)||a.title||'';$('music').value=a.music;
+   if(preview){$('bgm').checked=true;$('subs').checked=true}
+   edit();if(preview){$('thumbnailCut').value='2';changed()}
+   $('reviewHint').scrollIntoView({block:'center'})
+   const mismatch=preview?'':dialogueMismatch(p.sourceDialogue,cuts);if(mismatch)say(mismatch);
   }finally{planning=false;planningStarted=0;showOperation();mode();showAssets()}
  }else{
   if(submitting||state.task.busy||state.setup.busy)return

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {direct,validate,completeAutomatic} from './providers.mjs'
-import {categoryDirection,currentOperation,dialogueMismatch,finishSpecs} from './ui.js'
+import {categoryDirection,currentOperation,dialogueMismatch,finishSpecs,trailerStoryboard} from './ui.js'
 const shot={actor:'弟',voice:'Puck',voiceGroup:'unknown',action:'running',subject:'young man',box:[10,20,920,900],line:'姉ちゃん、上！'}
 function ask(plan,automatic=true){
  return direct({send:async()=>({output:[{content:[{type:'output_text',text:JSON.stringify(plan)}]}]})},{width:640,height:640,automatic})
@@ -52,10 +52,25 @@ test('a supplied transcript catches omitted and rewritten lines, and ensures nar
  assert.match(dialogueMismatch(source,[{line:'この小説、AIで書いたって。'},...shots.slice(1)]),/1件目/);
  assert.match(dialogueMismatch(source,[...shots.slice(0,2),{...shots[2],speechMode:'drive'}]),/3件目/);
 });
+test('trailer builds original editorial cards, an off-screen introduction and two motion scenes',()=>{
+ const board={pv:{hook:'地下に、声が残る',bridge:'守りたい声はひとつ',narration:'水が引いても、その声は消えない。'},shots:[
+  {...shot,style:"普通",seed:12,box:[20,70,300,320]}, {...shot,style:"普通",seed:13,box:[10,360,390,690]}]};
+ const source={pages:[{width:550,y:0,height:350},{width:550,y:350,height:350}]};
+ const clips=trailerStoryboard(board,source);
+ assert.deepEqual(clips.map(s=>s.pvCard||s.art),['hook','nano','bridge','gpt','end']);
+ assert.deepEqual(clips.map(s=>s.musicLevel),[32,65,42,100,85]);
+ assert.deepEqual(clips.filter(s=>s.line).map(s=>[s.actor,s.speechMode,s.line]),
+  [['予告ナレーション','off','水が引いても、その声は消えない。']]);
+ assert.equal(clips[3].animation,'action');
+ assert.deepEqual(clips[3].box,[10,360,390,690]);
+ assert.throws(()=>trailerStoryboard({...board,pv:{...board.pv,narration:''}},source),/見出し/);
+ assert.throws(()=>trailerStoryboard({...board,shots:[]},source),/2件/);
+ assert.doesNotThrow(()=>validate({shots:clips,music:'cinematic score'}));
+});
 test('category formats send distinct direction without replacing the manga dialogue',async()=>{
  assert.equal(categoryDirection('日常コメディ','音楽を軸にした映像'),'日常コメディ、音楽を軸にした映像')
  const formats=[
-  ['予告編・作品PV','結末やオチを先に説明するカットは加えない'],
+  ['予告編・作品PV','語り・音楽・文字の切り替えで見せ場を再構成'],
   ['キャラクター紹介','原稿にない名前、プロフィール、関係性を作らない'],
   ['ナレーション付き解説','ナレーションは画面外の声として扱い']
  ]

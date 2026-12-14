@@ -59,7 +59,8 @@ export async function inspect(run,folder,id,p,only){
   const s=p.shots[row.cut-1]
   if(only&&row.cut!==only)continue
   if(checks.voice&&s.line.trim()&&s.audio!==speechKey(s))row.results.voice='issue'
-  if(online&&row.times.length&&Date.now()<deadline){
+  if(s.pvCard){for(const k of visual)row.results[k]='na'}
+  else if(online&&row.times.length&&Date.now()<deadline){
    try{
     if(visual.includes('glasses')&&s.actor&&s.actor!=='無言'&&!s.subject?.includes('|'))row.results.glasses=await eyes(folder,row,deadline)
     if(visual.length>Number(visual.includes('glasses'))&&Date.now()<deadline)Object.assign(row.results,await see(join(folder,'compare-'+row.cut+'.jpg'),s,visual.filter(k=>k!=='glasses'),Math.min(65000,deadline-Date.now())))
@@ -87,6 +88,7 @@ const corrections={
 export function retake(p,report){
  if(p.repair===false)return
  for(const row of report.rows){
+  if(p.shots[row.cut-1]?.pvCard)continue;
   const issues=Object.keys(corrections).filter(k=>row.results[k]==='issue')
   if(!issues.length)continue
   const script=structuredClone(p),s=script.shots[row.cut-1]

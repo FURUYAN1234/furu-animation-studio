@@ -64,6 +64,38 @@ def message(ass, shot, length, at, timestamp):
     text(lines[-1], 59, top+56, 43, 403, '3F2416')
 
 
+def preview_card(path, shot, project, length, timestamp):
+    """Render editorial typography in the same frame space as the subtitles."""
+    role = shot['pvCard']
+    accent = {'hook': 'F4D181', 'bridge': 'D0DEBC', 'end': '9BEFFF'}[role]
+    rect, _ = layout(path, timestamp(0), timestamp(length))
+    rect(0, 0, 1280, 720, '211910')
+    rect(42, 37, 1196, 2, '554338')
+    rect(42, 681, 1196, 2, '554338')
+    rect(77, 232, 7, 244, accent)
+    rect(97, 80, 112, 4, accent)
+
+    def row(line, y, base_size, color, start=0.0):
+        line = clean(line)
+        if not line or start >= length:
+            return
+        units = sum(1 if unicodedata.east_asian_width(c) in 'WFA' else .63 for c in line)
+        size = min(base_size, 1040/max(units, 1))
+        tags = rf'\an7\move(80,{y},110,{y},0,320)\fad(150,140)\fs{size:.2f}\b1\bord0\shad0\1c&H{color}&'
+        with path.open('a', encoding='utf8') as output:
+            output.write(f'Dialogue: 3,{timestamp(start)},{timestamp(length)},Dialogue,,0,0,0,,{{{tags}}}{line}\n')
+
+    if role == 'end':
+        row('次回', 179, 36, accent)
+        if project.get('showTitle', True):
+            row(project.get('title'), 262, 83, 'FFF9ED', .13)
+        if project.get('showAuthor', True):
+            row(project.get('author'), 401, 36, accent, .25)
+    else:
+        row('予告編' if role == 'hook' else '作品PV', 179, 30, accent)
+        row(shot.get('screenText'), 270, 72, 'FFF9ED', .14)
+
+
 def cover(d, p, movie, ff, subtitle, root, w, h):
     ass = d/'cover.ass'
     subtitle(ass, '', 0, 1)
