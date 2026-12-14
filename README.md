@@ -16,6 +16,8 @@ Import a manga cover, title page, and story pages into this local Windows app. E
 
 [Technical explanation (Japanese) / 技術解説](TECHNICAL-JA.md) · [Technical paper (English) / 技術論文（英語）](TECHNICAL-EN.md) · [User manual / 操作マニュアル](manual.pdf) · [API setup guide (PDF page 4) / API設定ガイド（PDFの４ページ目）](manual.pdf#page=4) · [Setup and advanced editing / 導入と詳細調整](SETUP-AND-EDITING.md)
 
+For API charges, check the provider's current rates for the models used in this app. / API料金は、本アプリが使うモデルの提供元公式料金をご確認ください。 [GPT-6.3 Astra](https://developers.openai.com/api/docs/models/gpt-6.3-astra) · [GPT-Image-2.6 Sunburst](https://developers.openai.com/api/docs/models/gpt-image-2.6-sunburst) · [Gemini 3.8 Flash TTS](https://aistudio.google.com/docs/pricing#gemini-3.8-flash-tts) · [Gemini Nano Banana 3](https://aistudio.google.com/docs/pricing#gemini-nano-banana-3)
+
 Music generation / 音楽生成　[ACE Music](https://acemusic.ai) v1 Flash · [Terms of use / 利用規約](LICENSE-ACE-Music.txt)
 
 ## Two buttons after importing your pages / 原稿を入れたら、ボタンは2つ
