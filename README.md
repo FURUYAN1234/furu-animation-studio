@@ -65,7 +65,7 @@ An Unknown status means the app could not retrieve the information. If the GPU i
 5. Configure both OpenAI and Gemini, then drop in the pages together. Use Free Text for directions such as “Everyone turns around on the last line.” In Manual Create/Edit, drag over the image to select a region or use automatic analysis. / OpenAI と Gemini の両方を登録し、原稿をまとめてドロップします。「自由入力」では「最後のひと言で全員が振り返る」のように指示できます。「手動で作成・編集」では画像をドラッグして範囲を選ぶか、自動解析を使います。
 6. Check speakers and dialogue. Generate key art first if the shot needs it. Use Test This Shot to check acting and audio, then export the whole project. The app reuses generated video and audio when the inputs match. / 話者と台詞を確認し、必要なら原画を先に生成します。「このカットだけ試す」で芝居と音を確認したら、全体を書き出します。生成済みの映像や音声は条件が同じなら再利用されます。
 
-Running `Start.cmd` again reopens a compatible running editor. To switch to a newly extracted release, save your editing data, close the old release's launcher and run `Start.cmd` in the new folder. / `Start.cmd` をもう一度実行すると、互換のある起動済みの編集画面を開きます。新しい配布版に切り替えるときは、編集データを保存し、旧版の起動バッチを終了してから、新しいフォルダーの `Start.cmd` を実行してください。
+`Start.cmd` starts a ready ComfyUI installation in the background and reuses a running ComfyUI session. Environment & API Settings also provides **Start ComfyUI** when it is offline. Running `Start.cmd` again reopens a compatible running editor. To switch to a newly extracted release, save your editing data, close the old release's launcher and run `Start.cmd` in the new folder. / `Start.cmd` は準備済みのComfyUIを背後で起動し、稼働中なら再利用します。停止中は「環境・API設定」の「ComfyUI を起動」からも起動できます。`Start.cmd` の再実行時は、互換のある起動済みの編集画面を開きます。新しい配布版に切り替えるときは、編集データを保存し、旧版の起動バッチを終了してから、新しいフォルダーの `Start.cmd` を実行してください。
 
 ![Set up the production environment / 制作環境のセットアップ](assets/guide/scene-04.jpg)
 

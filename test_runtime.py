@@ -44,6 +44,20 @@ class SetupRuntime(unittest.TestCase):
         self.assertEqual(prep.call_args.args[-2:],(False,20))
         self.assertEqual(len(installer.ace_nodes()),8)
         self.assertFalse(installer.ace_nodes()-installer.required_nodes())
+    def test_start_reuses_live_comfy_before_checking_installation(self):
+        with patch.object(rt,'live_nodes',return_value={'LoadImage','SaveImage'}), \
+             patch.object(rt.subprocess,'Popen') as launch:
+            rt.start(self.home,set(),self.emit,lambda:None)
+        launch.assert_not_called()
+        self.assertEqual(self.log[-1]['stage'],'ComfyUI 接続済み')
+
+    def test_missing_installation_does_not_start_or_create_files(self):
+        with patch.object(rt,'live_nodes',return_value=set()),patch.object(rt.subprocess,'Popen') as launch:
+            rt.start(self.home,set(),self.emit,lambda:None,automatic=True)
+        launch.assert_not_called()
+        self.assertEqual(list(self.home.iterdir()),[])
+        self.assertIn('導入状況',self.log[-1]['stage'])
+
     def test_controls(self):
         p=dict(title='題名',author='作者',finish=dict(creditSide='right',captionSize=52,captionColor='#331100',captionPosition='top',markSide='left',markTime=.5,fadeIn=.5,fadeOut=0,musicGain=9))
         s=self.home.parent/'line.ass';o=options(p)

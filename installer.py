@@ -35,13 +35,7 @@ def required_nodes(legacy=True):
             | (ace_nodes() if legacy else set()) | {v for types in rt.NODES.values() for v in types}
             | {'LoadAudio','MiniMaxH3ImageToVideo','BasicGuider','RandomNoise','SamplerCustomAdvanced','VAEDecode','CreateVideo'})
 def inventory():
-    nodes=set()
-    try:
-        with requests.Session() as s:
-            s.trust_env=False
-            r=s.get('http://127.0.0.1:8188/object_info',timeout=8,allow_redirects=False)
-            if r.status_code==200 and isinstance(r.json(),dict):nodes=set(r.json())
-    except (ValueError,requests.RequestException):pass
+    nodes=rt.live_nodes()
     req=required_nodes(False)
     import hardware
     items=list(map(inspect,CAT))
@@ -122,11 +116,12 @@ def run(group,accepted=False):
         if group=='RequiredFlash':return models('Visual')
         group='StudioVisual'
     if group=='Visual':return models('Visual')
-    if group not in ('Studio','StudioVisual','Runtime','Music','Start'):return models(group)
+    if group in ('Start','AutoStart'):
+        automatic=group=='AutoStart'
+        # A paused model download must not prevent the batch from starting ComfyUI.
+        return rt.start(HOME,required_nodes(False),emit,(lambda:None) if automatic else check,automatic=automatic)
+    if group not in ('Studio','StudioVisual','Runtime','Music'):return models(group)
     view=inventory()
-    if group=='Start':
-        if view['online']:return emit(stage='ComfyUI 接続済み')
-        return rt.start(HOME,required_nodes(False) if not view['runtime']['absent'] else set(),emit,check)
     want=missing_defaults(view['items'],group=='Studio') if group in ('Studio','StudioVisual') else [x for x in view['items'] if x['group']=='ACE'] if group=='Music' else []
     if any(m['status']=='サイズ不一致' for m in want):raise ValueError('サイズの異なる既存モデルを保持しました')
     need=sum(max(0,m['size']-m['partial']) for m in want if m['status']=='未導入')
@@ -136,9 +131,10 @@ def run(group,accepted=False):
     elif group=='Music':models('ACE')
     check()
     required=ace_nodes() if group=='Music' else required_nodes(group=='Studio')
-    if not view['online'] and rt.status(HOME)['managed']:return rt.start(HOME,required,emit,check)
     current=inventory()
-    if not current['online']:return emit(stage='配置済み。既存のComfyUIを起動してください',size=0,count=0)
+    if not current['online']:
+        if current['runtime']['ready']:return rt.start(HOME,required,emit,check)
+        return emit(stage='配置済み。既存のComfyUIを通常の方法で起動してください',size=0,count=0)
     if required-set(current['live']):return emit(stage='配置後に既存のComfyUIの再起動が必要です。不足 '+', '.join(sorted(required-set(current['live']))),size=0,count=0)
     emit(stage='導入・ノード確認済み',size=0,count=0)
 

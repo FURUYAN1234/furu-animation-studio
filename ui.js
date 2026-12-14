@@ -886,12 +886,18 @@ async function settings(){
      b.onclick=async()=>{if(confirm(detail+'　保存先 '+a.folder+'。続けますか？'))await installGroup(key)};
      box.append(b)
    };
-   const note='本体はGitHubの固定版、ライブラリはPyPIから新規専用環境へ、追加ノードは同梱ソースから配置します。既存の本体・同名ノードは置き換えません。Studio管理の本体はPC内で起動します。';
+   const note='本体はGitHubの固定版、ライブラリはPyPIから新規専用環境へ、追加ノードは同梱ソースから配置します。既存の本体・同名ノードは置き換えません。準備済みの本体はPC内で起動します。';
    const bytes=pending.reduce((n,x)=>n+Math.max(0,x.size-x.partial),0);
    if(!r.ready||r.absent.length||pending.length||!a.flash?.ready)add('まとめて導入　ComfyUI・追加ノード・H3・Flash・高画質化','StudioFlash',note+' モデル残り '+fmt(bytes),defaults.some(x=>x.status==='サイズ不一致'));
    if(!r.ready||r.absent.length)add('ComfyUI 本体と追加ノードのみ','Runtime',note);
    if(a.items.some(x=>x.group==='ACE')&&(!r.ready||a.items.some(x=>x.group==='ACE'&&x.status==='未導入')))add('旧作品用　ComfyUI ＋ ACE-Step','Music','ComfyUIとACE-Step 1.5 Turboを準備します。H3は取得しません。モデル '+fmt(a.items.find(x=>x.group==='ACE').size)+'。Studio管理の場合は本体を起動します。',a.items.some(x=>x.group==='ACE'&&x.status==='サイズ不一致'));
-   if(r.ready&&r.managed&&!a.online)add('ComfyUI を起動','Start','このPCの127.0.0.1で起動します。');
+   if(r.ready&&!a.online){
+     const button=document.createElement('button');
+     button.textContent='ComfyUI を起動';
+     button.disabled=state.setup.busy||state.task.busy;
+     button.onclick=()=>installGroup('Start').catch(e=>say(e.message));
+     box.append(button);
+   }
    $('list').append(box)
  }
  if(state.installDefaults&&pending.length&&(!r||r.ready&&!r.absent.length)){
@@ -979,8 +985,8 @@ async function poll(){
  if(t.id){showDownloads(t);displayReport(t);$('result').hidden=false;$('step').textContent=t.error||t.stage+(t.busy?'　'+clock((Date.now()-t.start)/1000):'');$('busy').hidden=!t.busy;
  $('where').textContent=[t.audit,t.busy&&t.job&&t.phase,t.file||t.job].filter(Boolean).join('　');const v=q('video');$('saveThumb').hidden=!t.thumbnail;if(t.thumbnail)$('saveThumb').href=t.thumbnail;
  v.hidden=$('save').hidden=!t.url;if(t.url&&seen!==t.url){if(t.thumbnail)v.poster=t.thumbnail;else v.removeAttribute('poster');v.src=$('save').href=seen=t.url}}
- if(s.stage||s.error){$('meter').hidden=false;$('stage').textContent=s.error||(s.group==='Required'?'不足分の一括導入':s.group)+'　'+s.stage+(s.busy?'　'+clock((Date.now()-s.start)/1000):'');
- $('pause').hidden=!s.busy;$('bar').max=s.size||1;if(s.busy&&!s.size)$('bar').removeAttribute('value');else $('bar').value=s.bytes||0;
+ if(s.stage||s.error){$('meter').hidden=false;$('stage').textContent=s.error||(s.group==='Required'?'不足分の一括導入':['Start','AutoStart'].includes(s.group)?'ComfyUI':s.group)+'　'+s.stage+(s.busy?'　'+clock((Date.now()-s.start)/1000):'');
+ $('pause').hidden=!s.busy||s.group==='AutoStart';$('bar').max=s.size||1;if(s.busy&&!s.size)$('bar').removeAttribute('value');else $('bar').value=s.bytes||0;
  $('stats').textContent=s.size?[s.index+'/'+s.count,Math.floor(100*s.bytes/s.size)+'%',fmt(s.bytes)+' / '+fmt(s.size),s.speed?fmt(s.speed)+'/秒　このファイル 残り約'+clock(s.eta):'',s.busy&&Date.now()-s.updated>10000?'応答待ち':'',s.name].join('　'):'';
  const prev=document.getElementById('overall');if(prev)prev.remove();
  if(s.count>1&&s.total){const info=document.createElement('p');info.id='overall';const cumulative=Math.min(s.total,s.done+(s.bytes||0));info.textContent='全体 '+Math.floor(100*cumulative/s.total)+'%　'+s.index+' / '+s.count+' ファイル　処理済み '+fmt(cumulative)+' / '+fmt(s.total)+'　処理残り '+fmt(Math.max(0,s.total-cumulative));$('bar').before(info)}

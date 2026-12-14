@@ -45,6 +45,13 @@ export async function start(api=local()){
  const key='studio_'+token().slice(0,10),auth=()=>({openai:api.hasKey('openai'),gemini:api.hasKey('gemini')});
  function ready(){if(!auth().gemini||!auth().openai)throw Error('OpenAI と Gemini の両方を接続してください')}
  function idle(){if(task.busy||setup.busy)throw Error('実行中の処理が完了してからお試しください')}
+ function beginSetup(group,license=false){
+  setup={busy:true,stage:'準備中',group,start:Date.now()};
+  const prepare=group==='AutoStart'?Promise.resolve():rm(join(data,'pause'),{force:true});
+  prepare.then(()=>run(['installer.py',group],{license},x=>Object.assign(setup,x,{updated:Date.now()})))
+    .catch(e=>setup.error=e.message).finally(()=>setup.busy=false);
+  return setup;
+ }
  let exportTitle='',saving=false
  async function persist(items){
   if(saving)throw Error('保存中です')
@@ -127,12 +134,10 @@ export async function start(api=local()){
     case 'clear':idle();api.clear?.();return auth();
     case 'sample':return {...JSON.parse(await readFile(join(root,'sample.json'),'utf8')),image:'data:image/png;base64,'+(await readFile(join(root,'sample.png'))).toString('base64')};
     case 'inspect':return run(['installer.py','inspect']);
-    case 'pause':if(setup.busy)await writeFile(join(data,'pause'),'');return {};
+    case 'pause':if(setup.busy&&setup.group!=='AutoStart')await writeFile(join(data,'pause'),'');return {};
     case 'install':{
       idle();if(p.group?.includes('Flash')&&p.license!==true)throw Error('Flash利用規約の確認が必要です');if(!['Flash','FlashUpdate','StudioFlash','RequiredFlash','Visual','Studio','Runtime','Music','Start','Required','H3','ACE','Blender','AnimeSharpV2'].includes(p.group)||p.confirm!==true)throw Error('取得するモデルを確認してください');
-      setup={busy:true,stage:'準備中',group:p.group,start:Date.now()};
-      try{await rm(join(data,'pause'),{force:true})}catch(e){setup.busy=false;throw e}
-      run(['installer.py',p.group],{license:p.license===true},x=>Object.assign(setup,x,{updated:Date.now()})).catch(e=>setup.error=e.message).finally(()=>setup.busy=false);return setup}
+      return beginSetup(p.group,p.license===true)}
     case 'plan':{
      idle();ready();image(p);
      task.busy=true;
@@ -217,7 +222,7 @@ export async function start(api=local()){
  });
  await new Promise((ok,bad)=>http.once('error',bad).listen(api.source?0:studioPort(),loopback,ok));
  origin='http://'+loopback+':'+http.address().port;
- return {origin,issue(){grant=token();valid=Date.now()+60000;return {action:origin+'/activate',grant}},revoke(){grant=null;cookie=token()},close(){api.clear?.();http.close()},op,getDraft:()=>plan,propose:x=>review=x};
+ return {origin,startComfy(){return beginSetup('AutoStart')},issue(){grant=token();valid=Date.now()+60000;return {action:origin+'/activate',grant}},revoke(){grant=null;cookie=token()},close(){api.clear?.();http.close()},op,getDraft:()=>plan,propose:x=>review=x};
 }
 async function runningStudio(){
  const port=studioPort();
@@ -262,6 +267,7 @@ async function reuseStudio(){
    console.log('[Studio] 編集中の v'+existing.version+' を表示します。v'+existing.localVersion+' へ切り替えるときは編集を保存し、旧版の起動バッチを終了してから開き直してください。');
  }
  openStudio(existing.origin);
+ if(process.argv.includes('--start-comfy'))await run(['installer.py','AutoStart']).then(x=>console.log('[Studio] '+x.stage),error=>console.error('[Studio] '+error.message));
  return true;
 }
 
@@ -282,7 +288,10 @@ async function main(){
    console.error(studio.origin);
    const {serve}=await import('./mcp.mjs');
    serve(studio);
- }else if(open)openStudio(studio.origin);
+ }else if(open){
+   if(process.argv.includes('--start-comfy'))studio.startComfy();
+   openStudio(studio.origin);
+ }
  else console.log(studio.origin);
 }
 if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.url){

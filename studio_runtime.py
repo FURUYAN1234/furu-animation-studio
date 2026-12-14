@@ -153,30 +153,61 @@ def prepare(home,emit,check,view,with_nodes=True,model_bytes=0):
         (home/'models').mkdir(exist_ok=True)
         emit(stage='4/4　ComfyUI 配置済み'+('・追加ノードを確認しました' if with_nodes else '・ACE-Step用'))
 
-def start(home,required,emit,check,port=8188):
-    if not status(home)['managed'] or not status(home)['ready']:raise ValueError('既存のComfyUIは通常の方法で起動してください')
+def live_nodes(port=8188,timeout=4):
+    try:
+        with requests.Session() as session:
+            session.trust_env=False
+            response=session.get(f'http://127.0.0.1:{port}/object_info',allow_redirects=False,timeout=timeout)
+            if response.status_code==200:
+                nodes=response.json()
+                if isinstance(nodes,dict) and {'LoadImage','SaveImage'}<=nodes.keys():return set(nodes)
+    except (ValueError,requests.RequestException):pass
+    return set()
+
+
+def start(home,required,emit,check,port=8188,automatic=False):
     import socket
-    with socket.socket() as s:
-        if s.connect_ex(('127.0.0.1',port))==0:raise ValueError('8188 番は使用中です。既存の処理を維持します。')
-    with (home/'studio-start.log').open('ab') as log:
-        p=subprocess.Popen([str(home/'.venv/bin/python'),'main.py','--listen','127.0.0.1','--port',str(port),'--disable-auto-launch'],
-                           cwd=home,stdin=subprocess.DEVNULL,stdout=log,stderr=log,start_new_session=True)
-    for wait in range(180):
+    def connected(nodes,stage):
+        missing=required-nodes
+        if missing:stage+='。不足ノード '+', '.join(sorted(missing))
+        emit(stage=stage,size=0,count=0)
+
+    nodes=live_nodes(port)
+    if nodes:
+        return connected(nodes,'ComfyUI 接続済み')
+    if not status(home)['ready']:
+        message='ComfyUI を起動できる環境がありません。環境・API設定で導入状況を確認してください。'
+        if automatic:return emit(stage=message,size=0,count=0)
+        raise ValueError(message)
+
+    # Both launchers and the settings panel share the same lock and recheck the listener.
+    with (Path.home()/f'.comfyui-{port}.studio-start.lock').open('a') as lock:
+        fcntl.flock(lock,fcntl.LOCK_EX)
         check()
-        if p.poll() is not None:break
-        if wait%3==0:emit(stage=f'ComfyUI 起動確認中 {wait}秒',size=0,count=0)
-        try:
-            with requests.Session() as s:
-                s.trust_env=False
-                r=s.get(f'http://127.0.0.1:{port}/object_info',allow_redirects=False,timeout=4)
-                if r.status_code==200:
-                    missing=required-set(r.json())
-                    if missing:raise RuntimeError('起動後の不足ノード '+', '.join(sorted(missing)))
-                    emit(stage='ComfyUI 起動・ノード確認済み',size=0,count=0)
-                    return p
-        except requests.RequestException:pass
-        time.sleep(1)
-    raise ValueError('起動を確認できません。ComfyUI の studio-start.log を確認してください')
+        nodes=live_nodes(port)
+        if nodes:
+            return connected(nodes,'ComfyUI 接続済み')
+        with socket.socket() as sock:
+            sock.settimeout(2)
+            if sock.connect_ex(('127.0.0.1',port))==0:
+                raise ValueError(f'{port} 番は使用中です。現在の処理を維持しました。')
+        with (home/'studio-start.log').open('ab') as log:
+            proc=subprocess.Popen([str(home/'.venv/bin/python'),'main.py','--listen','127.0.0.1',
+                                   '--port',str(port),'--disable-auto-launch'],cwd=home,
+                                  stdin=subprocess.DEVNULL,stdout=log,stderr=log,start_new_session=True)
+        began=time.monotonic()
+        next_progress=0
+        while (elapsed:=time.monotonic()-began)<180:
+            check()
+            if proc.poll() is not None:break
+            if elapsed>=next_progress:
+                emit(stage=f'ComfyUI 起動確認中 {int(elapsed)}秒',size=0,count=0)
+                next_progress=elapsed+3
+            nodes=live_nodes(port)
+            if nodes:
+                return connected(nodes,'ComfyUI 起動・接続済み')
+            time.sleep(1)
+        raise ValueError('起動を確認できません。ComfyUI の studio-start.log を確認してください')
 
 def maintain(home,emit,check):
     """Refresh only the pinned, owned runtime. Preserve external installations."""
