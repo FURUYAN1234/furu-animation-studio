@@ -33,6 +33,8 @@ Music generation / 音楽生成　[ACE Music](https://acemusic.ai) v1 Flash · [
 
 Select a shot to choose an option or type your own direction. For example, change a character's voice across all shots, then extend the pause on their final line. Regenerate Storyboard replaces edited shots, so save the editable project first if you want to keep your work. If the app cannot read the title or author, it leaves that field hidden. Enable its checkbox to enter it manually. / カットを選ぶと、候補からの選択や自由入力で変更できます。例として、同じ登場人物の声をまとめて変更し、最後の一言だけ間を少し延ばせます。「シナリオを作り直す」は編集済みカットを置き換えるため、今の状態を残すときは先に編集データを保存します。題名や著者名が読み取れなければ非表示で進みます。チェックを入れると手入力できます。
 
+In Category mode, choose Trailer / Promo to emphasize highlights, Character Introduction to reveal a character through expression and dialogue, or Narrated Explainer to distinguish narration already present in the source from character speech. Each format uses the supplied manga pages. / 「カテゴリ指定」では、見せ場を強調する「予告編・作品PV」、表情や台詞から人物を伝える「キャラクター紹介」、原稿の語りと会話を聞き分けられる「ナレーション付き解説」を選べます。どの構成も読み込んだ漫画原稿を使います。
+
 ![Generate a storyboard in Automatic mode / おまかせでシナリオを作成する](assets/guide/scene-08.jpg)
 
 ![Review the lines and direction for each shot / カットごとに台詞や演出を見直す](assets/guide/scene-10.jpg)

@@ -10,6 +10,16 @@ export function pageNumber(name){
 export function coverName(name){
  return /(?:^|[ ._・　-])(?:表紙|扉絵?|front[ _-]?cover|cover|title[ _-]?page)(?=$|[ ._・　-])/iu.test(name.normalize('NFKC').replace(/\.[^.]+$/,''))
 }
+const categoryBriefs={
+ '予告編・作品PV':'冒頭に作品の雰囲気が伝わる画を置き、見せ場で画角や間を変えて興味をつなぐ。結末やオチを先に説明するカットは加えない。原稿の読順と台詞を維持し、発売日や宣伝文句を創作しない。',
+ 'キャラクター紹介':'原稿と設定画に登場する人物から主役を決める。表情、仕草、台詞で個性が分かるカットを優先し、外見・声・衣装を統一する。原稿にない名前、プロフィール、関係性を作らない。',
+ 'ナレーション付き解説':'原稿にある要点を、場面の説明と登場人物の台詞に分けて伝える。原稿で語りが示される箇所のナレーションは画面外の声として扱い、話者の口を動かさない。資料にない事実や数字を加えず、元の話者と台詞を維持する。'
+};
+export function categoryDirection(genre,format){
+ const label=[genre,format].join('、');
+ const brief=Object.hasOwn(categoryBriefs,format)?categoryBriefs[format]:'';
+ return brief?label+'。'+brief:label;
+}
 export function ordered(items){
  const front=items.filter(x=>coverName(x.name))
  const story=items.filter(x=>!coverName(x.name))
@@ -617,7 +627,7 @@ $('method').onchange=()=>{mode();showAssets();changed()};
 for(const k of ['genre','format','pace'])$(k).onchange=()=>changed()
 function instructions(){
  const m=$('method').value
- const text=m==='text'?$('note').value:m==='category'?[$('genre').value,$('format').value].join('、'):''
+ const text=m==='text'?$('note').value:m==='category'?categoryDirection($('genre').value,$('format').value):''
  return [pagePrompt({pages,pageOrder,fixedOrder,height:img.naturalHeight}),text,m==='auto'||m==='manual'?'物語に合わせて尺とカット数を選ぶ。':$('pace').value==='full'?'丁寧に反応も描く。':'短くテンポよく。全台詞は維持。',castPrompt].join(' ')
 }
 function scenePage(s){
