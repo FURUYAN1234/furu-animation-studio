@@ -6,7 +6,7 @@ A project holds one to 24 pages and up to 24 shots. Each shot connects visual re
 
 ## Production modes and time references
 
-Manga animation times cuts from speech and pauses. OP / MV locks the timeline to an imported track, assigns whole frames at 24 fps, retimes each selected source range and draws lyrics at track timestamps. A difference of more than one frame requires the edit to be corrected before export. Trailer / Promo builds a narrated hook, two motion shots, a brief editorial transition and a final card with the work's credits. The voice check uses the new narration. Visual identity checks apply to the motion shots.
+Manga animation times cuts from speech and pauses. OP / MV locks the timeline to an imported track, assigns whole frames at 24 fps, retimes each selected source range and draws lyrics at track timestamps. Opening, ending or both title cues run for up to 72 frames each, shortened to one third of a short track. They share the final lyric pass after concatenation, so a cut cannot restart the title or extend the music. Legacy projects retain their per-cut lettering. A difference of more than one frame requires the edit to be corrected before export. Trailer / Promo combines three to five motion shots with an opening hook, a spoken escalation and a work-specific payoff. It layers designed words and an optional transparent PNG logo over moving frames. OP / MV supports per-cut alpha WebM and creates a new master track from a musical brief and optional lyrics.
 
 ## Data flow
 

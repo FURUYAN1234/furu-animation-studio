@@ -1,5 +1,5 @@
 import {saveOutputs,selection} from './downloads.mjs'
-import {inspect,retake,improved} from './review.mjs'
+import {inspect,inspectMv,retake,improved} from './review.mjs'
 import {normalizeChecks} from './ui.js'
 import {copyFile} from 'node:fs/promises'
 import {keyArt,pick,imageModels} from './art.mjs';
@@ -7,7 +7,7 @@ import {createServer} from 'node:http';
 import {createReadStream,createWriteStream,existsSync} from 'node:fs';
 import {Transform} from 'node:stream';
 import {pipeline} from 'node:stream/promises';
-import {mvProject} from './mv-plan.mjs';
+import {mvCaptionMode,mvProject} from './mv-plan.mjs';
 import {readFile,writeFile,mkdir,rm,stat,rename} from 'node:fs/promises';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {join,resolve} from 'node:path';
@@ -26,7 +26,7 @@ const mvAssets=join(data,'mv-assets');
 const mediaId=/^[a-f0-9-]{36}$/;
 async function uploadMv(req){
  const role=req.headers['x-studio-media'];
- if(!['audio','video'].includes(role))throw Error('曲または映像クリップを指定してください');
+ if(!['audio','video','graphic'].includes(role))throw Error('曲または映像クリップを指定してください');
  await mkdir(mvAssets,{recursive:true});
  const id=randomUUID(),temp=join(mvAssets,id+'.part');
  let bytes=0;
@@ -146,8 +146,6 @@ export async function start(api=local(),{stdio=false}={}){
    task.thumbnail='/thumbnail/'+id;
    const done=task.stage
    exportTitle=p.title||'FURU Animation'
-   task.stage='ダウンロードに保存中'
-   await persist(selection(p.downloads))
    try{
      task.stage='完成動画を再検査中'
      task.checks=await inspect(run,folder,id,script)
@@ -171,7 +169,11 @@ export async function start(api=local(),{stdio=false}={}){
    }catch{
      if(task.retake)task.retake.status='failed'
      else task.checks={partial:true,failed:true,rows:[]}
-   }finally{task.stage=done}
+   }
+   task.stage='ダウンロードに保存中'
+   await persist(selection(p.downloads))
+   const hasIssues=task.checks?.events?.length||task.checks?.rows?.some(row=>Object.values(row.results).includes('issue'));
+   task.stage=done+(hasIssues||task.checks?.partial||task.checks?.failed?' • 内容を確認してください':'');
 
  }
  async function op(route,p){
@@ -235,20 +237,53 @@ export async function start(api=local(),{stdio=false}={}){
        await run(['mv_worker.py','clip',id],{seconds,motion},x=>Object.assign(current,x));
       })().catch(e=>current.error=e.message).finally(()=>current.busy=false);
       return task}
+    case 'mv-score':{
+      idle();
+      const {brief,seconds,bpm,kind,lyrics=''}=p;
+      if(typeof brief!=='string'||!brief.trim()||brief.length>1000||
+        !Number.isInteger(seconds)||seconds<10||seconds>180||
+        !Number.isInteger(bpm)||bpm<50||bpm>220||!['instrumental','vocal'].includes(kind)||
+        typeof lyrics!=='string'||lyrics.length>2000||(kind==='vocal'&&!lyrics.trim()))
+       throw Error('曲の方向性、10〜180秒、50〜220 BPM、歌入りの場合は歌詞を確認してください');
+      const id=randomUUID();
+      task={id,stage:'ACE Music • 曲を準備中',busy:true,start:Date.now()};
+      const current=task;
+      run(['mv_worker.py','score',id],{brief,seconds,bpm,kind,lyrics},x=>Object.assign(current,x))
+        .catch(e=>current.error=e.message).finally(()=>current.busy=false);
+      return task}
     case 'mv-render':{
       idle();const project=mvProject(p);
+      // Read the generated song's own metadata, so direct clients get the same check as the UI.
+      const song=await readFile(join(mvAssets,project.song+'.score.json'),'utf8').then(JSON.parse).catch(error=>{
+        if(error.code!=='ENOENT')throw error;
+        return null;
+      });
+      project.captionStatus=mvCaptionMode(project.captionMode,project.lyrics,song?.kind,true);
+      project.songKind=song?.kind??'unknown';
+      idle();
       const id=randomUUID(),folder=join(data,id);
       task={id,stage:'OP／MV • 曲とカットを照合中',busy:true,start:Date.now(),cutLabels:project.cuts.map(c=>c.label)};
       const current=task;
       (async()=>{
        const videos=new Set(project.cuts.flatMap(c=>[c.asset,...c.layers.map(layer=>layer.asset)]));
-       for(const [asset,role] of [[project.song,'audio'],...[...videos].map(asset=>[asset,'video'])]){
+       const graphics=new Set(project.cuts.map(c=>c.graphic).filter(Boolean));
+       for(const [asset,role] of [[project.song,'audio'],...[...videos].map(asset=>[asset,'video']),
+                                  ...[...graphics].map(asset=>[asset,'graphic'])]){
         if(!mediaId.test(asset)||!(await stat(join(mvAssets,asset+'.'+role)).catch(()=>null))?.isFile())
          throw Error('OP／MVの素材を取り込み直してください');
        }
        await mkdir(folder);await writeFile(join(folder,'mv.json'),JSON.stringify(project));
        await run(['mv_worker.py','render',id],project,x=>Object.assign(current,x));
        current.url='/movie/'+id;current.thumbnail='/thumbnail/'+id;
+       current.stage='OP／MV • 完成映像を再検査中';
+       try{
+        current.checks=await inspectMv(run,folder,id,project,(cut,total)=>{
+          current.stage='OP／MV • 連続性を確認 '+cut+' / '+total;
+        });
+       }catch{current.checks={mv:true,failed:true};}
+       const flags=current.checks?.events?.length||current.checks.track==='issue'||
+        current.checks?.rows?.some(row=>Object.values(row.results).includes('issue'));
+       current.stage='OP／MV 書き出し完了'+(current.checks.failed||current.checks.partial||flags?' • 内容を確認してください':'');
       })().catch(e=>current.error=e.message).finally(()=>current.busy=false);
       return task}
     case 'retry-save':{
@@ -309,6 +344,12 @@ export async function start(api=local(),{stdio=false}={}){
     const types={'/LICENSE-ACE-Music.txt':['LICENSE-ACE-Music.txt','text/plain; charset=utf-8'],'/':['studio.html','text/html; charset=utf-8'],'/ui.css':['ui.css','text/css'],'/ui.js':['ui.js','text/javascript'],'/mv-ui.js':['mv-ui.js','text/javascript'],'/mv-plan.mjs':['mv-plan.mjs','text/javascript'],'/manual.pdf':['manual.pdf','application/pdf']};
     if(Object.hasOwn(types,route)){
      const [f,t]=types[route];const b=await readFile(join(root,f));res.writeHead(200,{'Content-Type':t});return res.end(b)
+    }
+    if(/^\/mv-audio\/[a-f0-9-]{36}$/.test(route)){
+     const file=join(mvAssets,route.slice(10)+'.audio');
+     const {size}=await stat(file);
+     res.writeHead(200,{'Content-Type':'audio/wav','Content-Length':size});
+     return createReadStream(file).pipe(res);
     }
     if(/^\/thumbnail\/[a-f0-9-]{36}$/.test(route)){
      const b=await readFile(join(data,route.slice(11),'thumbnail.png'));

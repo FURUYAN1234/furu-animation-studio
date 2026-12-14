@@ -128,7 +128,7 @@ def movie(p,d):
         if scale:g['2']['inputs']['keyscale']=scale
         bgm=render(k,g)
     parts=[];warnings=[];sources=[]
-    preview=any(s.get('pvCard') for s in shots)
+    preview=any(s.get('pvCard') or s.get('pvOverlay') for s in shots)
     for i,s in enumerate(shots):
         report(stage=f'H3 • カット {i+1} / {len(shots)}',job='')
         wav=CACHE/(s['audio']+'.wav') if s.get('audio') else None
@@ -145,11 +145,7 @@ def movie(p,d):
         frames,offset=timing(s,voice)
         t=frames/24
         if s.get('pvCard'):
-            report(stage=f'予告カード • {i+1} / {len(shots)}',job='')
-            card=d/f'graphic-{i}.mp4'
-            ff('-f','lavfi','-i','color=c=0x101925:s=1280x720:r=24','-t',t,'-an',
-               '-c:v','libx264','-threads',1,card)
-            sources.append((s,wav,voice,t,card,offset))
+            sources.append((s,wav,voice,t,None,offset))
             continue
         sync=bool(wav and s.get('keyframe') and s.get('speechMode','drive')=='drive')
         action=not sync and s.get('animation')=='action' and s.get('keyframe')
@@ -171,22 +167,28 @@ def movie(p,d):
             warnings.append(str(i+1))
             report(audit='要確認 • H3 自動検査で合格を確認できないカット '+', '.join(warnings))
         sources.append((s,wav,voice,t,moviefile,offset))
+    if preview:
+        footage=[source[4] for source in sources if source[4] is not None]
+        if not footage:raise ValueError('予告編に背景として使う動きのある映像が必要です')
+        sources=[(s,wav,voice,t,moviefile or footage[min(1,len(footage)-1) if s.get('pvCard')=='bridge' else 0],offset)
+                 for s,wav,voice,t,moviefile,offset in sources]
     total=sum(x[3] for x in sources)
     starts=[round(sum(x[3] for x in sources[:i]),5) for i in range(len(sources))]
     (d/'timeline.json').write_text(json.dumps([dict(shot=i+1,start=starts[i],seconds=t,voiceStart=offset,voiceLength=voice,source=moviefile.name) for i,(s,wav,voice,t,moviefile,offset) in enumerate(sources)],indent=2))
     for i,(s,wav,voice,t,moviefile,offset) in enumerate(sources):
-        if not s.get('pvCard'):
-            if hd:moviefile=enhanced(moviefile,f'{i+1}/{len(shots)}')
-            if p.get('stabilize',hd):moviefile=stabilized(moviefile,f'{i+1}/{len(shots)}')
+        if hd:moviefile=enhanced(moviefile,f'{i+1}/{len(shots)}')
+        if p.get('stabilize',hd):moviefile=stabilized(moviefile,f'{i+1}/{len(shots)}')
         report(stage=f'合成 • {i+1}/{len(shots)}',job='')
         part=d/f'cut{i}.mp4'
         filt=f'setpts={max(1,t/duration(moviefile))}*PTS,fps=24,scale={W}:{H}:force_original_aspect_ratio=increase:flags=lanczos,crop={W}:{H},setsar=1'
+        if s.get('pvCard')=='end' or s.get('pvOverlay',{}).get('role')=='end':
+            filt+=',eq=brightness=-0.11:saturation=0.79,vignette=PI/4'
         ass=d/f'line{i}.ass'
         line=s['line'] if p.get('subtitles',True) else ''
         subtitle(ass,line,max(0,offset-o['captionLead']),min(t,voice+offset+o['captionTail']) if voice else t-.12,o)
         marks(ass,{**p,'showTitle':False,'showAuthor':False} if preview else p,starts[i],t,total)
         from credits import message,cover,preview_card
-        if s.get('pvCard'):preview_card(ass,s,p,t,timestamp)
+        if s.get('pvCard') or s.get('pvOverlay'):preview_card(ass,s,p,t,timestamp)
         else:message(ass,s,t,starts[i],timestamp)
         if i==min(len(shots),max(1,p.get('thumbnailCut',1)))-1:
             cover(d,p,moviefile,ff,subtitle,ROOT,W,H)
@@ -200,10 +202,28 @@ def movie(p,d):
             wav,volume,delay=mixfile,1,0
         filt+=',ass='+str(ass.relative_to(ROOT))
         aux=['-i',wav] if wav else ['-f','lavfi','-i','anullsrc=r=48000:cl=stereo']
-        extra=[];layers=[];stream='scene'
+        extra=[];layers=[];stream='scene';next_input=2
         if s.get('overlay') and s.get('keyframe'):
             extra+=['-i',CACHE/'art'/(s['keyframe']+'.overlay.png')]
             layers+=[f'[2:v]scale={W}:{H}[fg]','[scene][fg]overlay=0:0[occluded]'];stream='occluded'
+            next_input+=1
+        if preview:
+            import base64
+            graphics=[]
+            if s.get('pvLogoImage') and p.get('showTitle',True):
+                graphics.append(('logo',s['pvLogoImage'],f'scale={round(W*.86)}:-2','x=(W-w)/2:y=(H-h)/2+H*.09',.36))
+            if s.get('pvLetteringImage'):
+                graphics.append(('lettering',s['pvLetteringImage'],f'scale={W}:{H}','0:0',.17))
+            for name,art,size,position,delay in graphics:
+                if not isinstance(art,str) or len(art)>2_800_000 or not re.fullmatch(r'data:image/png;base64,[A-Za-z0-9+/=]+',art):
+                    raise ValueError('予告編の文字素材は2 MB以内の透過PNGを指定してください')
+                file=d/f'pv-{name}-{i}.png'
+                file.write_bytes(base64.b64decode(art.split(',',1)[1],validate=True))
+                extra+=['-loop',1,'-framerate',24,'-i',file]
+                layers+=[f"[{next_input}:v]{size},format=rgba,fade=t=in:st={delay}:d=0.19:alpha=1[{name}art]",
+                         f"[{stream}][{name}art]overlay={position}[{name}over]"]
+                stream=name+'over'
+                next_input+=1
         if i==0 and not preview and p.get('blender') and p.get('showTitle',True):
             from installer import blender
             if not blender() or not str(p.get('title','')).strip():raise ValueError('Blenderとタイトルを確認してください')

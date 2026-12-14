@@ -121,3 +121,14 @@
 .mv-composition{grid-column:1/-1;margin:0}
 .mv-composition summary{padding:5px 7px}
 .mv-composition .fields{gap:8px}
+
+#pvLogoField{display:block;margin-top:8px}
+#pvLogoStatus{color:#40574e}
+#pvOverlayControls{grid-template-columns:repeat(2,minmax(0,1fr))}
+#pvOverlayControls .pv-lettering{grid-column:1/-1}
+#pvLetteringRemove{justify-self:start}
+#mvScoreFields{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:440px){
+ #mvScoreFields{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #mvScoreFields label:last-child{grid-column:1/-1}
+}

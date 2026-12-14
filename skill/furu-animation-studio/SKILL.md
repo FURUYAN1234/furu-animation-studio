@@ -10,8 +10,8 @@ For an already running editor, start the local stdio client with Node 22 or newe
 Choose the production mode in Studio before preparing a project.
 
 - **Manga animation** follows reading order, speakers and dialogue. The steps below describe this workflow.
-- **OP / MV** uses the selected song as the time reference. In the OP / MV editor, import the track and authorized video files or start H3 from a still. Edit cut lengths against the song, then add optional timed SRT lyrics, titles and split-screen layouts. Verify the completed duration, the cut changes near musical cues and that the imported song is the track heard in the export. Conduct OP / MV editing and export in Studio.
-- **Trailer / Promo** picks highlights to create curiosity. Use an original spoken hook, a new visual cut that fits the work, a music build and a final title/byline card. Check the actual credits, music under the narration and the movement in the highlight shots. Keep any release details tied to supplied information. Use the Trailer / Promo selection for studio_plan and review the five beats in the editor.
+- **OP / MV** uses the selected song as the time reference. In the OP / MV editor, import the track and authorized video files or start H3 from a still. Edit cut lengths against the song and time the default lyric captions to the actual vocal. Choose opening only, ending only or both in 作品名の表示 as part of the song's direction. Keep per-cut lettering and split screens independent. Verify the completed duration, the cut changes near musical cues and that the imported song is the track heard in the export. Conduct OP / MV editing and export in Studio.
+- **Trailer / Promo** builds three to five new motion shots around a story-specific hook, escalation and unresolved final image. Plan distinct compositions and visible actions from the character references. Lay out the copy and optional transparent logo on the footage. Write an original signoff that fits the work and the available information. Check that the narration continues through moving imagery, the lettering avoids faces and important motion, the sound supports the spoken lines, and the exact authorship appears.
 
 For a casual request such as 「この漫画をテンポよくアニメにして」, use the loaded pages as one story. Do not ask for a shot list or detailed settings. Supply the short direction as the optional brief in studio_plan, with confirmed=true only for authorized API use. Infer pacing, cast, timing, staging and soundtrack from the pages. Show the scenario in chat before media generation. Use the scenario returned by studio_plan or studio_propose to explain the opening, story beats, speakers and key lines, ending, duration estimate, action and score. For a silent cover use its title and author once, and retain any story content on a title page. Check the actual reading order across spreads and vertical strips. Select instrumentation, tempo and quiet passages from the story and protect dialogue. Confirm the scenario and overlay choices with the user, respecting prior approvals. The final video watermark is independent of the two optional thumbnail lines. When using action shots describe the visible change in pose or environment and the result. Do not count camera moves over a still as character animation. Check that the accepted draft matches the proposal with studio_storyboard. Never render a stale or pending draft. When the request is for a plan only, stop at the editable proposal.
 
@@ -42,6 +42,18 @@ Use [ACE Music](https://acemusic.ai) v1 Flash for new projects. Check studio_env
 Keep checks and repair on by default. Inspect the exported clip against its references at normal speed. Check identity, duplicates, hair shape and color separately, glasses, clothing, props, background, face and limbs. Verify speaker and selected voice, repeated or missing lines, and subtitle timing. The local vision endpoint uses studio-vision on port 1235. Read studio_status and inspect task.checks, including unknown items. Audio matching uses generated speech and the mixed track. Captions use timing data. These checks cannot prove voice identity or the readability of every frame.
 
 Ignore inconsequential variation. For a persistent, conspicuous visual issue the app can render one local alternative for one shot. Compare task.retake with the original, keep both, and check motion and sound before selecting a version. Do not start a loop or spend extra API credits based on uncertainty.
+
+## OP／MVと予告編の演出・検査
+
+- MVの題字を出す位置は演出の一部。指定があれば優先し、指定がなければ曲の入り、最初の見せ場、歌い終わりと余韻を聴いて「作品名の表示」を選ぶ。冒頭で世界観を示すならオープニングのみ、映像を先に見せて最後に題名の意味を残すならエンディングのみ、冒頭の印象を最後に呼び戻すなら両方。選んだ理由と表示区間を構成に記す。専用の透過ロゴや手描きの題字で同じ演出を作る場合は自動表示を切り、意図した区間に配置する。試写では選んだ側で読めるか、選ばなかった側に出ていないか、顔・動き・歌詞・別のロゴと重ならないかを確認する。
+
+- 題材と演出の指定があれば従う。方向性の指定がないときは、各作品の人物・場所・被写体・素材の雰囲気から主題を決める。原稿が漫画であることだけを理由に、漫画制作や紙を題材にしない。たとえば料理素材では調理の手つき、風景素材では光や移動を使って流れを作る。
+- 原画で配役、髪型、服装、小物の初期状態を確認する。動作は誰が何をどう変えるかを一つのカットで追えるようにし、動かす物が最初から必要なら原画に入れる。「このカットで守る条件」には同じ状態を保つ物、意図した変化、人物の特徴を記録する。
+- 漫画アニメ化・予告編／作品PV・OP／MVそれぞれで、人物の取り違えや分身・消失、髪型、髪色、眼鏡、服装、小物、背景、顔や手足、話者と声、台詞や歌唱の重複・抜け、字幕と音声のタイミングを確かめる。無関係な項目を対象外とし、分からないものは保留として実映像で確認する。衣装や髪が隠れた一時的な画角差と、設定との明白な不一致を見分ける。
+- **構成 → 生成カット → 書き出し → 渡す画面**の順に点検する。カットごとに人物の配置、持ち物の位置や状態、意図した変化、残す動きを先に決める。生成後は全カットを通常速度で見て、先頭と最終フレーム、その前後、重要な動作が始まる・終わる箇所をコマ送りする。予定にない人物・物の出現、消失、すり替わりは再確認する。急変の自動候補がゼロでも、画面の一部に起きる変化は実映像で判定する。
+- 書き出しでは同じ箇所の素材と完成映像を見比べ、素材の実寸と拡大・切り抜きの有無も確認する。意図した被写界深度やブラーは主役の輪郭と動きで判断する。特定カットだけに目立つぼけ、圧縮劣化、字幕のにじみは原因を切り分けて直す。フルHDのコンテナ寸法だけで画質を合格にしない。渡すリンクを実際に開き、映像と時刻の進行、音声、シーク、通常・狭幅での表示を確認する。
+- 字幕は初期状態でオン。歌入りのOP／MVでは最終音源の実際の発声に歌詞を合わせる。イントロ、間奏、歌い終わりと各行の切り替えを確認し、歌い出し前の表示を防ぐ。文字起こしや拍から得る時刻は候補として扱い、聞き分けられる音声、必要なら歌声トラックと照合する。書き出した動画の音と表示で再度確かめる。インスト曲や、利用者が明示した字幕なしの場合は対象外。
+- カットバックや効果は曲のフレーズとアクセントに合わせて選び、動作や字幕が読める時間を取る。書き出しの尺に加え、通常速度の再生で動きと曲の関係を確認する。各段階の結果、保留箇所、直したカットと再確認を記録し、修正後は前後のつながりも確認する。一から作る指定がある場合は、再利用できる参考資料の範囲を先に決め、書き出しが採用済みの新規カットと新規音源だけを参照することを照合する。
 
 ## Saving a finished movie
 

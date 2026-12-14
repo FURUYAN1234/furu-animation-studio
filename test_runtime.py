@@ -1,11 +1,13 @@
 from pathlib import Path
 import io,tempfile,unittest,zipfile,hashlib
+import numpy as np
 from unittest.mock import patch
 import studio_runtime as rt, installer, worker
 from skill_archive import production_skill_zip,SKILLS,FILES
 from finish import options,mix
 from graphs import score
 from credits import preview_card
+from frame_audit import visual_events
 
 class SetupRuntime(unittest.TestCase):
     def setUp(self):
@@ -65,12 +67,27 @@ class SetupRuntime(unittest.TestCase):
             self.assertEqual(archive.namelist(),list(FILES))
             for name in FILES:self.assertEqual(archive.read(name),(SKILLS/name).read_bytes())
 
+    def test_local_persistent_change_is_flagged_inside_a_cut(self):
+        frames = np.full((24, 54, 96), 55, dtype=np.uint8)
+        frames[14:, :18, :24] = 150
+        self.assertEqual([(event['kind'], event['frame']) for event in visual_events(frames, [0, 24])],
+                         [('localChange', 14)])
+        self.assertEqual(visual_events(frames, [0, 14, 24]), [])
+
+    def test_gradual_local_change_does_not_trigger_jump_warning(self):
+        frames = np.full((24, 54, 96), 55, dtype=np.uint8)
+        for index, frame in enumerate(frames):
+            frame[:18, :24] = 55 + index * 4
+        self.assertEqual(visual_events(frames, [0, 24]), [])
+
     def test_trailer_end_graphic_keeps_approved_title_and_author(self):
         out = self.home.parent/'pv.ass'
         worker.subtitle(out,'',0,2)
-        preview_card(out,{'pvCard':'end'},dict(title='街が、声を覚える。',author='作・FURU'),2,worker.timestamp)
+        preview_card(out,{'pvOverlay':{'role':'end','treatment':'noir'},'screenText':'名前を呼ばないで'},dict(title='街が、声を覚える。',author='作・FURU'),2,worker.timestamp)
         text = out.read_text()
-        for word in ('次回','街が、声を覚える。','作・FURU',r'\move(',r'\fad('):
+        self.assertNotIn('次回',text)
+        self.assertNotIn('\\nDialogue:',text.split('[Events]',1)[0])
+        for word in ('名前を呼ばないで','街が、声を覚える。','作・FURU',r'\move(',r'\fad('):
             self.assertIn(word,text)
 
     def test_controls(self):

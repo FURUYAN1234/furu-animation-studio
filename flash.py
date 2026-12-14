@@ -110,13 +110,22 @@ def score(cache,music,o,scale,emit):
     base=Path(cfg['folder'])
     length=int(o['musicLength'])
     if not 1<=length<=600:raise ValueError('Flashの長さが範囲外です')
-    prompt=f"Instrumental cinematic underscore, no vocals, {music}, {o['bpm']} BPM, {scale or ''}"
-    key=hashlib.sha256(json.dumps(['flash-v1',cfg['version'],length,o['musicSeed'],prompt]).encode()).hexdigest()
+    prefix='Music track' if o.get('vocal') else 'Instrumental cinematic underscore, no vocals'
+    prompt=f"{prefix}, {music}, {o['bpm']} BPM, {scale or ''}"
+    lyrics=o.get('lyrics','') if o.get('vocal') else ''
+    key_data=['flash-v1',cfg['version'],length,o['musicSeed'],prompt]
+    if lyrics:key_data.append(lyrics)
+    key=hashlib.sha256(json.dumps(key_data).encode()).hexdigest()
     out=cache/('flash-'+key+'.wav')
     def good(f):
         if not f.is_file() or f.stat().st_size<1024:return False
         info=subprocess.run(['ffprobe','-v','error','-select_streams','a:0','-show_entries','stream=duration','-of','csv=p=0',f],text=True,capture_output=True)
-        try:return info.returncode==0 and abs(float(info.stdout)-length)<2
+        try:
+            actual=float(info.stdout)
+            if info.returncode:return False
+            if o.get('useActualTrackLength'):
+                return 8<=actual<=180
+            return abs(actual-length)<2
         except ValueError:return False
     with (ROOT/'lock').open('a') as lock:
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
@@ -129,7 +138,9 @@ def score(cache,music,o,scale,emit):
         try:
             with tempfile.TemporaryDirectory(dir=cache) as tmp:
                 f=Path(tmp)/'music.wav'
-                cli(base,['run','--duration',str(length),'--seed',str(o['musicSeed']),'--format','wav','-o',str(f),'--',prompt],emit,lambda:None,1800)
+                args=['run','--duration',str(length),'--seed',str(o['musicSeed']),'--format','wav','-o',str(f)]
+                if lyrics:args.extend(['--lyrics',lyrics])
+                cli(base,[*args,'--',prompt],emit,lambda:None,1800)
                 if not good(f):raise ValueError('Flashの音源の長さを確認してください')
                 f.replace(out)
         finally:

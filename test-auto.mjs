@@ -1,4 +1,22 @@
 import assert from 'node:assert/strict'
+import {mvProject,mvTitleCues} from './mv-plan.mjs'
+test('MV title placement follows the song clock and keeps manual titles',()=>{
+ const id='11111111-1111-1111-1111-111111111111'
+ const source={song:id,title:'星の海',cuts:[{asset:id,from:0,to:1,frames:24,title:'朝',graphic:id},{asset:id,from:0,to:9,frames:216}]}
+ for(const [titlePlacement,cues] of Object.entries({opening:[[0,72]],ending:[[168,240]],both:[[0,72],[168,240]],none:[]})){
+  const project=mvProject({...source,titlePlacement})
+  assert.equal(project.durationFrames,240)
+  assert.deepEqual(project.titleCues.map(({start,end})=>[start,end]),cues)
+  assert.deepEqual(mvProject(project),project)
+  assert.equal(project.cuts[0].title,'朝')
+  assert.equal(project.cuts[0].graphic,id)
+ }
+ assert.deepEqual(mvProject(source).titleCues,[])
+ assert.deepEqual(mvTitleCues('both',48),[{start:0,end:16},{start:32,end:48}])
+ assert.throws(()=>mvProject({...source,titlePlacement:'middle'}),/表示位置/)
+ assert.throws(()=>mvProject({...source,titlePlacement:'both',title:' '}),/作品名/)
+ assert.throws(()=>mvTitleCues('both',2),/3フレーム/)
+})
 import {test} from 'node:test'
 import {direct,validate,completeAutomatic} from './providers.mjs'
 import {categoryDirection,currentOperation,dialogueMismatch,finishSpecs,trailerStoryboard} from './ui.js'
@@ -53,18 +71,21 @@ test('a supplied transcript catches omitted and rewritten lines, and ensures nar
  assert.match(dialogueMismatch(source,[...shots.slice(0,2),{...shots[2],speechMode:'drive'}]),/3件目/);
 });
 test('trailer builds original editorial cards, an off-screen introduction and two motion scenes',()=>{
- const board={pv:{hook:'地下に、声が残る',bridge:'守りたい声はひとつ',narration:'水が引いても、その声は消えない。'},shots:[
-  {...shot,style:"普通",seed:12,box:[20,70,300,320]}, {...shot,style:"普通",seed:13,box:[10,360,390,690]}]};
+ const board={pv:{narration:'水が引いても、その声は消えない。',hook:'水面が声を拾う',bridge:'誰の声だ',
+  tease:'呼び返さないで。',signoff:'次は、自分の声を疑え。',finalText:'声だけが残る',treatment:'noir'},shots:[
+  {...shot,style:'普通',seed:12,box:[20,70,300,320]},
+  {...shot,style:'普通',seed:13,box:[10,360,390,690]},
+  {...shot,style:'普通',seed:14,box:[40,380,220,600]},
+ ]};
  const source={pages:[{width:550,y:0,height:350},{width:550,y:350,height:350}]};
  const clips=trailerStoryboard(board,source);
- assert.deepEqual(clips.map(s=>s.pvCard||s.art),['hook','nano','bridge','gpt','end']);
- assert.deepEqual(clips.map(s=>s.musicLevel),[32,65,42,100,85]);
- assert.deepEqual(clips.filter(s=>s.line).map(s=>[s.actor,s.speechMode,s.line]),
-  [['予告ナレーション','off','水が引いても、その声は消えない。']]);
- assert.equal(clips[3].animation,'action');
- assert.deepEqual(clips[3].box,[10,360,390,690]);
- assert.throws(()=>trailerStoryboard({...board,pv:{...board.pv,narration:''}},source),/見出し/);
- assert.throws(()=>trailerStoryboard({...board,shots:[]},source),/2件/);
+ assert.deepEqual(clips.map(s=>s.art),['nano','gpt','nano']);
+ assert.ok(clips.every(s=>!s.pvCard&&s.animation==='action'&&s.speechMode==='off'));
+ assert.deepEqual(clips.map(s=>s.line),['水が引いても、その声は消えない。','呼び返さないで。','次は、自分の声を疑え。']);
+ assert.equal(clips.at(-1).pvOverlay.role,'end');
+ assert.deepEqual(clips[1].box,[10,360,390,690]);
+ assert.throws(()=>trailerStoryboard({...board,pv:{...board.pv,narration:''}},source),/言葉/);
+ assert.throws(()=>trailerStoryboard({...board,shots:[]},source),/3〜5/);
  assert.doesNotThrow(()=>validate({shots:clips,music:'cinematic score'}));
 });
 test('category formats send distinct direction without replacing the manga dialogue',async()=>{

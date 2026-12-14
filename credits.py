@@ -65,35 +65,46 @@ def message(ass, shot, length, at, timestamp):
 
 
 def preview_card(path, shot, project, length, timestamp):
-    """Render editorial typography in the same frame space as the subtitles."""
-    role = shot['pvCard']
-    accent = {'hook': 'F4D181', 'bridge': 'D0DEBC', 'end': '9BEFFF'}[role]
-    rect, _ = layout(path, timestamp(0), timestamp(length))
-    rect(0, 0, 1280, 720, '211910')
-    rect(42, 37, 1196, 2, '554338')
-    rect(42, 681, 1196, 2, '554338')
-    rect(77, 232, 7, 244, accent)
-    rect(97, 80, 112, 4, accent)
+    """Draw a trailer's lettering directly over its footage."""
+    overlay=shot.get('pvOverlay') or {}
+    end=shot.get('pvCard')=='end' or overlay.get('role')=='end'
+    treatment=overlay.get('treatment','quiet')
+    palette={
+        'noir':('Noto Serif CJK JP','EBF5F8','BDE6EB','1A0B06','4C2BDA'),
+        'kinetic':('Noto Sans CJK JP','EDF9FF','6AE9FF','331427','B506FA'),
+        'quiet':('Noto Serif CJK JP','F2F4F8','B8DCD9','28221C','CEE1BF'),
+    }
+    face,white,accent,edge,glow=palette[treatment]
+    position=overlay.get('position','left')
+    x,align=(1195,3) if position=='right' else (85,1)
+    y=185 if position=='upper' else 630
+    if end:x,y,align=640,380,5
+    tilt=-3 if treatment=='kinetic' else 0
 
-    def row(line, y, base_size, color, start=0.0):
-        line = clean(line)
-        if not line or start >= length:
-            return
-        units = sum(1 if unicodedata.east_asian_width(c) in 'WFA' else .63 for c in line)
-        size = min(base_size, 1040/max(units, 1))
-        tags = rf'\an7\move(80,{y},110,{y},0,320)\fad(150,140)\fs{size:.2f}\b1\bord0\shad0\1c&H{color}&'
-        with path.open('a', encoding='utf8') as output:
-            output.write(f'Dialogue: 3,{timestamp(start)},{timestamp(length)},Dialogue,,0,0,0,,{{{tags}}}{line}\n')
+    def row(value,x,y,size,color,start,finish,tracking=1):
+        line=clean(value)
+        if not line or start>=finish:return
+        units=sum(1 if unicodedata.east_asian_width(c) in 'WFA' else .66 for c in line)
+        size=min(size,1120/max(1,units))
+        slide=24 if align==3 else -24
+        coords=rf'\move({x+slide},{y+11},{x},{y},0,310)'
+        common=rf'\an{align}{coords}\fn{face}\fscx102\b1\fs{size:.1f}\fsp{tracking}\frz{tilt}\fad(210,160)'
+        shadow=common+rf'\bord7\shad0\blur5\1a&HFF&\3a&H75&\3c&H{glow}&'
+        lettering=common+rf'\bord2.2\shad1.5\blur.25\1c&H{color}&\3c&H{edge}&'
+        with path.open('a',encoding='utf8') as output:
+            for layer,tags in [(3,shadow),(4,lettering)]:
+                output.write(f'Dialogue: {layer},{timestamp(start)},{timestamp(finish)},Dialogue,,0,0,0,,{{{tags}}}{line}\n')
 
-    if role == 'end':
-        row('次回', 179, 36, accent)
-        if project.get('showTitle', True):
-            row(project.get('title'), 262, 83, 'FFF9ED', .13)
-        if project.get('showAuthor', True):
-            row(project.get('author'), 401, 36, accent, .25)
-    else:
-        row('予告編' if role == 'hook' else '作品PV', 179, 30, accent)
-        row(shot.get('screenText'), 270, 72, 'FFF9ED', .14)
+    if end:
+        headline=shot.get('screenText')
+        if not shot.get('pvLetteringImage'):
+            row(headline,640,231,43,accent,.12,length,2)
+        if project.get('showTitle',True) and not shot.get('pvLogoImage'):
+            row(project.get('title'),640,378,99,white,.38,length,1.5)
+        if project.get('showAuthor',True):
+            row(project.get('author'),640,539 if shot.get('pvLogoImage') else 485,29,accent,.66,length,1)
+    elif not shot.get('pvLetteringImage'):
+        row(shot.get('screenText'),x,y,69,white,min(.32,length*.11),max(.5,length-.23),2.25)
 
 
 def cover(d, p, movie, ff, subtitle, root, w, h):

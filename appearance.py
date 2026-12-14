@@ -6,6 +6,7 @@ import numpy as np
 from PIL import Image, ImageOps
 from shots import digest
 from finish import options
+from frame_audit import scan_movie
 
 ROOT = Path(__file__).resolve().parent / 'data'
 RATE = 8000
@@ -116,7 +117,15 @@ def inspect(d,checks):
         except (OSError,subprocess.SubprocessError,ValueError,IndexError,cv2.error):pass
         rows.append(row)
     if video is not None:video.release()
-    return dict(rows=rows)
+    boundaries=[round(t['start']*24) for t in timeline]
+    boundaries.append(round((timeline[-1]['start']+timeline[-1]['seconds'])*24))
+    try:
+        events=scan_movie(d/'anime.mp4',boundaries)
+        if only:events=[event for event in events if event['cut']==only]
+        frames='review' if events else 'checked'
+    except (OSError,ValueError,subprocess.SubprocessError):
+        events,frames=[],'unknown'
+    return dict(rows=rows,events=events,frames=frames)
 
 if __name__=='__main__':
     print(json.dumps(inspect(ROOT/str(uuid.UUID(sys.argv[1])),json.load(sys.stdin))))

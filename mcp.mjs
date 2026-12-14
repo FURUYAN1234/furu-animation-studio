@@ -51,7 +51,7 @@ export async function invoke(app,name,args={}){
  if(name==='studio_render'){
     if(args.confirmed!==true)throw Error('生成の承認が必要です');
     if(status.review)throw Error('提案を適用または破棄してから生成してください');
-    const trailer=board.shots.some(shot=>shot.pvCard);
+    const trailer=board.shots.some(shot=>shot.pvCard||shot.pvOverlay);
     if(status.productionMode&&trailer!==(status.productionMode==='trailer'))
       throw Error('現在の制作モードに対応する台本を選んでください');
     const copy=structuredClone({image,...board,productionMode:trailer?'trailer':'manga'});

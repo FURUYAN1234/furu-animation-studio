@@ -29,6 +29,9 @@
     <option value="mv">OP・MV（曲主体）</option>
     <option value="trailer">予告編・作品PV（作品の見せ場・ナレーション主体）</option>
   </select></label>
+  <label id="pvLogoField" hidden>作品タイトルロゴ（透過PNG）
+    <input type="file" accept="image/png" id="pvLogoFile"><span id="pvLogoStatus" role="status"></span>
+  </label>
 </div>
 <section id="mvWorkspace" hidden>
   <article>
@@ -37,7 +40,18 @@
       <label>基準の曲<input id="mvSong" type="file" accept=".wav,.mp3,.m4a,.aac,.ogg,.flac,audio/*"></label>
       <label>映像クリップ<input id="mvVideos" type="file" accept=".mp4,.mov,.webm,.mkv,video/*" multiple></label>
     </div>
+    <label>透過アニメーションロゴ<input id="mvGraphics" type="file" accept=".webm,video/webm" multiple></label>
     <audio id="mvListen" controls hidden></audio>
+    <details><summary>新しい曲を作る</summary>
+      <label>曲の方向性<textarea id="mvScoreBrief" rows="3" maxlength="1000" placeholder="楽器、テンポ、歌詞、始まりとサビの変化"></textarea></label>
+      <div id="mvScoreFields" class="fields">
+        <label>長さ（秒）<input id="mvScoreLength" type="number" min="10" max="180" value="30"></label>
+        <label>BPM<input id="mvScoreBpm" type="number" min="50" max="220" value="120"></label>
+        <label>種類<select id="mvScoreKind"><option value="instrumental">インスト</option><option value="vocal">歌入り</option></select></label>
+      </div>
+      <label id="mvScoreLyricsField" hidden>歌詞<textarea id="mvScoreLyrics" rows="4" maxlength="2000" placeholder="歌わせる歌詞を入れる"></textarea></label>
+      <button id="mvScore" type="button">ACE Musicで曲を作る</button>
+    </details>
     <p id="mvAudioInfo" role="status"></p>
     <details><summary>キーフレームからH3映像を作る</summary>
       <div class="fields">
@@ -52,8 +66,16 @@
     <div class="row"><h2>曲に合わせたカット</h2><button id="mvAdd" type="button">＋ カット</button></div>
     <div id="mvRows"></div>
     <p id="mvSchedule" role="status"></p>
-    <label>歌詞字幕（任意・SRT）<textarea id="mvLyrics" rows="3" maxlength="16000" placeholder="開始・終了時刻と歌詞をSRT形式で貼り付け"></textarea></label>
-    <label>作品名<input id="mvTitle" maxlength="72"></label>
+    <label>歌詞字幕<select id="mvCaptionMode"><option value="auto">歌詞字幕あり（インスト曲は対象外）</option><option value="lyrics">歌詞字幕を入れる</option><option value="none">字幕なし</option></select></label>
+    <label>歌詞と時刻（SRT）<textarea id="mvLyrics" rows="3" maxlength="16000" placeholder="開始・終了時刻と歌詞をSRT形式で貼り付け"></textarea></label>
+    <label>作品名<input id="mvTitle" maxlength="72" placeholder="例　夏の帰り道"></label>
+    <label>作品名の表示<select id="mvTitlePlacement" aria-describedby="mvTitleHint">
+      <option value="opening">オープニングのみ</option>
+      <option value="ending">エンディングのみ</option>
+      <option value="both">両方（冒頭と末尾）</option>
+      <option value="none">自動表示なし</option>
+    </select></label>
+    <p id="mvTitleHint" role="status"></p>
     <button id="mvRender" type="button" class="primary full">OP／MVを書き出す</button>
     <p id="mvError" role="status"></p>
   </article>
@@ -90,6 +112,12 @@
 <audio id="previewVoice" hidden></audio><p id="voiceHint" role="status"></p></section>
 <label>この話者の声質と話し方<input id="profile" maxlength="160" placeholder="例　澄んだ中高音。落ち着いた速さ"></label>
 <label>画面内の文字（任意）<textarea id="screenText" rows="2" maxlength="65" placeholder="見出しと本文を各32文字まで。字幕とは別に表示します。"></textarea></label>
+<div id="pvOverlayControls" class="fields" hidden>
+ <label>文字の位置<select id="pvPosition"><option value="left">左下</option><option value="right">右下</option><option value="upper">上</option></select></label>
+ <label>文字の演出<select id="pvTreatment"><option value="quiet">静かな余韻</option><option value="noir">暗い緊張感</option><option value="kinetic">勢いのある動き</option></select></label>
+ <label class="pv-lettering">絵で作った文字（透過PNG）<input type="file" id="pvLetteringFile" accept="image/png"><span id="pvLetteringInfo" role="status"></span></label>
+ <button type="button" id="pvLetteringRemove" hidden>文字画像を外す</button>
+</div>
 <label>台詞・字幕<textarea id="line" rows="2" maxlength="100"></textarea></label>
 <label>カットの長さ<select id="timing"><option value="auto">台詞に合わせる</option><option value="manual">秒数を指定（台詞は最後まで）</option></select></label>
 <div class="pauseFields"><label>話す前（秒）<input id="lead" min="0" max="11" step="0.01" type="number"></label><label>話した後（秒）<input id="tail" min="0" max="11" step="0.01" type="number"></label></div>

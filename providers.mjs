@@ -101,6 +101,8 @@ export function validate(p){
    if(s.fx!==undefined&&(!Array.isArray(s.fx)||s.fx.length>8||s.fx.some(x=>!['splash','steps','clang','wheels','thud','switch','gate','cough'].includes(x))))throw Error('効果音を確認してください');
    if(s.musicKey!==undefined&&!/^[A-G](?:#|b)? (minor|major)$/.test(s.musicKey))throw Error('調を確認してください');
    if(s.pvCard!==undefined&&(!['hook','bridge','end'].includes(s.pvCard)||s.art!=='raw'||s.speechMode!=='off'))throw Error('予告カードの設定を確認してください');
+   if(s.pvOverlay!==undefined&&(!s.pvOverlay||!['noir','kinetic','quiet'].includes(s.pvOverlay.treatment)||
+      !['left','right','upper'].includes(s.pvOverlay.position)))throw Error('予告編の映像上の文字設定を確認してください');
    if(s.endCard!==undefined&&(typeof s.endCard!=='string'||s.endCard.length>32))throw Error('終了表示を確認してください');
    if(s.speechMode!==undefined&&!['drive','off'].includes(s.speechMode))throw Error('口の動きの設定を確認してください');
    for(const k of ['lead','tail'])if(s[k]!==undefined&&(!Number.isFinite(s[k])||s[k]<0||s[k]>11))throw Error('台詞前後の間を確認してください');
