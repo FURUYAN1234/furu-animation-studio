@@ -3,8 +3,10 @@ import assert from 'node:assert/strict';
 import {start} from './server.mjs';
 import {invoke} from './mcp.mjs';
 import {direct,validate} from './providers.mjs';
-import {spawn} from 'node:child_process';
+import {execFile,spawn} from 'node:child_process';
+import {createServer} from 'node:http';
 import {createInterface} from 'node:readline';
+import {promisify} from 'node:util';
 process.env.STUDIO_PORT='0';
 const board={image:'data:image/png;base64,AAAA',width:1200,height:1600,subtitles:true,music:'pop',shots:[{box:[0,0,500,500],label:'test',actor:'A',voice:'Kore',seconds:5,seed:1,line:'こんにちは',style:'明るく',subject:'woman',action:'turn'}]};
 test('standalone guards, editing, MCP proposal and consent',async()=>{
@@ -36,6 +38,31 @@ test('one-use verifier activation, forbidden origins, no session in URLs',async(
  assert.equal((await send('http://127.0.0.1:12345')).status,303);
  assert.equal((await send('http://127.0.0.1:12345')).status,403)
  }finally{a.close()}
+});
+test('launcher reuses the running editor and rejects an unrelated listener',async()=>{
+ const editor=await start();
+ const unrelated=createServer((req,res)=>res.end('<title>FURU Animation Studio</title>'));
+ const run=(flag,port)=>promisify(execFile)(process.execPath,['server.mjs',flag],{
+  env:{...process.env,STUDIO_PORT:port,STUDIO_NO_OPEN:'1'},timeout:5000
+ });
+ try{
+  const {port}=new URL(editor.origin);
+  for(const flag of ['--reuse-running','--open']){
+   const {stdout}=await run(flag,port);
+   assert.match(stdout,/Running instance found/);
+   assert.ok(stdout.includes(editor.origin));
+  }
+  assert.equal((await fetch(editor.origin)).status,200);
+  await new Promise((resolve,reject)=>unrelated.once('error',reject).listen(0,'127.0.0.1',resolve));
+  for(const flag of ['--reuse-running','--open']){
+   await assert.rejects(run(flag,String(unrelated.address().port)),{
+    code:1,stderr:/この版の FURU Animation Studio を確認できません/
+   });
+  }
+ }finally{
+  editor.close();
+  unrelated.close();
+ }
 });
 test('panel coordinates, consistent casting, bad bounds',async()=>{
  const p=await direct({send:async()=>({output:[{content:[{type:'output_text',text:JSON.stringify(board)}]}]})},board);

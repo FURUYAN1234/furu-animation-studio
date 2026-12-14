@@ -14,6 +14,8 @@ import {createInterface} from 'node:readline';
 import {direct,speech,validate,voices,models,local} from './providers.mjs';
 const root=fileURLToPath(new URL('.',import.meta.url)),data=join(root,'data'),cache=join(data,'cache');
 const win=process.platform==='win32';
+const loopback='127.0.0.1';
+const studioPort=()=>Number(process.env.STUDIO_PORT||18748);
 const dir=win?root.replace(/^\\\\wsl(?:\.localhost|\$)\\Ubuntu\\/i,'/').replace(/^([A-Za-z]):/,(_,d)=>'/mnt/'+d.toLowerCase()).replaceAll('\\','/'):root;
 const token=()=>randomBytes(30).toString('hex');
 export function run(args,p,cb=()=>{}){
@@ -213,14 +215,70 @@ export async function start(api=local()){
     json({},404);
    }catch(e){if(!res.headersSent)json({error:e instanceof SyntaxError?'入力形式エラー':e.message},400)}
  });
- await new Promise((ok,bad)=>http.once('error',bad).listen(api.source?0:Number(process.env.STUDIO_PORT||18748),'127.0.0.1',ok));
- origin='http://127.0.0.1:'+http.address().port;
+ await new Promise((ok,bad)=>http.once('error',bad).listen(api.source?0:studioPort(),loopback,ok));
+ origin='http://'+loopback+':'+http.address().port;
  return {origin,issue(){grant=token();valid=Date.now()+60000;return {action:origin+'/activate',grant}},revoke(){grant=null;cookie=token()},close(){api.clear?.();http.close()},op,getDraft:()=>plan,propose:x=>review=x};
 }
-if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.url){
+async function runningStudio(){
+ const port=studioPort();
+ if(port===0)return null;
+ const origin='http://'+loopback+':'+port;
+ const conflict=()=>Error('ポート '+port+' は使用中ですが、この版の FURU Animation Studio を確認できません。');
+ let response;
+ try{
+   response=await fetch(origin,{redirect:'manual',signal:AbortSignal.timeout(1500)});
+ }catch(error){
+   if(error.cause?.code==='ECONNREFUSED')return null;
+   throw conflict();
+ }
+ // Older running instances already identify the editor with this session cookie and page.
+ const studioCookie=/^studio_[a-f0-9]{10}=[a-f0-9]{60};/.test(response.headers.get('set-cookie')||'');
+ if(!response.ok||!studioCookie){
+   await response.body?.cancel();
+   throw conflict();
+ }
+ const editor=await readFile(join(root,'studio.html'));
+ const served=Buffer.from(await response.arrayBuffer().catch(()=>{throw conflict()}));
+ if(!served.equals(editor))throw conflict();
+ return origin;
+}
+
+function openStudio(origin){
+ console.log(origin);
+ if(win&&process.env.STUDIO_NO_OPEN!=='1'){
+   spawn('rundll32.exe',['url.dll,FileProtocolHandler',origin],{windowsHide:true,stdio:'ignore'}).unref();
+ }
+}
+
+async function reuseStudio(){
+ const origin=await runningStudio();
+ if(!origin)return false;
+ console.log('[Studio] Running instance found.');
+ openStudio(origin);
+ return true;
+}
+
+async function main(){
  const mcp=process.argv.includes('--mcp');
- const s=await start();
- if(mcp)console.error(s.origin);else console.log(s.origin);
- if(win&&!mcp&&process.argv.includes('--open')&&process.env.STUDIO_NO_OPEN!=='1')spawn('rundll32.exe',['url.dll,FileProtocolHandler',s.origin],{windowsHide:true,stdio:'ignore'}).unref();
- if(process.argv.includes('--mcp')){const {serve}=await import('./mcp.mjs');serve(s)}
+ if(!mcp&&process.argv.includes('--reuse-running')){
+   if(!await reuseStudio())process.exitCode=2;
+   return;
+ }
+ const open=!mcp&&process.argv.includes('--open');
+ // Another launcher may finish starting while this one checks its prerequisites.
+ const studio=await start().catch(async error=>{
+   if(open&&error.code==='EADDRINUSE'&&await reuseStudio())return null;
+   throw error;
+ });
+ if(!studio)return;
+ if(mcp){
+   console.error(studio.origin);
+   const {serve}=await import('./mcp.mjs');
+   serve(studio);
+ }else if(open)openStudio(studio.origin);
+ else console.log(studio.origin);
+}
+if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.url){
+ try{await main()}
+ catch(error){console.error('[Studio] '+error.message);process.exitCode=1}
 }
