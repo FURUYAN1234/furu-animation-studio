@@ -144,6 +144,8 @@ The app checks voice assignments against generated speech, dialogue against the 
 
 ## MCP and the production skill / MCP と制作スキル
 
+Use the download buttons near the app's connection status to save the illustrated manual (PDF) and the complete production skill (ZIP). / アプリの接続表示の近くにあるボタンから、操作マニュアル（PDF）と制作スキル一式（ZIP）を保存できます。
+
 Configure the MCP client's stdio server to run `node` with the absolute path to `server.mjs` and `--mcp` as arguments. If the app's regular launch uses the same port, set `STUDIO_PORT` to a free one. Enter the pages and keys on the page at the URL returned by `studio_status`. Separate processes have separate API keys and edit states. / MCP クライアントの stdio サーバーに node を指定し、引数に server.mjs の絶対パスと --mcp を指定してください。通常起動とポートが競合する場合は環境変数 STUDIO_PORT に空きポートを指定します。studio_status が返したURLの画面に原稿とキーを入力します。別プロセスのAPIキーや編集状態は共有されません。
 
 - Check hardware and progress with `studio_environment` and `studio_status`. / studio_environment と studio_status で機材・進捗を確認します。

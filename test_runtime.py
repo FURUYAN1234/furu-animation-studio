@@ -1,7 +1,8 @@
 from pathlib import Path
-import tempfile,unittest,zipfile,hashlib
+import io,tempfile,unittest,zipfile,hashlib
 from unittest.mock import patch
 import studio_runtime as rt, installer, worker
+from skill_archive import production_skill_zip,SKILLS,FILES
 from finish import options,mix
 from graphs import score
 
@@ -57,6 +58,11 @@ class SetupRuntime(unittest.TestCase):
         launch.assert_not_called()
         self.assertEqual(list(self.home.iterdir()),[])
         self.assertIn('導入状況',self.log[-1]['stage'])
+
+    def test_download_package_keeps_skill_folder_and_current_contents(self):
+        with zipfile.ZipFile(io.BytesIO(production_skill_zip())) as archive:
+            self.assertEqual(archive.namelist(),list(FILES))
+            for name in FILES:self.assertEqual(archive.read(name),(SKILLS/name).read_bytes())
 
     def test_controls(self):
         p=dict(title='題名',author='作者',finish=dict(creditSide='right',captionSize=52,captionColor='#331100',captionPosition='top',markSide='left',markTime=.5,fadeIn=.5,fadeOut=0,musicGain=9))

@@ -195,6 +195,14 @@ export async function start(api=local()){
       if(req.headers.origin!==origin||req.headers['content-type']!=='application/json')return json({},403);
       return json(await op(route.slice(1),JSON.parse(await body(req))));
     }
+    if(req.method==='GET'&&(route==='/manual-download.pdf'||route==='/skill.zip')){
+     const skill=route==='/skill.zip';
+     const content=skill?Buffer.from((await run(['skill_archive.py'])).zip,'base64'):await readFile(join(root,'manual.pdf'));
+     const name=skill?'furu-animation-studio-skill.zip':'FURU-Animation-Studio-Manual.pdf';
+     res.writeHead(200,{'Content-Type':skill?'application/zip':'application/pdf',
+       'Content-Disposition':'attachment; filename="'+name+'"','Content-Length':content.length});
+     return res.end(content);
+    }
     const types={'/LICENSE-ACE-Music.txt':['LICENSE-ACE-Music.txt','text/plain; charset=utf-8'],'/':['studio.html','text/html; charset=utf-8'],'/ui.css':['ui.css','text/css'],'/ui.js':['ui.js','text/javascript'],'/manual.pdf':['manual.pdf','application/pdf']};
     if(Object.hasOwn(types,route)){
      const [f,t]=types[route];const b=await readFile(join(root,f));res.writeHead(200,{'Content-Type':t});return res.end(b)

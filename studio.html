@@ -6,7 +6,16 @@
   <p id="operationStage" role="status"></p><span id="operationTime"></span>
   <button id="operationDetails" type="button" hidden>詳細を見る</button>
 </section>
-<div class="top"><div><small>01　/　STORYBOARD</small><h1>漫画をアニメに</h1></div><div id="keys">接続確認中</div></div>
+<div class="top">
+  <div><small>01　/　STORYBOARD</small><h1>漫画をアニメに</h1></div>
+  <div class="studio-tools">
+    <div id="keys">接続確認中</div>
+    <div class="studio-downloads" role="group" aria-label="資料のダウンロード">
+      <a href="/manual-download.pdf" download="FURU-Animation-Studio-Manual.pdf" aria-label="マニュアルPDFをダウンロード">マニュアル <span>PDF ↓</span></a>
+      <a href="/skill.zip" download="furu-animation-studio-skill.zip" aria-label="制作スキルZIPをダウンロード">制作スキル <span>ZIP ↓</span></a>
+    </div>
+  </div>
+</div>
 <details id="hardware"><summary id="hwSummary">PC環境を確認しています…</summary>
 <div id="hwRows"></div><p>WSLでローカル生成する際の目安です。VRAMは搭載量で判定します。空きが少ない場合はほかのGPU処理が終わるまでお待ちください。</p><button type="button" id="hwRefresh">再確認</button></details>
 <article id="proposal" hidden><h2>MCPからの提案</h2><p id="summary"></p><button id="accept">反映</button> <button id="decline">見送る</button></article>
