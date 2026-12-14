@@ -237,10 +237,14 @@ async function runningStudio(){
    await response.body?.cancel();
    throw conflict();
  }
- const editor=await readFile(join(root,'studio.html'));
- const served=Buffer.from(await response.arrayBuffer().catch(()=>{throw conflict()}));
- if(!served.equals(editor))throw conflict();
- return origin;
+ const editor=await readFile(join(root,'studio.html'),'utf8');
+ const served=await response.text().catch(()=>{throw conflict()});
+ const versionLabel=/(<footer>FURU ANIMATION STUDIO\s*\/\s*)(\d+\.\d+\.\d+)(?= <span>)/u;
+ const version=served.match(versionLabel)?.[2];
+ const localVersion=editor.match(versionLabel)?.[2];
+ // Compatible launcher-only updates can reopen the same editor without losing its session.
+ if(served!==editor&&(!version||!localVersion||served.replace(versionLabel,'$1')!==editor.replace(versionLabel,'$1')))throw conflict();
+ return {origin,version,localVersion};
 }
 
 function openStudio(origin){
@@ -251,10 +255,13 @@ function openStudio(origin){
 }
 
 async function reuseStudio(){
- const origin=await runningStudio();
- if(!origin)return false;
+ const existing=await runningStudio();
+ if(!existing)return false;
  console.log('[Studio] Running instance found.');
- openStudio(origin);
+ if(existing.version&&existing.version!==existing.localVersion){
+   console.log('[Studio] 編集中の v'+existing.version+' を表示します。v'+existing.localVersion+' へ切り替えるときは編集を保存し、旧版の起動バッチを終了してから開き直してください。');
+ }
+ openStudio(existing.origin);
  return true;
 }
 

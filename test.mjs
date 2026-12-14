@@ -5,6 +5,7 @@ import {invoke} from './mcp.mjs';
 import {direct,validate} from './providers.mjs';
 import {execFile,spawn} from 'node:child_process';
 import {createServer} from 'node:http';
+import {readFile} from 'node:fs/promises';
 import {createInterface} from 'node:readline';
 import {promisify} from 'node:util';
 process.env.STUDIO_PORT='0';
@@ -63,6 +64,26 @@ test('launcher reuses the running editor and rejects an unrelated listener',asyn
   editor.close();
   unrelated.close();
  }
+});
+test('launcher preserves the previous editor session during a compatible update',async()=>{
+ const editor=await readFile(new URL('./studio.html',import.meta.url),'utf8');
+ const previous=editor.replace(/(　\/　)\d+\.\d+\.\d+(?= <span>)/u,(_,prefix)=>prefix+'1.0.0');
+ assert.notEqual(previous,editor);
+ const legacy=createServer((req,res)=>{
+  res.setHeader('Set-Cookie','studio_0000000000='+'0'.repeat(60)+'; HttpOnly; SameSite=Strict; Path=/');
+  res.end(previous);
+ });
+ try{
+  await new Promise((resolve,reject)=>legacy.once('error',reject).listen(0,'127.0.0.1',resolve));
+  const port=String(legacy.address().port);
+  const {stdout}=await promisify(execFile)(process.execPath,['server.mjs','--reuse-running'],{
+   env:{...process.env,STUDIO_PORT:port,STUDIO_NO_OPEN:'1'},timeout:5000
+  });
+  assert.match(stdout,/Running instance found/);
+  assert.match(stdout,/編集中の v1\.0\.0/);
+  assert.ok(stdout.includes('http://127.0.0.1:'+port));
+  assert.equal(await (await fetch('http://127.0.0.1:'+port)).text(),previous);
+ }finally{legacy.close()}
 });
 test('panel coordinates, consistent casting, bad bounds',async()=>{
  const p=await direct({send:async()=>({output:[{content:[{type:'output_text',text:JSON.stringify(board)}]}]})},board);

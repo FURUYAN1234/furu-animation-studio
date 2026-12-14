@@ -1,4 +1,4 @@
-# FURU Animation Studio v1.0.0 — Shot planning and speech timing for manga animation
+# FURU Animation Studio v1.0.1 — Shot planning and speech timing for manga animation
 
 ## Abstract
 
@@ -14,6 +14,10 @@ A project holds one to 24 pages and up to 24 shots. Each shot connects visual re
 |Finishing|Audio, video, captions, score and effects|FFmpeg assembles the track. The movie and thumbnail can be saved separately.|
 
 Pages → Shots → References and casting → Speech and motion → Mix and captions → Review → MP4 / PNG
+
+## Windows startup and updates
+
+`Start.cmd` checks the local HTTP response and opens the running Studio if it serves the same editor. It checks the shape of the Studio session cookie and the editor page. If only the version label differs, the launcher retains the running session and reports both versions. If another service occupies the port, the launcher reports the port and stops. Use `Update.cmd` for dependency maintenance and extract the release ZIP into a separate folder to upgrade the app.
 
 ## Synchronization
 
