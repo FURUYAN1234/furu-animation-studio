@@ -1,5 +1,9 @@
 # FURU Animation Studio
 
+[![Download the Windows ZIP and run Start.cmd / Windows版をダウンロードして Start.cmd で起動](assets/guide/studio-windows-zip.png)](https://github.com/FURUYAN1234/furu-animation-studio/releases/download/v1.0.1/FURU-Animation-Studio-v1.0.1.zip)
+
+[![Read the illustrated note guide / noteの操作ガイドを読む](assets/guide/studio-note-guide.png)](https://note.com/happy_duck780/n/nf9a11835069c)
+
 [![Play the FURU Animation Studio video guide on YouTube / FURU Animation Studio 全機能ガイドを YouTube で再生](assets/guide/animation-guide.png)](https://www.youtube.com/watch?v=WMRwHJHddio)
 
 **▶ Watch the full guide / 全機能ガイドを再生**　·　[Read the illustrated setup guide on note / 画像付きの導入ガイドを読む（note）](https://note.com/happy_duck780/n/nf9a11835069c)
@@ -15,6 +19,8 @@ Select the image above to play the narrated guide. / 上の画像をクリック
 Import a manga cover, title page, and story pages into this local Windows app. Edit the script, acting, voices, score, and sound effects, then export an animated video. Projects support 1–24 pages and up to 24 shots in total. Split longer, dialogue-heavy works into scenes. / 漫画の表紙・扉絵・本文を読み込み、シナリオ、芝居、声、劇伴、効果音を編集してアニメを書き出すWindows向けのローカルアプリです。1〜24ページ、合計24カットまで。台詞の多い長編は場面ごとに分けてください。
 
 [Technical explanation (Japanese) / 技術解説](TECHNICAL-JA.md) · [Technical paper (English) / 技術論文（英語）](TECHNICAL-EN.md) · [User manual / 操作マニュアル](manual.pdf) · [API setup guide (PDF page 4) / API設定ガイド（PDFの４ページ目）](manual.pdf#page=4) · [Setup and advanced editing / 導入と詳細調整](SETUP-AND-EDITING.md)
+
+[![Open the application manual PDF / 操作マニュアルPDFを開く](assets/guide/studio-manual.png)](manual.pdf)
 
 For API charges, check the provider's current rates for the models used in this app. / API料金は、本アプリが使うモデルの提供元公式料金をご確認ください。 [GPT-6.3 Astra](https://developers.openai.com/api/docs/models/gpt-6.3-astra) · [GPT-Image-2.6 Sunburst](https://developers.openai.com/api/docs/models/gpt-image-2.6-sunburst) · [Gemini 3.8 Flash TTS](https://aistudio.google.com/docs/pricing#gemini-3.8-flash-tts) · [Gemini Nano Banana 3](https://aistudio.google.com/docs/pricing#gemini-nano-banana-3)
 
