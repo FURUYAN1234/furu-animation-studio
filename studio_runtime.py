@@ -7,7 +7,7 @@ ROOT=Path(__file__).resolve().parent
 REV='a277b5bf213e8a44fa34817b7770b54f86ef4cea'
 ARCHIVE='https://codeload.github.com/Comfy-Org/ComfyUI/tar.gz/'+REV
 SHA='adc831a3215d6181a8b3f6e801222a710f3baa8056101b9afdca1a05ed4973a3'
-PACK='7387e40dfc2aa47c0b1ebff144fc19b3eb93543bb222ab694463e676fff84884'
+PACK='a0d8cbb00441d4f6c3a5e2afc2835ed69bbc028ef6ee3506c2899b989054543e'
 MARK='.furu-studio-runtime'
 NODES={
  'qwen_rapid_jp':('H3VideoJapanesePromptLMStudio',),

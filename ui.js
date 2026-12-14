@@ -430,7 +430,7 @@ for(const [k,name] of Object.entries(checkLabels)){
  label.append(el,' '+name);$('checkItems').append(label)
 }
 $('repair').onchange=changed;$('musicEngine').onchange=changed
-function draft(){return {sourceDialogue:$('sourceDialogue').value,musicEngine:$('musicEngine').value,checks:Object.fromEntries(Object.keys(checkLabels).map(k=>[k,$('review-'+k).checked])),repair:$('repair').checked,seEnabled:$('seEnabled').checked,finish:finish(),image:img.src,width:img.naturalWidth,height:img.naturalHeight,pages,pageOrder,fixedOrder,shots:cuts,note:instructions(),music:$('bgm').checked?$('music').value:'',stabilize:$('stable').checked,quality:$('quality').value,subtitles:$('subs').checked,title:$('title').value,...credits(),blender:$('three').checked&&$('showTitle').checked}}
+function draft(){return {productionMode:$('productionMode').value,sourceDialogue:$('sourceDialogue').value,musicEngine:$('musicEngine').value,checks:Object.fromEntries(Object.keys(checkLabels).map(k=>[k,$('review-'+k).checked])),repair:$('repair').checked,seEnabled:$('seEnabled').checked,finish:finish(),image:img.src,width:img.naturalWidth,height:img.naturalHeight,pages,pageOrder,fixedOrder,shots:cuts,note:instructions(),music:$('bgm').checked?$('music').value:'',stabilize:$('stable').checked,quality:$('quality').value,subtitles:$('subs').checked,title:$('title').value,...credits(),blender:$('three').checked&&$('showTitle').checked}}
 const colors={female:['Aoede','Kore','Zephyr','Leda','Callirrhoe'],male:['Puck','Charon','Fenrir','Orus','Achird']};
 const timbre={Aoede:'軽やか',Kore:'凛とした',Zephyr:'明るい',Leda:'若々しい',Callirrhoe:'柔らかい',Puck:'快活',Charon:'落ち着き',Fenrir:'力強い',Orus:'芯がある',Achird:'親しみやすい'};
 const voiceGroup=v=>colors.female.includes(v)?'female':colors.male.includes(v)?'male':'unknown';
@@ -627,24 +627,49 @@ page.onpointerup=e=>{if(!origin)return;const a=rect(e);origin=null;if(a[2]-a[0]<
 async function load(p){
  if((cuts.length||img.naturalWidth)&&!confirm('現在の原稿とカット編集を置き換えますか？'))return;
  const tmp=new Image();tmp.src=p.image;await tmp.decode();if(tmp.naturalWidth*tmp.naturalHeight>36000000)throw Error('原稿を縮小してください');
- const width=tmp.naturalWidth,height=tmp.naturalHeight
- const parts=p.pages||[{name:'原稿',width,height,y:0}],ids=p.pageOrder||parts.map((_,i)=>i+1)
- validatePages({pages:parts,width,height})
- if(!Array.isArray(ids)||ids.length!==parts.length||parts.some((a,i)=>!ids.includes(i+1)))throw Error('読順を確認してください')
- if(p.shots?.some(({box:[x,y,r,b]})=>!parts.some(a=>x>=0&&r<=a.width&&y>=a.y&&b<=a.y+a.height&&r-x>=40&&b-y>=40)))throw Error('範囲がページ外です')
- img.src=p.image;await img.decode();pages=parts;pageOrder=ids;fixedOrder=p.fixedOrder??true;active=ids[0]-1;materials=[]
+ const width=tmp.naturalWidth,height=tmp.naturalHeight;
+ const parts=p.pages||[{name:'原稿',width,height,y:0}],ids=p.pageOrder||parts.map((_,i)=>i+1);
+ validatePages({pages:parts,width,height});
+ if(!Array.isArray(ids)||ids.length!==parts.length||parts.some((a,i)=>!ids.includes(i+1)))throw Error('読順を確認してください');
+ const originalWidth=Math.max(...parts.map(a=>a.width));
+ const packed=s=>s.box[0]>=originalWidth&&s.box[2]<=width&&s.box[1]>=0&&s.box[3]<=height
+  &&s.box[2]>s.box[0]&&s.box[3]>s.box[1]&&Array.isArray(s.panelBox)&&s.panelBox.length===4&&s.panelBox.every(Number.isInteger);
+ const hasPackedShots=(p.shots||[]).some(packed);
+ const restoredPortraits=new Map(Object.entries(p.portraits||{}));
+ const restoredShots=(p.shots||[]).map(s=>{
+  if(!packed(s))return s;
+  const {box:[x,y,r,b],panelBox,subject,actor,...shot}=s;
+  if(actor&&!restoredPortraits.has(actor)){
+   const portrait=document.createElement('canvas'),scale=Math.min(1,Math.sqrt(1800000/((r-x)*(b-y))));
+   portrait.width=Math.max(1,Math.floor((r-x)*scale));portrait.height=Math.max(1,Math.floor((b-y)*scale));
+   portrait.getContext('2d').drawImage(tmp,x,y,r-x,b-y,0,0,portrait.width,portrait.height);
+   restoredPortraits.set(actor,portrait.toDataURL('image/jpeg',.97));
+  }
+  return {...shot,actor,box:panelBox,subject:String(subject??'').split('. The reference views show ONE and the same person.')[0]};
+ });
+ if(restoredShots.some(({box:[x,y,r,b]})=>!parts.some(a=>x>=0&&r<=a.width&&y>=a.y&&b<=a.y+a.height&&r-x>=40&&b-y>=40)))throw Error('範囲がページ外です');
+ if(hasPackedShots){
+  const original=document.createElement('canvas');
+  original.width=originalWidth;original.height=Math.max(...parts.map(a=>a.y+a.height));
+  original.getContext('2d').drawImage(tmp,0,0);
+  img.src=original.toDataURL('image/jpeg',.97);
+ }else img.src=p.image;
+ await img.decode();pages=parts;pageOrder=ids;fixedOrder=p.fixedOrder??true;active=ids[0]-1;materials=[];
  $('sourceDialogue').value=typeof p.sourceDialogue==='string'?p.sourceDialogue.slice(0,1600):'';
  automaticReady=false;
- if(p.shots?.length||p.format==='furu-studio-1')$('method').value='manual'
+ const trailer=p.productionMode==='trailer'||p.shots?.some(shot=>shot.pvCard);
+ $('productionMode').value=trailer?'trailer':'manga';
+ $('productionMode').onchange();
+ if(!trailer&&(p.shots?.length||p.format==='furu-studio-1'))$('method').value='manual';
  mode()
 
  $('blank').hidden=true;page.hidden=false;$('tip').textContent='ドラッグで選択中のカット範囲を変更。＋ カットで次の範囲を追加できます。';
  portraits.clear();
- for(const [k,url] of Object.entries(p.portraits||{})){
+ for(const [k,url] of restoredPortraits){
   if(!/^data:image\/(png|jpeg|webp);base64,/.test(url))throw Error('設定画の形式を確認してください');
   const photo=new Image();photo.src=url;await photo.decode();if(photo.width*photo.height>2000000)throw Error('設定画が大きすぎます');portraits.set(k,photo)
  }
- $('seEnabled').checked=p.seEnabled!==false;seState();idx=0;cuts=p.shots||[];$('title').value=p.title||'';restoreCredits(p);if(p.music)$('music').value=p.music;edit();return true
+ $('seEnabled').checked=p.seEnabled!==false;seState();idx=0;cuts=restoredShots;$('title').value=p.title||'';restoreCredits(p);if(p.music)$('music').value=p.music;edit();return true
 }
 $('export').onclick=()=>{
  if(!img.naturalWidth)return say('先に原稿を読み込んでください');
@@ -678,7 +703,7 @@ function mode(){
  const m=$('method').value, auto=m==='auto',lock=(auto&&!automaticReady)||planning;
  $('editor').disabled=lock;$('editor').inert=lock;
  $('direction').disabled=auto||planning||m==='manual';
- const preview=m==='category'&&$('format').value===trailerFormat;
+ const preview=$('productionMode').value==='trailer'||m==='category'&&$('format').value===trailerFormat;
  $('note').disabled=m!=='text'&&!preview; $('format').disabled=$('genre').disabled=m!=='category';
  $('sourceDialogueField').hidden=preview||(m!=='category'&&!$('sourceDialogue').value);
  $('sourceDialogue').disabled=planning;
@@ -693,12 +718,29 @@ function mode(){
  $('quickRender').hidden=!auto||!automaticReady
 }
 $('method').onchange=()=>{mode();showAssets();changed()};
+const productionMode=$('productionMode');
+let manuscriptDirection;
+productionMode.onchange=()=>{
+ const value=productionMode.value,mv=value==='mv',trailer=value==='trailer';
+ $('storyWorkspace').hidden=mv;$('mvWorkspace').hidden=!mv;
+ $('productionHeading').textContent=mv?'曲に映像を合わせる':trailer?'見せ場から予告編を作る':'漫画をアニメに';
+ for(const id of ['storyMethod','storyFormat','storyPace'])$(id).hidden=trailer;
+ if(trailer&&$('format').value!==trailerFormat){
+  manuscriptDirection=[$('method').value,$('format').value];
+  $('method').value='category';$('format').value=trailerFormat;
+ }else if(!trailer&&!mv&&$('format').value===trailerFormat){
+  const [method,format]=manuscriptDirection||['auto',$('format').options[0].value];
+  $('method').value=method;$('format').value=format;
+ }
+ if(!mv){mode();showAssets()}
+ void api('production-mode',{value}).catch(error=>say(error.message));
+};
 for(const k of ['genre','format','pace'])$(k).onchange=()=>{mode();changed()}
 $('sourceDialogue').oninput=changed;
 function instructions(){
  const m=$('method').value
  const text=m==='text'?$('note').value:m==='category'?categoryDirection($('genre').value,$('format').value):''
- if(m==='category'&&$('format').value===trailerFormat)
+ if($('productionMode').value==='trailer'||m==='category'&&$('format').value===trailerFormat)
   return [trailerDirection,text,$('note').value,'作品名と署名が原稿にある場合は正確に書き、不明なら空欄。'].join(' ');
  const transcript=$('sourceDialogue').value.trim();
  const reference=transcript?'原稿から確認済みの音声台詞です。各行を読順どおり1発話として必ず逐語で採用し、全行の件数を照合してください。［語り］付きは印を発声せず speechMode=off。その他の台詞は追加しないでください。\n'+transcript+'\n':'';
@@ -892,8 +934,11 @@ async function request(single,auto=false){
  if(!auto&&$('editor').disabled)return say('シナリオを確認してください');
  if(!auto&&$('showTitle').checked&&$('three').checked&&!$('title').value.trim())return say('立体タイトルを入力してください');
  const p=draft();
- const preview=auto&&$('method').value==='category'&&$('format').value===trailerFormat;
+ const preview=auto&&($('productionMode').value==='trailer'||$('method').value==='category'&&$('format').value===trailerFormat);
+ if(preview){$('method').value='category';$('format').value=trailerFormat}
  const previewDraft=p.shots.some(s=>s.pvCard);
+ if(!auto&&previewDraft!==($('productionMode').value==='trailer'))
+  return say(previewDraft?'制作モードで「予告編・作品PV」を選んでください':'予告編のシナリオを作成してから書き出してください');
  if(!auto&&!previewDraft){const mismatch=dialogueMismatch(p.sourceDialogue,p.shots);if(mismatch)return say(mismatch)}
  if(single){p.shots=[cuts[idx]];p.thumbnailCut=1}
  if(!auto&&p.shots.some(s=>s.line&&s.voiceGroup==='unknown'))return say('声の区分を選択してください');
@@ -1065,9 +1110,25 @@ function showOperation(){
  button.hidden=!op.detail;
  button.onclick=op.detail==='setup'?settings:()=>$('result').scrollIntoView({behavior:'smooth'});
 }
+let mcpControl;
+$('mcpToggle').onclick=async()=>{
+ if(!mcpControl?.available){
+  say('MCPクライアントを起動します。既存の編集画面に接続する引数は --mcp --attach-running です。');
+  return;
+ }
+ try{await api('mcp-access',{on:!mcpControl.connected,code:$('mcpToggle').dataset.code});await poll()}
+ catch(error){say(error.message)}
+};
 async function poll(){
  state=await api('status');const {task:t,setup:s,keys:k}=state;
+ mcpControl=state.mcp;
+ const toggle=$('mcpToggle');
+ toggle.textContent=mcpControl.connected?'MCP 切断':'MCP 接続';
+ if(mcpControl.code)toggle.dataset.code=mcpControl.code;
+ else if(!mcpControl.connected)delete toggle.dataset.code;
+ $('mcpState').textContent=mcpControl.connected?'接続中':mcpControl.code?'照合番号 '+mcpControl.code:'未接続';
  showOperation();
+ document.dispatchEvent(new CustomEvent('studio-task',{detail:{task:t,setup:s}}));
  $('proposal').hidden=!state.review;
  if(state.review){const a=state.review.proposal;$('summary').textContent=Object.entries(a.finish||{}).filter(([k,v])=>finishSpecs[k]&&String(v)!==$(k).value).map(([k,v])=>finishSpecs[k][0]+' '+v+' ／ ').join('')+['SE '+(a.seEnabled===false?'オフ':'オン'),'タイトル '+(a.showTitle===false?'非表示':a.title||'未入力'),'作者 '+(a.showAuthor===false?'非表示':a.author||'未入力'),'透かし '+(a.showWatermark===false?'非表示':a.watermark||'なし'),'サムネイル '+(a.showFooter===false?'説明なし':[a.footer1,a.footer2].filter(Boolean).join(' / '))].join(' ｜ ')+' ／ '+a.shots.map((v,i)=>(i+1)+' '+v.actor+'「'+v.line+'」 '+(v.motionAction||v.action)+(v.screenText?' ［'+v.screenText+'］':'')).join(' ／ ')}
  if(!$('voice').options.length)state.voices.forEach(x=>$('voice').add(new Option(x,x)));

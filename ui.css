@@ -95,3 +95,29 @@
 .studio-downloads a:focus-visible{outline:2px solid #487553;outline-offset:2px}
 .studio-downloads span{color:#4e6456;font-size:11px;font-weight:700;letter-spacing:.025em}
 @media(max-width:540px){.studio-tools{justify-items:start;width:100%}.studio-downloads{width:100%}}
+
+.production-mode{max-width:31rem;margin-bottom:15px}
+.production-mode select{display:block;width:100%;font-weight:700}
+#mvWorkspace{display:grid;gap:18px;margin:0 0 20px}
+#mvWorkspace[hidden],#storyWorkspace[hidden],#storyMethod[hidden],#storyFormat[hidden],#storyPace[hidden]{display:none}
+#mvListen{width:min(100%,420px)}
+#mvRows{display:grid;gap:8px;margin-bottom:14px}
+.mv-cut{display:grid;grid-template-columns:5rem minmax(8rem,2fr) repeat(3,minmax(4rem,1fr)) auto;gap:8px;align-items:end;padding:8px;border:1px solid #d5ded6;border-radius:8px}
+.mv-cut label{min-width:0}
+.mv-cut input,.mv-cut select{width:100%}
+.mv-cut time{font-variant-numeric:tabular-nums;font-weight:700;align-self:center}
+.mv-cut-actions{display:flex;gap:4px}
+#mvError{color:#8b3323}
+@media(max-width:640px){
+ .mv-cut{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .mv-cut .mv-source{grid-column:span 2}
+ .mv-cut-actions{grid-column:1/-1}
+}
+
+.mcp-control{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:6px}
+.mcp-control span{width:auto;color:#48574d;font-size:.8rem}
+.mcp-control button{font-size:.82rem;padding:4px 9px}
+
+.mv-composition{grid-column:1/-1;margin:0}
+.mv-composition summary{padding:5px 7px}
+.mv-composition .fields{gap:8px}

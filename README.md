@@ -26,6 +26,14 @@ For API charges, check the provider's current rates for the models used in this 
 
 Music generation / 音楽生成　[ACE Music](https://acemusic.ai) v1 Flash · [Terms of use / 利用規約](LICENSE-ACE-Music.txt)
 
+## Production modes / 制作モード
+
+| Mode / モード | Starting point and result / 入力と出力 |
+|---|---|
+| Manga animation / まんがアニメ化（原稿・台詞主体） | Start with ordered pages, speakers and dialogue. Check the script, generate the cuts, and export the anime. / 原稿の読順、話者、台詞を基準に、台本を確認してアニメを書き出します。 |
+| OP / MV / OP・MV（曲主体） | Load the master track and video clips. Set source times and each cut’s length, then add optional SRT lyrics, title overlays and diagonal split screens. Generate a missing clip from a keyframe with the local H3 environment. / 曲を取り込み、映像の素材範囲とカット尺を合わせます。歌詞SRT、題字、斜めの2画面・5画面を追加できます。足りないカットは原画からH3で生成できます。 |
+| Trailer / Promo / 予告編・作品PV（作品の見せ場・ナレーション主体） | Start from the work’s most evocative scenes. Review an original narrated hook, new shots and the ending card. The work’s title and credited author appear on the final card when enabled. / 作品の見せ場を選び、新しい語りや映像を加えます。次回予告のカードに題名と作者名を表示できます。 |
+
 ## Two buttons after importing your pages / 原稿を入れたら、ボタンは2つ
 
 1. **Generate Storyboard**. Choose Automatic and drop the cover and story pages together. This sends the pages to OpenAI to set reading order, speakers, lines, acting, motion, voices, pauses, background music, sound effects, subtitles, quality, and credits. This step prepares the plan. / **シナリオ自動作成**　「おまかせ」を選び、表紙と本文をまとめてドロップします。このボタンで原稿をOpenAIに送り、読順、話者、台詞、演技、動き、声、間、BGM、SE、字幕、画質、クレジットを設定します。ここでは動画を作りません。
@@ -33,7 +41,7 @@ Music generation / 音楽生成　[ACE Music](https://acemusic.ai) v1 Flash · [
 
 Select a shot to choose an option or type your own direction. For example, change a character's voice across all shots, then extend the pause on their final line. Regenerate Storyboard replaces edited shots, so save the editable project first if you want to keep your work. If the app cannot read the title or author, it leaves that field hidden. Enable its checkbox to enter it manually. / カットを選ぶと、候補からの選択や自由入力で変更できます。例として、同じ登場人物の声をまとめて変更し、最後の一言だけ間を少し延ばせます。「シナリオを作り直す」は編集済みカットを置き換えるため、今の状態を残すときは先に編集データを保存します。題名や著者名が読み取れなければ非表示で進みます。チェックを入れると手入力できます。
 
-In Category mode, choose Trailer / Promo to emphasize highlights, Character Introduction to reveal a character through expression and dialogue, or Narrated Explainer to distinguish narration already present in the source from character speech. Each format uses the supplied manga pages. / 「カテゴリ指定」では、見せ場を強調する「予告編・作品PV」、表情や台詞から人物を伝える「キャラクター紹介」、原稿の語りと会話を聞き分けられる「ナレーション付き解説」を選べます。どの構成も読み込んだ漫画原稿を使います。
+In Manga Animation, the Category setting also offers Character Introduction and Narrated Explainer. Each uses the supplied pages. / 「まんがアニメ化」の「カテゴリ指定」には、表情や台詞から人物を伝える「キャラクター紹介」、原稿の語りと会話を聞き分けられる「ナレーション付き解説」があります。どちらも読み込んだ漫画原稿を使います。
 
 ![Generate a storyboard in Automatic mode / おまかせでシナリオを作成する](assets/guide/scene-08.jpg)
 
@@ -146,7 +154,9 @@ The app checks voice assignments against generated speech, dialogue against the 
 
 Use the download buttons near the app's connection status to save the illustrated manual (PDF) and the complete production skill (ZIP). / アプリの接続表示の近くにあるボタンから、操作マニュアル（PDF）と制作スキル一式（ZIP）を保存できます。
 
-Configure the MCP client's stdio server to run `node` with the absolute path to `server.mjs` and `--mcp` as arguments. If the app's regular launch uses the same port, set `STUDIO_PORT` to a free one. Enter the pages and keys on the page at the URL returned by `studio_status`. Separate processes have separate API keys and edit states. / MCP クライアントの stdio サーバーに node を指定し、引数に server.mjs の絶対パスと --mcp を指定してください。通常起動とポートが競合する場合は環境変数 STUDIO_PORT に空きポートを指定します。studio_status が返したURLの画面に原稿とキーを入力します。別プロセスのAPIキーや編集状態は共有されません。
+To connect to the editor already running, configure the MCP client to run Node with the absolute path to `server.mjs` and the arguments `--mcp --attach-running`. Use the editor’s port as `STUDIO_PORT` if it was launched with a custom port. Match the short code shown by the client to the code in the editor, then press **MCP Connect**. **MCP Disconnect** revokes access and leaves the editor and active jobs running. / 起動済みの編集画面につなぐには、MCPクライアントで Node を指定し、引数に `server.mjs` の絶対パスと `--mcp --attach-running` を設定します。独自ポートを使っていれば、同じ値を `STUDIO_PORT` に指定します。クライアントと画面に表示される照合番号を確認して「MCP 接続」を押します。「MCP 切断」後も編集画面と進行中のジョブは動作します。
+
+To launch a separate editor, use `--mcp` on an available port and open the URL from `studio_status`. Each independent editor holds its own draft and API registration. / 別の編集画面を新規起動するには、空いているポートで `--mcp` を指定し、`studio_status` のURLを開きます。独立して起動した画面ごとに台本とAPI接続を管理します。
 
 - Check hardware and progress with `studio_environment` and `studio_status`. / studio_environment と studio_status で機材・進捗を確認します。
 - Use `studio_storyboard` to read the current edit without the image data. / studio_storyboard で画像本体を除く編集中の情報を取得します。

@@ -4,7 +4,10 @@ import {normalizeChecks} from './ui.js'
 import {copyFile} from 'node:fs/promises'
 import {keyArt,pick,imageModels} from './art.mjs';
 import {createServer} from 'node:http';
-import {createReadStream,existsSync} from 'node:fs';
+import {createReadStream,createWriteStream,existsSync} from 'node:fs';
+import {Transform} from 'node:stream';
+import {pipeline} from 'node:stream/promises';
+import {mvProject} from './mv-plan.mjs';
 import {readFile,writeFile,mkdir,rm,stat,rename} from 'node:fs/promises';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {join,resolve} from 'node:path';
@@ -18,6 +21,26 @@ const loopback='127.0.0.1';
 const studioPort=()=>Number(process.env.STUDIO_PORT||18748);
 const dir=win?root.replace(/^\\\\wsl(?:\.localhost|\$)\\Ubuntu\\/i,'/').replace(/^([A-Za-z]):/,(_,d)=>'/mnt/'+d.toLowerCase()).replaceAll('\\','/'):root;
 const token=()=>randomBytes(30).toString('hex');
+const mcpLifetime=75_000;
+const mvAssets=join(data,'mv-assets');
+const mediaId=/^[a-f0-9-]{36}$/;
+async function uploadMv(req){
+ const role=req.headers['x-studio-media'];
+ if(!['audio','video'].includes(role))throw Error('曲または映像クリップを指定してください');
+ await mkdir(mvAssets,{recursive:true});
+ const id=randomUUID(),temp=join(mvAssets,id+'.part');
+ let bytes=0;
+ const limit=new Transform({transform(chunk,_enc,done){
+  bytes+=chunk.length;
+  done(bytes>160*1024*1024?Error('素材は1ファイル160MB以内です'):null,chunk);
+ }});
+ try{
+  await pipeline(req,limit,createWriteStream(temp,{flags:'wx'}));
+  if(!bytes)throw Error('空の素材を読み込めません');
+  await rename(temp,join(mvAssets,id+'.'+role));
+ }finally{await rm(temp,{force:true})}
+ return {id};
+}
 export function run(args,p,cb=()=>{}){
  return new Promise((ok,bad)=>{
  const script='set -e; export COMFY_HOME="${COMFY_HOME:-$HOME/ComfyUI}"; py="$PWD/.venv/bin/python"; if [ "$1" = upscale.py ] && [ -x "$COMFY_HOME/.venv/bin/python" ]; then py="$COMFY_HOME/.venv/bin/python"; fi; if [ ! -x "$py" ]; then py="$COMFY_HOME/.venv/bin/python"; fi; if [ ! -x "$py" ]; then py=python3; fi; exec "$py" -u "$@"';
@@ -35,14 +58,47 @@ function image(p){
  if(!/^data:image\/(?:png|jpeg|webp);base64,/.test(p.image))throw Error('PNG / JPG / WebP 原稿が必要です');
  return Buffer.from(p.image.split(',')[1],'base64');
 }
-async function body(req){
- const chunks=[];let n=0;for await(const c of req){n+=c.length;if(n>64*1024*1024)throw Error('入力が大きすぎます');chunks.push(c)}
+async function body(req,limit=64*1024*1024){
+ const chunks=[];let n=0;for await(const c of req){n+=c.length;if(n>limit)throw Error('入力が大きすぎます');chunks.push(c)}
  return Buffer.concat(chunks).toString()
 }
-export async function start(api=local()){
+export async function start(api=local(),{stdio=false}={}){
  await mkdir(cache,{recursive:true});
  let origin,grant,valid=0,cookie=token(),task={},setup={},plan=null,review=null;
  const key='studio_'+token().slice(0,10),auth=()=>({openai:api.hasKey('openai'),gemini:api.hasKey('gemini')});
+ let directMcp=stdio,attachment=null;
+ const attachmentNow=()=>{
+  if(attachment&&attachment.expires<Date.now())attachment=null;
+  return attachment;
+ };
+ const mcpState=()=>{
+  const peer=attachmentNow();
+  return {connected:directMcp||peer?.approved===true,available:stdio||Boolean(peer),
+   code:peer&&!peer.approved?peer.id.slice(-6):null};
+ };
+ function mcpAccess(p){
+  if(typeof p?.on!=='boolean')throw Error('MCP接続状態を確認してください');
+  const peer=attachmentNow();
+  if(stdio){directMcp=p.on;return mcpState()}
+  if(!peer||p.code!==peer.id.slice(-6))throw Error('MCPクライアントを起動し、照合番号を確認してください');
+  peer.approved=p.on;
+  return mcpState();
+ }
+ function nativeMcp(p){
+  if(stdio||!p||!(/^[a-f0-9]{60}$/).test(p.id)||!['offer','call','release'].includes(p.action))return {forbidden:true};
+  const peer=attachmentNow();
+  if(peer&&peer.id!==p.id)return {forbidden:true};
+  if(p.action==='offer'){
+   attachment=peer||{id:p.id,approved:false};
+   attachment.expires=Date.now()+mcpLifetime;
+   return {connected:attachment.approved};
+  }
+  if(!peer)return {forbidden:true};
+  if(p.action==='release'){attachment=null;return {}}
+  if(!peer.approved)return {forbidden:true};
+  peer.expires=Date.now()+mcpLifetime;
+  return {call:true};
+ }
  function ready(){if(!auth().gemini||!auth().openai)throw Error('OpenAI と Gemini の両方を接続してください')}
  function idle(){if(task.busy||setup.busy)throw Error('実行中の処理が完了してからお試しください')}
  function beginSetup(group,license=false){
@@ -52,7 +108,7 @@ export async function start(api=local()){
     .catch(e=>setup.error=e.message).finally(()=>setup.busy=false);
   return setup;
  }
- let exportTitle='',saving=false
+ let exportTitle='',saving=false,productionMode='manga'
  async function persist(items){
   if(saving)throw Error('保存中です')
   const current=task
@@ -72,7 +128,7 @@ export async function start(api=local()){
    const folder=join(data,id);await mkdir(folder);
    await writeFile(join(folder,'page'),image(p));
    for(const s of p.shots){delete s.audio;delete s.keyframe;delete s.overlay}
-   const script=Object.fromEntries(['pages','pageOrder','fixedOrder','width','height','title','note','music','musicEngine','checks','repair','seEnabled','subtitles','blender','quality','stabilize','showTitle','author','showAuthor','showWatermark','showFooter','footer1','footer2','thumbnailCut','watermark','finish','shots'].map(k=>[k,p[k]]));
+   const script=Object.fromEntries(['productionMode','pages','pageOrder','fixedOrder','width','height','title','note','music','musicEngine','checks','repair','seEnabled','subtitles','blender','quality','stabilize','showTitle','author','showAuthor','showWatermark','showFooter','footer1','footer2','thumbnailCut','watermark','finish','shots'].map(k=>[k,p[k]]));
    await writeFile(join(folder,'project.json'),JSON.stringify(script,null,2));
    const temp=join(data,id+'.recent')
    await writeFile(temp,id);await rename(temp,join(data,'recent.txt'))
@@ -129,7 +185,12 @@ export async function start(api=local()){
       const mime=page[0]===255?'jpeg':page[0]===137?'png':'webp'
       return {project:{...a,image:'data:image/'+mime+';base64,'+page.toString('base64')},movie:existsSync(join(folder,'anime.mp4'))?'/movie/'+id:null}
     }
-    case 'status':return {recent:existsSync(join(data,'recent.txt')),voicePreview:true,installDefaults:true,generationAllowed:api.allowWrite!==false,keys:auth(),linked:!!api.source,imageModels,models,voices,task,setup,sample:existsSync(join(root,'sample.png'))&&existsSync(join(root,'sample.json')),review};
+    case 'status':return {recent:existsSync(join(data,'recent.txt')),voicePreview:true,installDefaults:true,generationAllowed:api.allowWrite!==false,keys:auth(),linked:!!api.source,imageModels,models,voices,task,setup,sample:existsSync(join(root,'sample.png'))&&existsSync(join(root,'sample.json')),review,productionMode,mcp:mcpState()};
+    case 'mcp-access':return mcpAccess(p);
+    case 'production-mode':{
+      if(!['manga','mv','trailer'].includes(p?.value))throw Error('制作モードを確認してください');
+      productionMode=p.value;return {productionMode};
+    }
     case 'keys':if(!api.register)throw Error('API検証パネルから登録してください');await api.register(p);return auth();
     case 'clear':idle();api.clear?.();return auth();
     case 'sample':return {...JSON.parse(await readFile(join(root,'sample.json'),'utf8')),image:'data:image/png;base64,'+(await readFile(join(root,'sample.png'))).toString('base64')};
@@ -161,6 +222,35 @@ export async function start(api=local()){
     }
     case 'reviewed':review=null;return {};
     case 'draft':image(p);if(plan?.image!==p.image)review=null;plan=p;return {saved:true};
+    case 'mv-clip':{
+      idle();
+      const seconds=p.seconds,motion=String(p.motion||'').trim();
+      if(!Number.isFinite(seconds)||seconds<1||seconds>8||!motion||motion.length>1200)throw Error('動きと1〜8秒の尺を指定してください');
+      const id=randomUUID(),folder=join(data,id);
+      const page=image(p);
+      task={id,stage:'OP／MV • H3クリップを準備中',busy:true,start:Date.now(),cutLabels:['キーフレームから生成']};
+      const current=task;
+      (async()=>{
+       await mkdir(folder);await writeFile(join(folder,'page'),page);
+       await run(['mv_worker.py','clip',id],{seconds,motion},x=>Object.assign(current,x));
+      })().catch(e=>current.error=e.message).finally(()=>current.busy=false);
+      return task}
+    case 'mv-render':{
+      idle();const project=mvProject(p);
+      const id=randomUUID(),folder=join(data,id);
+      task={id,stage:'OP／MV • 曲とカットを照合中',busy:true,start:Date.now(),cutLabels:project.cuts.map(c=>c.label)};
+      const current=task;
+      (async()=>{
+       const videos=new Set(project.cuts.flatMap(c=>[c.asset,...c.layers.map(layer=>layer.asset)]));
+       for(const [asset,role] of [[project.song,'audio'],...[...videos].map(asset=>[asset,'video'])]){
+        if(!mediaId.test(asset)||!(await stat(join(mvAssets,asset+'.'+role)).catch(()=>null))?.isFile())
+         throw Error('OP／MVの素材を取り込み直してください');
+       }
+       await mkdir(folder);await writeFile(join(folder,'mv.json'),JSON.stringify(project));
+       await run(['mv_worker.py','render',id],project,x=>Object.assign(current,x));
+       current.url='/movie/'+id;current.thumbnail='/thumbnail/'+id;
+      })().catch(e=>current.error=e.message).finally(()=>current.busy=false);
+      return task}
     case 'retry-save':{
       if(!task.url||p.id!==task.id||!task.downloads?.failed.length||saving)throw Error('再保存できるファイルがありません')
       return persist(task.downloads.failed)
@@ -185,6 +275,17 @@ export async function start(api=local()){
    res.setHeader('Content-Security-Policy',"default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob: data:; frame-ancestors 'none'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'");
    try{
     if('http://'+req.headers.host!==origin)return json({},403);
+    if(route==='/mcp-attach'&&req.method==='POST'){
+     if(req.headers.origin||req.headers['sec-fetch-site']||req.headers['content-type']!=='application/json')
+      return json({},403);
+     const message=JSON.parse(await body(req,256*1024)),state=nativeMcp(message);
+     if(state.forbidden)return json({error:'スタジオ画面でMCPを接続してください'},403);
+     if(!state.call)return json(state);
+     const {invoke}=await import('./mcp.mjs');
+     if(attachmentNow()?.id!==message.id||!attachment.approved)
+      return json({error:'スタジオ画面でMCPを接続してください'},403);
+     return json({value:await invoke(studio,message.tool,message.args)});
+    }
     const set=()=>res.setHeader('Set-Cookie',key+'='+cookie+'; HttpOnly; SameSite=Strict; Path=/');
     if(api.source&&route==='/activate'&&req.method==='POST'&&req.headers.origin===new URL(api.source).origin&&grant&&valid>Date.now()&&new URLSearchParams(await body(req)).get('grant')===grant){
       grant=null;set();res.writeHead(303,{Location:'/'});return res.end()
@@ -192,7 +293,9 @@ export async function start(api=local()){
     if(!api.source&&req.method==='GET'&&route==='/'&&req.headers['sec-fetch-site']!=='cross-site')set();
     else if(!req.headers.cookie?.split(/;\s*/).includes(key+'='+cookie))return json({error:'接続を開始してください'},403);
     if(req.method==='POST'){
-      if(req.headers.origin!==origin||req.headers['content-type']!=='application/json')return json({},403);
+      if(req.headers.origin!==origin)return json({},403);
+      if(route==='/mv-upload')return json(await uploadMv(req));
+      if(req.headers['content-type']!=='application/json')return json({},403);
       return json(await op(route.slice(1),JSON.parse(await body(req))));
     }
     if(req.method==='GET'&&(route==='/manual-download.pdf'||route==='/skill.zip')){
@@ -203,7 +306,7 @@ export async function start(api=local()){
        'Content-Disposition':'attachment; filename="'+name+'"','Content-Length':content.length});
      return res.end(content);
     }
-    const types={'/LICENSE-ACE-Music.txt':['LICENSE-ACE-Music.txt','text/plain; charset=utf-8'],'/':['studio.html','text/html; charset=utf-8'],'/ui.css':['ui.css','text/css'],'/ui.js':['ui.js','text/javascript'],'/manual.pdf':['manual.pdf','application/pdf']};
+    const types={'/LICENSE-ACE-Music.txt':['LICENSE-ACE-Music.txt','text/plain; charset=utf-8'],'/':['studio.html','text/html; charset=utf-8'],'/ui.css':['ui.css','text/css'],'/ui.js':['ui.js','text/javascript'],'/mv-ui.js':['mv-ui.js','text/javascript'],'/mv-plan.mjs':['mv-plan.mjs','text/javascript'],'/manual.pdf':['manual.pdf','application/pdf']};
     if(Object.hasOwn(types,route)){
      const [f,t]=types[route];const b=await readFile(join(root,f));res.writeHead(200,{'Content-Type':t});return res.end(b)
     }
@@ -230,7 +333,9 @@ export async function start(api=local()){
  });
  await new Promise((ok,bad)=>http.once('error',bad).listen(api.source?0:studioPort(),loopback,ok));
  origin='http://'+loopback+':'+http.address().port;
- return {origin,startComfy(){return beginSetup('AutoStart')},issue(){grant=token();valid=Date.now()+60000;return {action:origin+'/activate',grant}},revoke(){grant=null;cookie=token()},close(){api.clear?.();http.close()},op,getDraft:()=>plan,propose:x=>review=x};
+ const studio={origin,startComfy(){return beginSetup('AutoStart')},issue(){grant=token();valid=Date.now()+60000;return {action:origin+'/activate',grant}},revoke(){grant=null;cookie=token();attachment=null},close(){api.clear?.();http.close()},op,getDraft:()=>plan,propose:x=>review=x,
+  mcpEnabled:()=>directMcp};
+ return studio;
 }
 async function runningStudio(){
  const port=studioPort();
@@ -281,13 +386,17 @@ async function reuseStudio(){
 
 async function main(){
  const mcp=process.argv.includes('--mcp');
+ if(mcp&&process.argv.includes('--attach-running')){
+  const {serveAttached}=await import('./mcp.mjs');
+  return serveAttached('http://'+loopback+':'+studioPort());
+ }
  if(!mcp&&process.argv.includes('--reuse-running')){
    if(!await reuseStudio())process.exitCode=2;
    return;
  }
  const open=!mcp&&process.argv.includes('--open');
  // Another launcher may finish starting while this one checks its prerequisites.
- const studio=await start().catch(async error=>{
+ const studio=await start(local(),{stdio:mcp}).catch(async error=>{
    if(open&&error.code==='EADDRINUSE'&&await reuseStudio())return null;
    throw error;
  });

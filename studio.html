@@ -7,9 +7,13 @@
   <button id="operationDetails" type="button" hidden>詳細を見る</button>
 </section>
 <div class="top">
-  <div><small>01　/　STORYBOARD</small><h1>漫画をアニメに</h1></div>
+  <div><h1 id="productionHeading">漫画をアニメに</h1></div>
   <div class="studio-tools">
     <div id="keys">接続確認中</div>
+    <div class="mcp-control">
+      <button id="mcpToggle" type="button">MCP 接続</button>
+      <span id="mcpState" role="status">未接続</span>
+    </div>
     <div class="studio-downloads" role="group" aria-label="資料のダウンロード">
       <a href="/manual-download.pdf" download="FURU-Animation-Studio-Manual.pdf" aria-label="マニュアルPDFをダウンロード">マニュアル <span>PDF ↓</span></a>
       <a href="/skill.zip" download="furu-animation-studio-skill.zip" aria-label="制作スキルZIPをダウンロード">制作スキル <span>ZIP ↓</span></a>
@@ -19,18 +23,53 @@
 <details id="hardware"><summary id="hwSummary">PC環境を確認しています…</summary>
 <div id="hwRows"></div><p>WSLでローカル生成する際の目安です。VRAMは搭載量で判定します。空きが少ない場合はほかのGPU処理が終わるまでお待ちください。</p><button type="button" id="hwRefresh">再確認</button></details>
 <article id="proposal" hidden><h2>MCPからの提案</h2><p id="summary"></p><button id="accept">反映</button> <button id="decline">見送る</button></article>
-<section class="layout">
+<div class="production-mode">
+  <label>制作モード<select id="productionMode">
+    <option value="manga">まんがアニメ化（原稿・台詞主体）</option>
+    <option value="mv">OP・MV（曲主体）</option>
+    <option value="trailer">予告編・作品PV（作品の見せ場・ナレーション主体）</option>
+  </select></label>
+</div>
+<section id="mvWorkspace" hidden>
+  <article>
+    <h2>曲と映像素材</h2>
+    <div class="fields">
+      <label>基準の曲<input id="mvSong" type="file" accept=".wav,.mp3,.m4a,.aac,.ogg,.flac,audio/*"></label>
+      <label>映像クリップ<input id="mvVideos" type="file" accept=".mp4,.mov,.webm,.mkv,video/*" multiple></label>
+    </div>
+    <audio id="mvListen" controls hidden></audio>
+    <p id="mvAudioInfo" role="status"></p>
+    <details><summary>キーフレームからH3映像を作る</summary>
+      <div class="fields">
+        <label>原画<input id="mvStill" type="file" accept="image/png,image/jpeg,image/webp"></label>
+        <label>尺（秒）<input id="mvNewSeconds" type="number" min="1" max="8" step=".25" value="4"></label>
+      </div>
+      <label>動かす内容<textarea id="mvMotion" rows="2" maxlength="1200" placeholder="どの人物や物が、どこからどこへ動くか"></textarea></label>
+      <button id="mvGenerate" type="button">H3でクリップを生成</button>
+    </details>
+  </article>
+  <article>
+    <div class="row"><h2>曲に合わせたカット</h2><button id="mvAdd" type="button">＋ カット</button></div>
+    <div id="mvRows"></div>
+    <p id="mvSchedule" role="status"></p>
+    <label>歌詞字幕（任意・SRT）<textarea id="mvLyrics" rows="3" maxlength="16000" placeholder="開始・終了時刻と歌詞をSRT形式で貼り付け"></textarea></label>
+    <label>作品名<input id="mvTitle" maxlength="72"></label>
+    <button id="mvRender" type="button" class="primary full">OP／MVを書き出す</button>
+    <p id="mvError" role="status"></p>
+  </article>
+</section>
+<section id="storyWorkspace" class="layout">
 <article><div class="row"><h2>原稿</h2><div><button type="button" hidden id="recent">前回の生成設定を開く</button> <button id="sample" hidden>作例を試す</button> <button id="export">編集データを保存</button></div></div>
 <div id="drop"><div id="blank"><strong>＋</strong><b>漫画や資料をまとめてドロップ</b><p>漫画は PNG・JPG・WebP など。指示メモや人物資料も一緒に。未対応ファイルは保留します。</p></div><canvas hidden></canvas></div>
 <p id="tip">原稿を読み込むと、画面上で人物の範囲を指定できます。</p>
 <div id="assets"></div>
 <p id="orderInfo" role="status"></p>
-<label>作り方<select id="method"><option value="auto">おまかせ</option><option value="text">自由入力</option><option value="category">カテゴリ指定</option><option value="manual">手動で作成・編集</option></select></label>
-<fieldset id="direction"><label>ジャンル<select id="genre"><option>日常コメディ</option><option>歴史・古典</option><option>青春</option><option>ファンタジー</option><option>ドラマ</option><option>ホラー・サスペンス</option><option>アクション</option><option>解説</option></select></label>
-<label>構成<select id="format"><option>漫画の読順に沿う</option><option>4コマの起承転結</option><option>ショートアニメ</option><option>音楽を軸にした映像</option><option>予告編・作品PV</option><option>キャラクター紹介</option><option>ナレーション付き解説</option></select></label>
+<label id="storyMethod">作り方<select id="method"><option value="auto">おまかせ</option><option value="text">自由入力</option><option value="category">カテゴリ指定</option><option value="manual">手動で作成・編集</option></select></label>
+<fieldset id="direction"><label id="storyGenre">ジャンル<select id="genre"><option>日常コメディ</option><option>歴史・古典</option><option>青春</option><option>ファンタジー</option><option>ドラマ</option><option>ホラー・サスペンス</option><option>アクション</option><option>解説</option></select></label>
+<label id="storyFormat">構成<select id="format"><option>漫画の読順に沿う</option><option>4コマの起承転結</option><option>ショートアニメ</option><option>音楽を軸にした映像</option><option hidden>予告編・作品PV</option><option>キャラクター紹介</option><option>ナレーション付き解説</option></select></label>
 <label>どんなアニメにする？<textarea id="note" rows="3" placeholder="例　テンポのいい日常コメディ。最後は全員の反応を少し長めに。"></textarea></label>
 <label id="sourceDialogueField" hidden>照合用の台詞（任意）<textarea id="sourceDialogue" rows="4" maxlength="1600" placeholder="原稿どおりに1行1発話。画面外の語りは［語り］を行頭に。"></textarea></label>
-<label>カット構成<select id="pace"><option value="fast">お手軽 • 4〜6カットを目安にまとめる</option><option value="full">じっくり • 台詞とリアクションを細かく描く</option></select></label>
+<label id="storyPace">カット構成<select id="pace"><option value="fast">お手軽 • 4〜6カットを目安にまとめる</option><option value="full">じっくり • 台詞とリアクションを細かく描く</option></select></label>
 </fieldset><button id="auto" class="primary full">①　シナリオ自動作成</button>
 <p>原稿と指示をOpenAIに送信します。生成は従量課金です。</p></article>
 <article><h2>シナリオ確認</h2><p id="reviewHint">解析結果を確認し、カットを選んで手直しできます。動画は生成開始を押すまで作りません。</p>
@@ -121,11 +160,12 @@
 <p id="outHint" aria-live="polite"></p></div><button class="primary full" id="make" aria-describedby="renderCost">動画作成</button><p id="renderCost">押すと原稿・台詞・指示を使用するAPI（OpenAI・Gemini）に送信し、従量課金の生成を開始します。映像とBGMはPCで生成します。</p></div></div>
 </fieldset></article></section>
 <article id="result" hidden><div class="row"><h2 id="step" aria-live="polite"></h2><a id="saveThumb" hidden download="thumbnail.png">サムネイルを保存 ↓</a><a id="save" hidden download="anime.mp4">MP4を保存 ↓</a></div><progress id="busy"></progress><video controls hidden playsinline></video><p id="where"></p><div id="exportStatus" role="status"></div><a href="https://acemusic.ai" target="_blank" rel="noopener noreferrer">ACE Music</a><section id="checkReport" aria-live="polite"></section></article>
-<footer>FURU ANIMATION STUDIO　/　1.0.1 <span>MULTI PAGE　 ·　 1080p / 720p　 ·　 24 fps</span></footer>
+<footer>FURU ANIMATION STUDIO　/　1.1.0 <span>MULTI PAGE　 ·　 1080p / 720p　 ·　 24 fps</span></footer>
 </main>
 <dialog><div class="row"><h2>環境・API設定</h2><button id="close">閉じる</button></div>
 <p id="mode"></p><div id="form"><label>OpenAI API キー<input type="password" id="oa" autocomplete="off"></label><label>Gemini API キー<input type="password" id="gm" autocomplete="off"></label>
 <div class="row"><button id="reset">キーを消去</button><button class="primary" id="connect">接続を確認して登録</button></div></div>
 <hr><h2>ローカル環境</h2><p id="local"></p><div id="list"></div>
 <div id="meter" hidden><b id="stage"></b><progress id="bar"></progress><p id="stats" aria-live="polite"></p><button id="pause">一時停止</button></div><p id="error"></p></dialog>
-<div id="toast" role="status" hidden></div><script type="module" src="/ui.js"></script></html>
+<div id="toast" role="status" hidden></div><script type="module" src="/ui.js"></script>
+<script type="module" src="/mv-ui.js"></script></html>

@@ -1,8 +1,12 @@
-# FURU Animation Studio v1.0.1 — Shot planning and speech timing for manga animation
+# FURU Animation Studio v1.1.0 — Manga animation, music-led editing and trailers
 
 ## Abstract
 
 A project holds one to 24 pages and up to 24 shots. Each shot connects visual references to a speaker, a performance, movement and sound. An editor can change one performance without repeating page analysis. Node.js runs on Windows and the local rendering environment runs in WSL 2. External APIs handle selected stages, including page analysis and speech synthesis.
+
+## Production modes and time references
+
+Manga animation times cuts from speech and pauses. OP / MV locks the timeline to an imported track, assigns whole frames at 24 fps, retimes each selected source range and draws lyrics at track timestamps. A difference of more than one frame requires the edit to be corrected before export. Trailer / Promo builds a narrated hook, two motion shots, a brief editorial transition and a final card with the work's credits. The voice check uses the new narration. Visual identity checks apply to the motion shots.
 
 ## Data flow
 

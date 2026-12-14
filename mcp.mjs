@@ -1,6 +1,7 @@
 import { createInterface } from 'node:readline';
-import { randomUUID } from 'node:crypto';
-import {finishSchema,validateFinish,checksSchema,normalizeChecks} from './ui.js';
+import appPackage from './package.json' with {type:'json'};
+import { randomBytes,randomUUID } from 'node:crypto';
+import {finishSchema,validateFinish,checksSchema,normalizeChecks,trailerDirection,trailerStoryboard} from './ui.js';
 import { validate } from './providers.mjs';
 const empty={type:'object',properties:{},additionalProperties:false};
 const tools=[
@@ -12,10 +13,12 @@ const tools=[
  ['studio_render','Start the current approved draft or one shot, with API costs and local GPU use.',{type:'object',properties:{confirmed:{const:true},cut:{type:'integer',minimum:1,maximum:24}},required:['confirmed'],additionalProperties:false}]
 ].map(([name,description,inputSchema])=>({name,description,inputSchema}));
 export async function invoke(app,name,args={}){
+ const status=await app.op('status');
  if(name==='studio_status'){
-    const {keys,task,setup,models}=await app.op('status');return {url:app.origin,keys,task,setup,models}
+    const {keys,task,setup,models,productionMode}=status;return {url:app.origin,keys,task,setup,models,productionMode};
  }
  if(name==='studio_environment')return app.op('inspect');
+ if(status.productionMode==='mv')throw Error('OP・MVの曲とカットはアプリの専用編集画面で扱います');
  const p=app.getDraft();
  if(!p)throw Error('アプリ画面で漫画を読み込んでください');
  const {image,renderRefs,invalidRefs,...board}=p;
@@ -24,7 +27,13 @@ export async function invoke(app,name,args={}){
     if(name==='studio_plan'&&args.confirmed!==true)throw Error('API利用の承認が必要です');
     const brief=args.brief??'';
     if(typeof brief!=='string'||brief.length>1200)throw Error('演出希望は1200文字以内です');
-    const edits=name==='studio_plan'?await app.op('plan',{...p,automatic:true,note:[brief.trim(),p.note].filter(Boolean).join('\n')}):args;
+    const trailer=status.productionMode==='trailer';
+    const edits=name==='studio_plan'?await app.op('plan',{...p,automatic:!trailer,
+      ...(trailer?{presentation:'trailer'}:{}),note:[trailer?trailerDirection:'',brief.trim(),p.note].filter(Boolean).join('\n')}):args;
+    if(trailer&&name==='studio_plan'){
+      const pages=p.pages||[{width:p.width,height:p.height,y:0}];
+      edits.shots=trailerStoryboard(edits,{pages});
+    }
     if(name==='studio_propose'&&args.finish!==undefined)validateFinish(args.finish);
     const proposal={...board};
     if(name==='studio_plan')proposal.finish=edits.finish;
@@ -41,8 +50,11 @@ export async function invoke(app,name,args={}){
  }
  if(name==='studio_render'){
     if(args.confirmed!==true)throw Error('生成の承認が必要です');
-    if((await app.op("status")).review)throw Error("提案を適用または破棄してから生成してください");
-    const copy=structuredClone({image,...board});
+    if(status.review)throw Error('提案を適用または破棄してから生成してください');
+    const trailer=board.shots.some(shot=>shot.pvCard);
+    if(status.productionMode&&trailer!==(status.productionMode==='trailer'))
+      throw Error('現在の制作モードに対応する台本を選んでください');
+    const copy=structuredClone({image,...board,productionMode:trailer?'trailer':'manga'});
     if(invalidRefs)throw Error('人物資料を確認してください');
     if(renderRefs){
      if(renderRefs.shots.length!==copy.shots.length)throw Error('人物資料を確認してください');
@@ -54,7 +66,10 @@ export async function invoke(app,name,args={}){
  }
  throw Error('Unknown tool')
 }
-export function serve(app){
+export function serve(app,{call=(name,args)=>{
+ if(app.mcpEnabled&&!app.mcpEnabled())throw Error('スタジオ画面でMCPを接続してください');
+ return invoke(app,name,args);
+}}={}){
  const io=createInterface({input:process.stdin});
  const send=x=>process.stdout.write(JSON.stringify(x)+'\n');
  io.on('close',()=>app.close());
@@ -63,13 +78,38 @@ export function serve(app){
   if(req?.id===undefined)return;
   const base={jsonrpc:'2.0',id:req.id};
   let result;
-  if(req.method==='initialize')result={protocolVersion:['2025-11-25','2025-06-18','2025-03-26','2024-11-05'].includes(req.params?.protocolVersion)?req.params.protocolVersion:'2025-11-25',capabilities:{tools:{}},serverInfo:{name:'furu-animation-studio',version:'1.0.0'}};
+  if(req.method==='initialize')result={protocolVersion:['2025-11-25','2025-06-18','2025-03-26','2024-11-05'].includes(req.params?.protocolVersion)?req.params.protocolVersion:'2025-11-25',capabilities:{tools:{}},serverInfo:{name:'furu-animation-studio',version:appPackage.version}};
   else if(req.method==='tools/list')result={tools};
   else if(req.method==='ping')result={};
   else if(req.method==='tools/call'){
-   try{const value=await invoke(app,req.params.name,req.params.arguments);result={content:[{type:'text',text:JSON.stringify(value)}]}}
+   try{const value=await call(req.params.name,req.params.arguments);result={content:[{type:'text',text:JSON.stringify(value)}]}}
    catch(e){result={isError:true,content:[{type:'text',text:e.message}]}}
   }else return send({...base,error:{code:-32601,message:'Method not found'}});
   send({...base,result})
  })
+}
+
+export async function serveAttached(origin){
+ const id=randomBytes(30).toString('hex');
+ async function exchange(action,extra={}){
+  const reply=await fetch(origin+'/mcp-attach',{
+   method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,id,...extra}),
+   redirect:'error',signal:AbortSignal.timeout(45000),
+  });
+  const result=await reply.json();
+  if(!reply.ok)throw Error(result.error||'FURU Animation Studio の起動を確認してください');
+  return result;
+ }
+ await exchange('offer');
+ console.error('FURU Animation Studio '+origin+' MCP 照合番号 '+id.slice(-6));
+ let watching=false;
+ const heartbeat=setInterval(async()=>{
+  if(watching)return;
+  watching=true;
+  try{await exchange('offer')}catch{}finally{watching=false}
+ },20000);
+ serve({close(){
+  clearInterval(heartbeat);
+  void exchange('release').catch(()=>{});
+ }},{call:async(tool,args)=>(await exchange('call',{tool,args})).value});
 }
