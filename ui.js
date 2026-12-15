@@ -976,7 +976,7 @@ $('outMP4').onchange=$('outPNG').onchange=updateDownloadHint
 updateDownloadHint()
 async function request(single,auto=false){
  if(!img.naturalWidth||loading||planning)return say('原稿の読み込みを確認してください');
- if(state.generationAllowed===false)return say('この検証パネルは接続確認専用です。生成許可付きで起動してください。');
+ if(state.generationAllowed===false)return say('現在の接続では生成が許可されていません。');
  if(!connected())return settings();
  if(!auto&&$('finishFields').querySelector(':invalid')){$('fine').open=true;q('#finishFields :invalid').reportValidity();return}
  if(!auto&&$('editor').disabled)return say('シナリオを確認してください');
@@ -1228,7 +1228,7 @@ async function poll(){
  $('artpanel').hidden=!state.imageModels;$('sample').hidden=!state.sample;$('recent').hidden=!state.recent;
  $('keys').textContent=['openai','gemini'].map((n,i)=>(i?'Gemini':'OpenAI')+(k[n]?' ● 接続済み':' ○ 未接続')).join('　');
  if(state.generationAllowed===false)$('keys').textContent+='　接続確認専用（生成には --allow-generation が必要です）';
- $('mode').textContent=$('keys').textContent+'　'+(state.linked?'ローカルAPI検証画面で登録・解除できます。':'両方のキーが必要です。キーは起動中のメモリだけに保持します。');
+ $('mode').textContent=$('keys').textContent+'　'+(state.linked?'接続元で登録したキーを使用しています。':'両方のキーが必要です。キーは起動中のメモリだけに保持します。');
  $('form').hidden=state.linked;
  if(s.busy&&!dialog.open)$('mode').textContent+='　導入中';
  for(const i of ['try','make','auto'])$(i).disabled=!!(planning||submitting||t.busy||s.busy);

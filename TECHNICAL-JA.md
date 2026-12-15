@@ -1,4 +1,4 @@
-# FURU Animation Studio v1.2.0　原稿・曲・作品の見せ場を基準にした動画制作
+# FURU Animation Studio v1.2.1　原稿・曲・作品の見せ場を基準にした動画制作
 
 ## 要旨
 

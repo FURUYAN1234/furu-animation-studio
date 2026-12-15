@@ -207,7 +207,7 @@ export async function start(api=local(),{stdio=false,port=studioPort()}={}){
       return {preferredSeconds:seconds,clipCount:spans.length,songSpan,updated,
        recommendation:seconds===null?recommendShort(spans,songSpan):null};
     }
-    case 'keys':if(!api.register)throw Error('API検証パネルから登録してください');await api.register(p);return auth();
+    case 'keys':if(!api.register)throw Error('この接続ではアプリからキーを変更できません。');await api.register(p);return auth();
     case 'clear':idle();api.clear?.();return auth();
     case 'sample':return {...JSON.parse(await readFile(join(root,'sample.json'),'utf8')),image:'data:image/png;base64,'+(await readFile(join(root,'sample.png'))).toString('base64')};
     case 'inspect':return run(['installer.py','inspect']);
