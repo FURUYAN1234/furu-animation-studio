@@ -196,8 +196,10 @@ export function createSceneRenderer({data,projects,run}){
       ledger.status='held';
       ledger.error=error.message;
     }).finally(async()=>{
-      active.delete(id);
-      try {await update();}finally{onComplete(structuredClone(ledger));}
+      try {await update();}finally{
+        active.delete(id);
+        onComplete(structuredClone(ledger));
+      }
     }).catch(()=>{});
     return structuredClone(ledger);
   }
