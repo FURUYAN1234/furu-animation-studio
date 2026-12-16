@@ -1,18 +1,12 @@
 @echo off
 setlocal
+call "%~dp0WindowsBootstrap.cmd" update %1
+if errorlevel 30 exit /b 30
+if errorlevel 1 exit /b 1
 if /i "%~1"=="--check" (
-  call "%~dp0NodeSetup.cmd" --check
+  "%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -File "%~dp0WindowsSetup.ps1" -Mode Guest -GuestMode Check
 ) else (
-  call "%~dp0NodeSetup.cmd" --update
+  "%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -File "%~dp0WindowsSetup.ps1" -Mode Guest -GuestMode Update
 )
 if errorlevel 1 exit /b 1
-echo [Studio] Checking installed components and ACE Music v1 Flash updates...
-if /i "%~1"=="--check" (
-  wsl.exe -d Ubuntu --cd "%~dp0." --exec bash setup.sh --check
-  if errorlevel 1 exit /b 1
-  exit /b 0
-)
-wsl.exe -d Ubuntu --cd "%~dp0." --exec bash setup.sh --update
-if errorlevel 1 (echo Check WSL Ubuntu, Python and FFmpeg. & pause & exit /b 1)
-echo Ready. Run Start.cmd
-pause
+exit /b %STUDIO_FORMFRAME_STATUS%

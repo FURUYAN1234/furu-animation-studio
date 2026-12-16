@@ -1,31 +1,26 @@
 @echo off
 setlocal
-if /i "%~1"=="--check" (
-  call "%~dp0NodeSetup.cmd" --check
-) else (
-  call "%~dp0NodeSetup.cmd"
-)
+call "%~dp0WindowsBootstrap.cmd" start %1
+if errorlevel 30 exit /b 30
 if errorlevel 1 exit /b 1
-if /i not "%~1"=="--check" (
-  node "%~dp0server.mjs" --reuse-running --start-comfy
-  if errorlevel 3 goto startup_failed
-  if not errorlevel 2 (
-    if errorlevel 1 goto startup_failed
-    exit /b 0
-  )
-)
-echo [Studio] Checking local requirements...
-if /i "%~1"=="--check" (
-  wsl.exe -d Ubuntu --cd "%~dp0." --exec bash setup.sh --check
-  if errorlevel 1 exit /b 1
+if /i "%~1"=="--check" goto check
+"%STUDIO_NODE%" "%~dp0server.mjs" --reuse-running --start-comfy
+if errorlevel 3 goto failed
+if not errorlevel 2 (
+  if errorlevel 1 goto failed
   exit /b 0
 )
-wsl.exe -d Ubuntu --cd "%~dp0." --exec bash setup.sh
-if errorlevel 1 (echo Setup failed. Check WSL and the message above. & pause & exit /b 1)
-node "%~dp0server.mjs" --open --start-comfy
-if errorlevel 1 goto startup_failed
+"%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -File "%~dp0WindowsSetup.ps1" -Mode Guest -GuestMode Setup
+if errorlevel 1 goto failed
+"%STUDIO_NODE%" "%~dp0server.mjs" --open --start-comfy
+if errorlevel 1 goto failed
 exit /b 0
 
-:startup_failed
-pause
+:check
+"%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -File "%~dp0WindowsSetup.ps1" -Mode Guest -GuestMode Check
+if errorlevel 1 exit /b 1
+exit /b %STUDIO_FORMFRAME_STATUS%
+
+:failed
+echo [Studio] Setup or launch stopped. See the preceding error.
 exit /b 1

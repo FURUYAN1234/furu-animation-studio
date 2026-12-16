@@ -169,6 +169,23 @@ To launch a separate editor, use `--mcp` on an available port and open the URL f
 - Use `studio_render` to generate the selected shot or all shots. For operations using external APIs, set `confirmed` to `true` within the user's requested scope. / studio_render は選択カットまたは全カットを生成します。外部APIを使う操作は利用者の依頼範囲で confirmed を true にします。
 - Install the complete linked production skill folder in your client's skills directory. / [制作スキル](skill/furu-animation-studio/SKILL.md) はフォルダーごと使用するクライアントのスキルディレクトリへ入れてください。
 
+## Match a 3D background to an animated character / 2D人物と3D背景の撮影を合わせる
+
+In the OP / MV or vertical short editor, open **3D背景とカメラ**. Choose **人物＋3D背景（緑背景素材）** for an animated character against a green screen. Keep the original song alignment when generating the character footage with H3. For a moving camera, read the character footage first and record matching camera points at their exact frames. The 3D stage follows those points. A cut filmed with a fixed camera can use a fixed 3D background.
+
+OP／MVまたは縦型ショートの編集画面で **3D背景とカメラ** を開きます。緑背景で生成した2D人物には **人物＋3D背景（緑背景素材）** を選びます。H3の歌唱カットは元の曲と同期させたまま使います。カメラを動かすときは人物映像を確認し、対応するフレームの撮影位置と画角を入力します。人物映像を固定カメラで撮影した場合は背景も固定できます。
+
+| Field / 項目 | Meaning / 入力する内容 |
+| --- | --- |
+| `frame` | Zero-based frame within the cut at 24 fps. Include the first and last frames. ／ カット内の0から始まるフレーム番号。24 fpsで最初と最後を含めます。 |
+| `yaw`, `pitch` | Horizontal and vertical angles in degrees. Positive pitch looks down from a higher camera. ／ 左右と上下の角度。正の `pitch` は高い位置から見下ろします。 |
+| `radius`, `fov` | Distance in meters and vertical field of view in degrees. A smaller `fov` at a constant radius zooms in. ／ 距離はメートル、縦画角は度。距離が一定のまま画角を狭めるとズームインします。 |
+| `shiftX`, `shiftY` | Optional subject offsets as fractions of the frame, positive toward the right and bottom. ／ 人物の画面上の位置補正。右と下が正。省略できます。 |
+
+Review the character and 3D stage together in motion before exporting the approved timeline. Confirm the direction of the move, the moment a foreground object crosses, and the song and caption timing. For a fully 2D cut, keep **元の映像**.
+
+書き出し前に人物と3D背景を通し再生し、カメラの動く方向、前景が横切る位置と時刻、歌と字幕の同期を確認します。人物も背景も2Dのカットは **元の映像** を使います。
+
 ## Testing / 検査
 
 Run `node --test` with Node.js. With the Python dependencies installed, run `python -m unittest discover -v`. These tests make no paid external generation calls. Assess actual quality by playing the video and checking motion, characters, voices, background audio, and subtitles. The app marks shots it could not review automatically as Needs Review. / Node.js で node --test を実行します。Python の依存を用意した環境で python -m unittest discover -v を実行します。これらのテストでは外部の有料生成を行いません。実際の品質は、生成した動画の動き、人物、声と背景音、字幕を再生して確認します。自動検査が実施できなかったカットは要確認として表示します。

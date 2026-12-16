@@ -2,34 +2,59 @@
 set -eu
 cd "$(dirname "$0")"
 export COMFY_HOME="${COMFY_HOME:-$HOME/ComfyUI}"
-echo '[1/3] Python / FFmpeg'
-for tool in python3 ffmpeg ffprobe; do
-  command -v "$tool" >/dev/null || { echo "Missing $tool. Install python3-venv, ffmpeg and fonts-noto-cjk in Ubuntu."; exit 1; }
+check=false
+update=false
+windows=false
+for arg in "$@"; do
+  case "$arg" in
+    --check) check=true;;
+    --update) update=true;;
+    --from-windows) windows=true;;
+    *) echo "Unknown setup option: $arg"; exit 2;;
+  esac
 done
+echo '[1/3] Python / FFmpeg'
+dependencies_ok() {
+  for tool in /usr/bin/python3 ffmpeg ffprobe fc-match; do command -v "$tool" >/dev/null || return 1; done
+  /usr/bin/python3 -c 'import tarfile,venv; assert hasattr(tarfile,"data_filter")' &&
+    ffmpeg -hide_banner -encoders 2>/dev/null | grep -q 'libx264' &&
+    ffmpeg -hide_banner -filters 2>/dev/null | grep -q 'ass'
+}
+if ! dependencies_ok; then
+  if "$check" || [ ! -t 0 ]; then
+    echo 'Missing Ubuntu packages: python3-venv, ffmpeg or fonts-noto-cjk.'; exit 1
+  fi
+  printf 'Install missing dependencies from the Ubuntu package repositories? [y/N] '
+  read -r answer
+  case "$answer" in
+    y|Y) sudo apt-get update && sudo apt-get install python3-venv ffmpeg fonts-noto-cjk fontconfig;;
+    *) exit 2;;
+  esac
+  dependencies_ok || { echo 'Ubuntu dependency validation did not pass.'; exit 1; }
+fi
+if ! "$windows"; then
+  echo 'FormFrame: no verified Linux installer is registered in this build.'
+  if "$check"; then exit 2; fi
+fi
 echo '[2/3] Python libraries'
 if [ -x .venv/bin/python ] && .venv/bin/python -c 'import PIL,requests,cv2' >/dev/null 2>&1; then
   py=.venv/bin/python
 elif [ -x "$COMFY_HOME/.venv/bin/python" ] && "$COMFY_HOME/.venv/bin/python" -c 'import PIL,requests,cv2' && [ ! -d .venv ]; then
   py="$COMFY_HOME/.venv/bin/python"
 else
-  if [ "${1:-}" = "--check" ]; then echo "Missing Python dependencies. Run Setup.cmd."; exit 1; fi
+  if "$check"; then echo 'Missing Python dependencies.'; exit 1; fi
   py=.venv/bin/python
-  uv_bin="$(command -v uv || true)"
-  if [ -z "$uv_bin" ] && [ -x "$HOME/.local/bin/uv" ]; then uv_bin="$HOME/.local/bin/uv"; fi
-  if python3 -c 'import ensurepip' >/dev/null 2>&1; then
-    python3 -m venv .venv
-  elif [ -n "$uv_bin" ] && [ ! -e .venv ]; then
-    "$uv_bin" venv --seed --python /usr/bin/python3 .venv
-  elif python3 -m pip --help 2>/dev/null | grep -q -- '--python'; then
-    python3 -m venv --without-pip .venv
-    python3 -m pip --isolated --python "$py" install --no-cache-dir --disable-pip-version-check 'pip>=24'
-  else
-    echo "Ubuntu に python3-venv を導入してから再実行してください。既存のPython環境は変更しません。"; exit 1
-  fi
+  /usr/bin/python3 -m venv .venv
   "$py" -m pip --isolated install --no-cache-dir --disable-pip-version-check --only-binary=:all: 'pip>=24' -r requirements.txt
 fi
-if [ "${1:-}" = "--update" ] && [ "$py" = ".venv/bin/python" ]; then
+if "$update" && [ "$py" = ".venv/bin/python" ]; then
   "$py" -m pip --isolated install --no-cache-dir --disable-pip-version-check --only-binary=:all: --upgrade -r requirements.txt
 fi
 echo '[3/3] ComfyUI / H3 / ACE Music v1 Flash / AnimeSharpV2'
-"$py" -u bootstrap.py "$@"
+if "$check"; then
+  "$py" -u bootstrap.py --check
+elif "$update"; then
+  "$py" -u bootstrap.py --update
+else
+  "$py" -u bootstrap.py
+fi

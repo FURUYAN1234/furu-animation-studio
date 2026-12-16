@@ -129,6 +129,8 @@ def write_mv_credit(stream, text, frames, *, ending, vertical):
 
 
 def export_timeline(project, folder):
+    from scene_worker import isolated, content_hash, video_frames, IDENTITY
+
     vertical = project.get('format') == 'short'
     height = (project['resolution'] * 16)//9 if vertical else 1080
     width = project['resolution'] if vertical else 1920
@@ -142,19 +144,29 @@ def export_timeline(project, folder):
     timeline = []
     position = 0
     for index, cut in enumerate(project['cuts']):
+        scene = project['sceneCuts'][index] if 'sceneCuts' in project else None
         info=ASSETS/(cut['asset']+'.singing.json')
-        sync=json.loads(info.read_text(encoding='utf8')) if info.is_file() else None
+        sync=json.loads(info.read_text(encoding='utf8')) if not (scene and scene['pure']) and info.is_file() else None
         if sync and (sync['song']!=project['song'] or sync['start']!=start_frame+position or
                      cut['from']!=0 or abs(cut['to']*FPS-cut['frames'])>.03 or sync['frames']!=cut['frames']):
             raise ValueError(f'カット {index+1} の歌唱素材と曲の位置・尺が一致しません。')
-        timeline.append((cut, position, bool(sync)))
+        timeline.append((cut, position, bool(sync), scene))
         position += cut['frames']
     parts = []
     cut_titles = []
-    for index, (cut, position, locked) in enumerate(timeline):
+    for index, (cut, position, locked, scene) in enumerate(timeline):
         report(stage=f'OP／MV • カット {index+1} / {len(project["cuts"])}')
         source = ASSETS / (cut['asset'] + '.video')
-        if cut['to'] > duration(source) + .05:
+        start, end=cut['from'],cut['to']
+        if scene:
+            run_id,cut_id=scene['runId'],scene['cutId']
+            if not all(IDENTITY.fullmatch(value) for value in (run_id,cut_id)):
+                raise ValueError('3Dカットの書き出しIDを確認してください。')
+            source=isolated(ROOT/'data'/'scene-runs',f'{run_id}/{cut_id}/cut.mp4')
+            if content_hash(source)!=scene['sha256'] or video_frames(source)!=cut['frames']:
+                raise ValueError('描画済み3Dカットが変わりました。再描画してください。')
+            start,end,locked=0,cut['frames']/FPS,True
+        if end > duration(source) + .05:
             raise ValueError(f'カット {index+1} の素材終了時刻が元の動画を越えています。')
         part = folder / f'mv-{index:03}.mp4'
         frames=cut['frames']
@@ -164,7 +176,7 @@ def export_timeline(project, folder):
         graphic=cut.get('graphic')
         composed=folder/f'composite-{index:03}.mp4' if graphic else part
         main=folder/f'base-{index:03}.mp4' if layers else composed
-        prepare_picture(source,cut['from'],cut['to']-cut['from'],frames,main,None if layers or graphic else title,
+        prepare_picture(source,start,end-start,frames,main,None if layers or graphic else title,
                         size=(width,height),focus=cut.get('focus',.5),locked=locked)
         if vertical and cut.get('title'):
             cut_titles.append((cut['title'], position, position+frames))

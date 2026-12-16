@@ -30,3 +30,9 @@ node_modules/
 !skill/furu-animation-studio/agents/
 !skill/furu-animation-studio/agents/openai.yaml
 !.gitattributes
+!WindowsSetup.ps1
+!start.bat
+!studio-hardware.json
+!scene-tools.json
+!assets/
+!assets/formframe-probe.glb

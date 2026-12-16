@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "formframe": {
+    "version": "0.2.0",
+    "commit": "3f0443ca9e2bd7bac462297576e6187cef035b6a",
+    "license": "MIT",
+    "windowsX64": {
+      "url": "https://github.com/sungkue/FormFrame/releases/download/v0.2.0/formframe-v0.2.0-windows-x64.exe",
+      "bytes": 8543744,
+      "sha256": "c63d888fdddfe01587552cbf4de4d7267e17aef97afc395587493035eaf5e24d"
+    }
+  }
+}

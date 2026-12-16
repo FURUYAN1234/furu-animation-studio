@@ -102,6 +102,15 @@
 #mvWorkspace[hidden],#storyWorkspace[hidden],#storyMethod[hidden],#storyFormat[hidden],#storyPace[hidden]{display:none}
 #mvListen{width:min(100%,420px)}
 #mvRows{display:grid;gap:8px;margin-bottom:14px}
+#mvScene>.fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+#mvSceneRows>.fields{grid-template-columns:repeat(3,minmax(0,1fr))}
+#mvScene .fields label{min-width:0}
+#mvScene .row{justify-content:start}
+#mvScenePreview{width:100%;max-height:460px}
+#mvSceneSuggestion{margin-block:10px;padding-inline-start:20px}
+@media(max-width:640px){
+ #mvScene>.fields,#mvSceneRows>.fields{grid-template-columns:1fr}
+}
 .mv-cut{display:grid;grid-template-columns:5rem minmax(8rem,2fr) repeat(3,minmax(4rem,1fr)) auto;gap:8px;align-items:end;padding:8px;border:1px solid #d5ded6;border-radius:8px}
 .mv-cut label{min-width:0}
 .mv-cut input,.mv-cut select{width:100%}

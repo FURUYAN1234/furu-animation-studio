@@ -16,6 +16,11 @@ def build(tag):
         raise ValueError('The editor footer does not match the package version')
     for required in ['downloads.mjs','NodeSetup.cmd','flash.py','NOTICE','LICENSE-ACE-Music.txt','Update.cmd','appearance.py','review.mjs','frame_audit.py','studio-nodes.zip','hardware.py','bootstrap.py','studio_runtime.py','finish.py','sound.py','effects.py','manual.pdf','mv-plan.mjs','mv-ui.js','mv_worker.py','mv_visual.py','skill_archive.py','skill/furu-animation-studio/SKILL.md','skill/furu-animation-studio/agents/openai.yaml']:
         if not files.get(required):raise ValueError('Missing '+required)
+    for required in ('start.bat','WindowsBootstrap.cmd','WindowsSetup.ps1','studio-hardware.json',
+                     'scene-plan.mjs','scene-projects.mjs','scene-assets.mjs','scene-direction.mjs','scene-render.mjs',
+                     'scene_geometry.py','scene_worker.py','blender_scene.py','formframe-setup.mjs','scene-tools.json',
+                     'assets/formframe-probe.glb'):
+        if not files.get(required):raise ValueError('Missing '+required)
     files['SHA256SUMS.json']=(json.dumps({k:digest(v) for k,v in files.items()},sort_keys=True,indent=2)+'\n').encode()
     dest=out/f'FURU-Animation-Studio-v{version}.zip'
     with zipfile.ZipFile(dest,'x',compression=zipfile.ZIP_DEFLATED) as z:

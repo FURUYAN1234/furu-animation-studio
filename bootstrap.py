@@ -27,7 +27,7 @@ def setup(check_only=False,update=False):
     runtime=view.get('runtime',{})
     if runtime.get('blocked'):
         print('指定先が空でなく、ComfyUIを識別できません。内容を保持しました。')
-        return
+        return 2 if check_only or update else 0
     if view['online'] and view['missing']:print('不足ノード:',', '.join(view['missing']))
     if runtime.get('absent'):print('追加対象:',', '.join(runtime['absent']))
     fresh=bool(runtime) and not runtime['core']
@@ -57,28 +57,29 @@ def setup(check_only=False,update=False):
     provision=fresh or runtime.get('absent') or (runtime.get('managed') and not runtime['ready'])
     if not files and not provision:
         print('既定モデルは配置済み。アプリでハッシュを検証できます。')
-        return
+        return 2 if check_only and (view.get('missing') or needs_music) else 0
     for m in files:
         print(m['group'],Path(m['path']).name,fmt(m['size']-m['partial']))
     need=sum(m['size']-m['partial'] for m in files)
     print('既定の動画用モデルの残り',fmt(need),'。Blenderは任意で追加できます。')
     if check_only or not sys.stdin.isatty():
         print('確認のみ。取得する場合はアプリの「環境・API設定」を使ってください。')
-        return
+        return 2 if check_only or update else 0
     group='Studio' if provision else 'Required'
     if provision:print('本体はGitHub、依存ライブラリはPyPI、追加ノードは同梱ソース。新規環境の空き容量目安はモデルに加えて25GBです。')
     action='不足分を取得・検証・配置し、本体をローカルで起動' if group=='Studio' else '不足モデルを取得・検証・配置'
     if input(action+'しますか？ [y/N] ').strip().lower() not in ('y','yes'):
         print('保留しました。アプリからも追加できます。')
-        return
+        return 2 if update else 0
     print('Ctrl+C で中断。大容量モデルは次回、途中から再開できます。')
     inst.STOP.unlink(missing_ok=True)
     inst.emit=progress
     inst.run({'Studio':'StudioVisual','Required':'Visual'}.get(group,group) if flash else group)
+    return 0
 
 if __name__=='__main__':
     try:
-        setup('--check' in sys.argv,'--update' in sys.argv)
+        sys.exit(setup('--check' in sys.argv,'--update' in sys.argv))
     except (InterruptedError,KeyboardInterrupt):
         print('\n一時停止しました。次回またはアプリから再開できます。')
     except Exception as exc:

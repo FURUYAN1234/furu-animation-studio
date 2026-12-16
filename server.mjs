@@ -1,3 +1,8 @@
+import {validateSceneAsset} from './scene-assets.mjs';
+import {createSceneProjects} from './scene-projects.mjs';
+import {createSceneRenderer} from './scene-render.mjs';
+import {suggestSceneDirection} from './scene-direction.mjs';
+import {formFrameStatus} from './formframe-setup.mjs';
 import {saveOutputs,selection} from './downloads.mjs'
 import {inspect,inspectMv,retake,improved} from './review.mjs'
 import {normalizeChecks} from './ui.js'
@@ -20,16 +25,24 @@ const win=process.platform==='win32';
 const loopback='127.0.0.1';
 const studioPort=()=>Number(process.env.STUDIO_PORT||18748);
 const alternatePortCount=5;
-const dir=win?root.replace(/^\\\\wsl(?:\.localhost|\$)\\Ubuntu\\/i,'/').replace(/^([A-Za-z]):/,(_,d)=>'/mnt/'+d.toLowerCase()).replaceAll('\\','/'):root;
+const wslDistribution=process.env.STUDIO_WSL_DISTRO||'Ubuntu';
+const uncRoot=win?root.match(/^\\\\wsl(?:\.localhost|\$)\\([^\\]+)\\(.*)$/i):null;
+if(uncRoot&&uncRoot[1].toLowerCase()!==wslDistribution.toLowerCase())throw Error('Studioの配布場所と利用するUbuntuが一致しません');
+const dir=win?(uncRoot?'/'+uncRoot[2]:root.replace(/^([A-Za-z]):/,(_,d)=>'/mnt/'+d.toLowerCase())).replaceAll('\\','/'):root;
 const token=()=>randomBytes(30).toString('hex');
 const mcpLifetime=75_000;
-const mvAssets=join(data,'mv-assets');
+const mvAssets=join(data,'mv-assets'), sceneAssets=join(data,'scene-assets');
+const sceneProjects=createSceneProjects({directory:join(data,'scene-projects'),mediaDirectory:mvAssets,sceneMediaDirectory:sceneAssets});
+const sceneRenderer=createSceneRenderer({data,projects:sceneProjects,run});
 const mediaId=/^[a-f0-9-]{36}$/;
-async function uploadMv(req){
+async function uploadMv(req,scene=false){
  const role=req.headers['x-studio-media'];
- if(!['audio','video','graphic'].includes(role))throw Error('曲または映像クリップを指定してください');
- await mkdir(mvAssets,{recursive:true});
- const id=randomUUID(),temp=join(mvAssets,id+'.part');
+ const allowed=scene?['mask','glb']:['audio','video','graphic'];
+ if(!allowed.includes(role))throw Error(scene?'人物マスクまたはGLBを指定してください':'曲または映像クリップを指定してください');
+ const destination=scene?sceneAssets:mvAssets;
+ await mkdir(destination,{recursive:true});
+ const id=randomUUID(),temp=join(destination,id+'.part');
+ let metadata;
  let bytes=0;
  const limit=new Transform({transform(chunk,_enc,done){
   bytes+=chunk.length;
@@ -38,15 +51,16 @@ async function uploadMv(req){
  try{
   await pipeline(req,limit,createWriteStream(temp,{flags:'wx'}));
   if(!bytes)throw Error('空の素材を読み込めません');
-  await rename(temp,join(mvAssets,id+'.'+role));
+  if(scene)metadata=await validateSceneAsset(temp,role);
+  await rename(temp,join(destination,id+'.'+role));
  }finally{await rm(temp,{force:true})}
- return {id};
+ return {id,...metadata};
 }
 export function run(args,p,cb=()=>{}){
  return new Promise((ok,bad)=>{
  const script='set -e; export COMFY_HOME="${COMFY_HOME:-$HOME/ComfyUI}"; py="$PWD/.venv/bin/python"; if [ "$1" = upscale.py ] && [ -x "$COMFY_HOME/.venv/bin/python" ]; then py="$COMFY_HOME/.venv/bin/python"; fi; if [ ! -x "$py" ]; then py="$COMFY_HOME/.venv/bin/python"; fi; if [ ! -x "$py" ]; then py=python3; fi; exec "$py" -u "$@"';
  const params=['bash','-c',script,'studio',...args];
- const proc=spawn(win?'wsl.exe':'bash',win?['-d','Ubuntu','--cd',dir,'--exec',...params]:params.slice(1),{windowsHide:true,...(win?{}:{cwd:root})});
+ const proc=spawn(win?'wsl.exe':'bash',win?['-d',wslDistribution,'--cd',dir,'--exec',...params]:params.slice(1),{windowsHide:true,...(win?{}:{cwd:root})});
  let last;
  proc.on('error',bad);proc.stdin.on('error',()=>{});proc.stderr.resume();
  createInterface({input:proc.stdout}).on('line',l=>{try{last=JSON.parse(l);cb(last)}catch{}});
@@ -210,7 +224,7 @@ export async function start(api=local(),{stdio=false,port=studioPort()}={}){
     case 'keys':if(!api.register)throw Error('この接続ではアプリからキーを変更できません。');await api.register(p);return auth();
     case 'clear':idle();api.clear?.();return auth();
     case 'sample':return {...JSON.parse(await readFile(join(root,'sample.json'),'utf8')),image:'data:image/png;base64,'+(await readFile(join(root,'sample.png'))).toString('base64')};
-    case 'inspect':return run(['installer.py','inspect']);
+    case 'inspect':return {...await run(['installer.py','inspect']),formframe:await formFrameStatus()};
     case 'pause':if(setup.busy&&setup.group!=='AutoStart')await writeFile(join(data,'pause'),'');return {};
     case 'install':{
       idle();if(p.group?.includes('Flash')&&p.license!==true)throw Error('Flash利用規約の確認が必要です');if(!['Flash','FlashUpdate','StudioFlash','RequiredFlash','Visual','Studio','Runtime','Music','Start','Required','H3','ACE','Blender','AnimeSharpV2'].includes(p.group)||p.confirm!==true)throw Error('取得するモデルを確認してください');
@@ -278,11 +292,23 @@ export async function start(api=local(),{stdio=false,port=studioPort()}={}){
       run(['mv_worker.py','score',id],{brief,seconds,bpm,kind,lyrics},x=>Object.assign(current,x))
         .catch(e=>current.error=e.message).finally(()=>current.busy=false);
       return task}
+    case 'scene-export':
     case 'short-render':
     case 'mv-render':{
       idle();
-      const short=route==='short-render';
-      const project=mvProject({...p,format:short?'short':undefined});
+      const useScene=route==='scene-export';
+      const short=useScene?productionMode==='short':route==='short-render';
+      let design;
+      if(useScene){
+       if(!['mv','short'].includes(productionMode))throw Error('作品と同じ制作モードで書き出してください');
+       if(p.confirmed!==true)throw Error('本番の書き出しを承認してください');
+       design=await sceneRenderer.exportSource(p.runId,productionMode);
+       if(p.cuts!==undefined&&(!Array.isArray(p.cuts)||p.cuts.length!==design.cuts.length))
+        throw Error('カットごとの説明を作品と照合してください');
+      }
+      const project=mvProject({...p,...design,format:short?'short':undefined,
+        ...(design?{cuts:design.cuts.map((cut,i)=>({...p.cuts?.[i],...cut}))}:{})});
+      if(design)project.sceneCuts=design.cuts.map(cut=>cut.scene??null);
       const modeName=short?'縦型ショート':'OP／MV';
       // Read the generated song's own metadata, so direct clients get the same check as the UI.
       const song=project.song&&await readFile(join(mvAssets,project.song+'.score.json'),'utf8').then(JSON.parse).catch(error=>{
@@ -296,7 +322,7 @@ export async function start(api=local(),{stdio=false,port=studioPort()}={}){
       task={id,stage:modeName+' • 素材とカットを照合中',busy:true,start:Date.now(),cutLabels:project.cuts.map(c=>c.label)};
       const current=task;
       (async()=>{
-       const videos=new Set(project.cuts.flatMap(c=>[c.asset,...c.layers.map(layer=>layer.asset)]));
+       const videos=new Set(project.cuts.flatMap((c,i)=>[...(project.sceneCuts?.[i]?.pure?[]:[c.asset]),...c.layers.map(layer=>layer.asset)]));
        const graphics=new Set(project.cuts.map(c=>c.graphic).filter(Boolean));
        for(const [asset,role] of [...(project.song?[[project.song,'audio']]:[]),...[...videos].map(asset=>[asset,'video']),
                                   ...[...graphics].map(asset=>[asset,'graphic'])]){
@@ -317,6 +343,33 @@ export async function start(api=local(),{stdio=false,port=studioPort()}={}){
        current.stage=modeName+' 書き出し完了'+(current.checks.failed||current.checks.partial||flags?' • 内容を確認してください':'');
       })().catch(e=>current.error=e.message).finally(()=>current.busy=false);
       return task}
+    case 'scene-save':{
+      if(p?.plan?.mode!==productionMode)throw Error('現在の制作モードで設計を保存してください');
+      return sceneProjects.write(p);
+    }
+    case 'scene-status':return p?.runId?sceneRenderer.status(p.runId):sceneProjects.status(p.id);
+    case 'scene-adopt':{
+      const project=await sceneProjects.status(p.id);
+      if(project.design.mode!==productionMode)throw Error('現在の制作モードで演出を採用してください');
+      return sceneProjects.adopt(p);
+    }
+    case 'scene-plan':{
+      const project=await sceneProjects.status(p.id);
+      if(project.design.mode!==productionMode||p.revision!==project.revision)throw Error('提案する作品と版を再確認してください');
+      return suggestSceneDirection(api,project,p,sceneProjects.reserveDirection);
+    }
+    case 'scene-render':{
+      if(setup.busy||task.busy&&task.kind!=='scene')idle();
+      const project=await sceneProjects.status(p.id);
+      if(project.design.mode!==productionMode)throw Error('現在の制作モードで描画してください');
+      const point={kind:'scene',busy:true,stage:'3Dカットを準備中',start:Date.now()};
+      const run=await sceneRenderer.begin(p,{
+        onUpdate(ledger){if(task.id===ledger.id){task.stage='3Dカットの描画';task.scene=ledger}},
+        onComplete(ledger){if(task.id===ledger.id){task.busy=false;task.stage=ledger.status==='complete'?'3Dカットの描画完了':'3Dカットに要確認項目があります';task.scene=ledger}},
+      });
+      if(task.id!==run.id)task={...point,id:run.id,busy:run.status==='running',scene:run};
+      return run;
+    }
     case 'retry-save':{
       if(!task.url||p.id!==task.id||!task.downloads?.failed.length||saving)throw Error('再保存できるファイルがありません')
       return persist(task.downloads.failed)
@@ -361,6 +414,7 @@ export async function start(api=local(),{stdio=false,port=studioPort()}={}){
     if(req.method==='POST'){
       if(req.headers.origin!==origin)return json({},403);
       if(route==='/mv-upload')return json(await uploadMv(req));
+      if(route==='/scene-upload')return json(await uploadMv(req,true));
       if(req.headers['content-type']!=='application/json')return json({},403);
       return json(await op(route.slice(1),JSON.parse(await body(req))));
     }
@@ -393,8 +447,10 @@ export async function start(api=local(),{stdio=false,port=studioPort()}={}){
      if(!existsSync(f))return json({},404)
      res.writeHead(200,{'Content-Type':'image/jpeg'});return res.end(await readFile(f))
     }
-    if(/^\/movie\/[a-f0-9-]{36}$/.test(route)){
-     const f=join(data,route.slice(7),'anime.mp4'),{size}=await stat(f);
+    const sceneCut=/^\/scene-cut\/([a-f0-9-]{36})\/([a-f0-9-]{36})$/.exec(route);
+    if(req.method==='GET'&&(sceneCut||/^\/movie\/[a-f0-9-]{36}$/.test(route))){
+     const f=sceneCut?await sceneRenderer.preview(sceneCut[1],sceneCut[2]):join(data,route.slice(7),'anime.mp4');
+     const {size}=await stat(f);
      const r=/^bytes=(\d+)-(\d*)$/.exec(req.headers.range||''),a=r?+r[1]:0,b=r?.[2]?Math.min(size-1,+r[2]):size-1;
      if(a>b)return json({},416);
      res.writeHead(r?206:200,{'Accept-Ranges':'bytes','Content-Type':'video/mp4','Content-Length':b-a+1,...(r?{'Content-Range':'bytes '+a+'-'+b+'/'+size}:{})});

@@ -1,0 +1,11 @@
+{
+  "minimumThreads": 4,
+  "recommendedThreads": 8,
+  "minimumRamGiB": 32,
+  "recommendedRamGiB": 64,
+  "minimumVramGiB": 12,
+  "recommendedVramGiB": 16,
+  "minimumFreeGiB": 20,
+  "recommendedFreeGiB": 60,
+  "coldRuntimeGiB": 55
+}

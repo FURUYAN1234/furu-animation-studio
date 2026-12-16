@@ -41,6 +41,11 @@ export function mvTitleCues(placement,frames){
  return cues;
 }
 
+export function validateTimelineDuration(durationFrames,short){
+ if(durationFrames>mvFps*300)throw Error('OP／MVは5分以内で編集してください');
+ if(short&&(durationFrames<6*mvFps||durationFrames>30*mvFps))throw Error('縦型ショートの尺は6〜30秒です');
+}
+
 export function mvProject(input){
  const short=input?.format==='short';
  if(!input||!(validId(input.song)||(short&&input.song===null))||!Array.isArray(input.cuts)||!input.cuts.length||input.cuts.length>120)
@@ -67,10 +72,9 @@ export function mvProject(input){
   return {asset:c.asset,from:c.from,to:c.to,frames:c.frames,label:String(c.label||'カット '+(i+1)).slice(0,72),
    layout,layers:layers.map(({asset,from})=>({asset,from})),title,...(graphic?{graphic}:{}),...(reviewNote?{reviewNote}:{}),...(short?{focus}:{})};
  });
- if(durationFrames>mvFps*300)throw Error('OP／MVは5分以内で編集してください');
+ validateTimelineDuration(durationFrames,short);
  const songStart=input.songStart??0;
  const resolution=input.resolution??1080;
- if(short&&(durationFrames<6*mvFps||durationFrames>30*mvFps))throw Error('縦型ショートの尺は6〜30秒です');
  if(short&&(!Number.isInteger(songStart)||songStart<0||songStart>3600*mvFps||(!input.song&&songStart!==0)))throw Error('曲の開始位置を確認してください');
  if(short&&![720,1080].includes(resolution))throw Error('縦型ショートの解像度を確認してください');
  const raw=input.lyrics??[];

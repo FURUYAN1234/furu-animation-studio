@@ -129,7 +129,9 @@ test('stdio initialization, tool discovery and live status',async()=>{
  assert.equal((await rpc(1,'initialize',{protocolVersion:'2025-06-18'})).protocolVersion,'2025-06-18');
  await rpc(undefined,'notifications/initialized',{});
  assert.deepEqual((await rpc(2,'tools/list',{})).tools.map(t=>t.name).sort(),[
-  'studio_environment','studio_plan','studio_propose','studio_render','studio_short_advice','studio_status','studio_storyboard'
+  'studio_environment','studio_plan','studio_propose','studio_render','studio_scene_adopt','studio_scene_direction',
+  'studio_scene_export','studio_scene_render','studio_scene_save','studio_scene_status',
+  'studio_short_advice','studio_status','studio_storyboard'
  ]);
  const out=await rpc(3,'tools/call',{name:'studio_status',arguments:{}});
  assert.equal(JSON.parse(out.content[0].text).keys.openai,false)
