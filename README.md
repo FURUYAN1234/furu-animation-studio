@@ -171,6 +171,14 @@ To launch a separate editor, use `--mcp` on an available port and open the URL f
 
 ## Match a 3D background to an animated character / 2D人物と3D背景の撮影を合わせる
 
+Open **撮影案とカットの設定** in the H3 clip controls. Set the project duration and, if known, the tempo. Choose a production profile or let Studio choose one from the brief. Each proposed cut has a frame range and editable subject, action, lighting, framing, camera direction and start and end field of view. Apply one cut to the H3 controls or enter the same settings manually before generating.
+
+H3のクリップ生成欄にある **撮影案とカットの設定** で作品全体の尺と、分かる場合は曲のテンポを入力します。作品タイプは選択でき、作品の説明から選ぶこともできます。提案されたカットから人物、動き、照明、構図、カメラの方向と開始・終了の画角をH3へ反映するか、同じ項目を手動で指定できます。
+
+The OP / MV and vertical short editors keep separate drafts within the browser session. In a 3D-only cut, choose the camera move, travel and field of view. For a rigged GLB character, select the animation, its start and end frames, the character scale and movement distance. An optional orbit angle switches the camera to follow the actor.
+
+OP／MVと縦型ショートの入力は、ブラウザーセッション内でそれぞれ下書きに残ります。3Dだけのカットではカメラの移動方法、距離、画角を選べます。リグ付きGLBではアニメーション、開始・終了フレーム、人物の縮尺と移動距離を指定できます。回り込み角度を指定したときは、人物を中心にカメラが移動します。
+
 In the OP / MV or vertical short editor, open **3D背景とカメラ**. Choose **人物＋3D背景（緑背景素材）** for an animated character against a green screen. Keep the original song alignment when generating the character footage with H3. For a moving camera, read the character footage first and record matching camera points at their exact frames. The 3D stage follows those points. A cut filmed with a fixed camera can use a fixed 3D background.
 
 OP／MVまたは縦型ショートの編集画面で **3D背景とカメラ** を開きます。緑背景で生成した2D人物には **人物＋3D背景（緑背景素材）** を選びます。H3の歌唱カットは元の曲と同期させたまま使います。カメラを動かすときは人物映像を確認し、対応するフレームの撮影位置と画角を入力します。人物映像を固定カメラで撮影した場合は背景も固定できます。
@@ -181,6 +189,10 @@ OP／MVまたは縦型ショートの編集画面で **3D背景とカメラ** �
 | `yaw`, `pitch` | Horizontal and vertical angles in degrees. Positive pitch looks down from a higher camera. ／ 左右と上下の角度。正の `pitch` は高い位置から見下ろします。 |
 | `radius`, `fov` | Distance in meters and vertical field of view in degrees. A smaller `fov` at a constant radius zooms in. ／ 距離はメートル、縦画角は度。距離が一定のまま画角を狭めるとズームインします。 |
 | `shiftX`, `shiftY` | Optional subject offsets as fractions of the frame, positive toward the right and bottom. ／ 人物の画面上の位置補正。右と下が正。省略できます。 |
+
+In **カメラ点の手動入力**, edit the start and end values and add intermediate points where the footage changes direction, height or lens setting. Each point uses the same fields as the JSON editor.
+
+**カメラ点の手動入力** で最初と最後の値を調整し、人物映像で撮影方向・高さ・画角が変わる位置に途中の点を追加します。手入力とJSONは同じ項目に対応します。
 
 Review the character and 3D stage together in motion before exporting the approved timeline. Confirm the direction of the move, the moment a foreground object crosses, and the song and caption timing. For a fully 2D cut, keep **元の映像**.
 

@@ -2,6 +2,7 @@ import {validateSceneAsset} from './scene-assets.mjs';
 import {createSceneProjects} from './scene-projects.mjs';
 import {createSceneRenderer} from './scene-render.mjs';
 import {suggestSceneDirection} from './scene-direction.mjs';
+import {planMvDirection} from './mv-direction.mjs';
 import {formFrameStatus} from './formframe-setup.mjs';
 import {saveOutputs,selection} from './downloads.mjs'
 import {inspect,inspectMv,retake,improved} from './review.mjs'
@@ -252,6 +253,11 @@ export async function start(api=local(),{stdio=false,port=studioPort()}={}){
     }
     case 'reviewed':review=null;return {};
     case 'draft':image(p);if(plan?.image!==p.image)review=null;plan=p;return {saved:true};
+    case 'mv-direction':{
+      if(!['mv','short'].includes(productionMode))throw Error('OP／MVまたは縦型ショートで撮影案を作ってください');
+      if(productionMode==='short'&&p?.seconds>30)throw Error('縦型ショートの撮影案は30秒までです');
+      return planMvDirection(p);
+    }
     case 'mv-clip':{
       idle();
       const seconds=p.seconds,motion=String(p.motion||'').trim();
@@ -427,6 +433,10 @@ export async function start(api=local(),{stdio=false,port=studioPort()}={}){
      return res.end(content);
     }
     const types={'/LICENSE-ACE-Music.txt':['LICENSE-ACE-Music.txt','text/plain; charset=utf-8'],'/':['studio.html','text/html; charset=utf-8'],'/ui.css':['ui.css','text/css'],'/ui.js':['ui.js','text/javascript'],'/mv-ui.js':['mv-ui.js','text/javascript'],'/mv-plan.mjs':['mv-plan.mjs','text/javascript'],'/manual.pdf':['manual.pdf','application/pdf']};
+    if(route==='/mv-direction.mjs'){
+     res.writeHead(200,{'Content-Type':'text/javascript'});
+     return res.end(await readFile(join(root,'mv-direction.mjs')));
+    }
     if(Object.hasOwn(types,route)){
      const [f,t]=types[route];const b=await readFile(join(root,f));res.writeHead(200,{'Content-Type':t});return res.end(b)
     }

@@ -21,6 +21,11 @@ const tools=[
  ['studio_status','Read the app URL, readiness, render and installation progress. No API secrets. ACE Music https://acemusic.ai',empty],
  ['studio_short_advice','Read the vertical short editor’s selected clip lengths, requested duration, and suggested duration. Check after material import. Does not generate.',empty],
  ['studio_environment','Inspect the local ComfyUI, models, Blender and FFmpeg. Never install automatically.',empty],
+ ['studio_mv_direction','Plan an original anime or music video as timed H3-ready cuts with editable camera and staging parameters. No media generation.',sceneSchema({
+  profile:{type:'string',enum:['auto','seasonal','fantasy','performance','mecha','anime','space']},
+  brief:{type:'string',maxLength:500},seconds:{type:'number',minimum:6,maximum:300},
+  bpm:{type:'number',minimum:30,maximum:300},
+ },['seconds'])],
  ['studio_scene_save','Save a 24 fps 3D design using installed assets in the current production mode. Returns project ID, revision and hash.',sceneSchema({id:identity,previous:revision,plan:{type:'object',description:'Studio scene plan v1; use registered audio/video IDs and ordered cuts with camera and source.'}},['plan'])],
  ['studio_scene_status','Read one saved design by id or one rendering run by runId.',sceneSchema({id:identity,runId:identity},[])],
  ['studio_scene_direction','Suggest 2D and 3D direction. Set confirmed only when authorised to use the registered OpenAI API.',sceneSchema({id:identity,revision,brief:{type:'string',maxLength:1200},confirmed:confirmation},['id','revision'])],
@@ -39,6 +44,7 @@ export async function invoke(app,name,args={}){
  }
  if(name==='studio_short_advice')return app.op('short-advice');
  if(name==='studio_environment')return app.op('inspect');
+ if(name==='studio_mv_direction')return app.op('mv-direction',args);
  if(Object.hasOwn(sceneOperations,name))return app.op(sceneOperations[name],args);
  if(status.productionMode==='short')throw Error('縦型ショートの素材と尺は専用画面で確認してください');
  if(status.productionMode==='mv')throw Error('OP・MVの曲とカットはアプリの専用編集画面で扱います');

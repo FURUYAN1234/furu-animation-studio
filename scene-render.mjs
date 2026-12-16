@@ -8,7 +8,7 @@ import {formFrameExecutable,formFrameResponse,formFrameStatus} from './formframe
 import {sceneAssetId} from './scene-plan.mjs';
 
 const execute = promisify(execFile);
-const previewSeconds = 45;
+const previewSeconds = 90;
 const resolutionChoices = [720,1080];
 
 async function replaceJson(path,value){
@@ -50,7 +50,8 @@ async function formFrame(inputFolder,timeout){
         cwd:scratch,windowsHide:true,timeout:timeout*1000,maxBuffer:512*1024,
       });
       result=formFrameResponse(stdout);
-    } catch {
+    } catch (error) {
+      if(error.killed)throw Error('FormFrameの描画が処理時間の上限に達しました。');
       throw Error('FormFrameの描画に失敗しました。対象カットを確認してください');
     }
     if(result.frames!==job.end_frame+1||result.width!==job.width||result.height!==job.height||
@@ -169,16 +170,20 @@ export function createSceneRenderer({data,projects,run}){
           }
           if(cut.source.kind==='pending-video')throw Error('先に2D人物素材を作成してください');
           if(cut.mode==='keep2d'){Object.assign(state,{state:'complete',engine:'keep2d'});await update();continue;}
-          const budget=Math.floor((deadline-Date.now())/1000);
-          if(budget<1)throw Error('承認した処理時間の上限に達しました');
+          const remaining=()=>{
+            const seconds=Math.floor((deadline-Date.now())/1000);
+            if(seconds<1)throw Error('承認した処理時間の上限に達しました');
+            return seconds;
+          };
+          remaining();
           const engine=await classify(cut);
           Object.assign(state,{state:'running',engine});
           await update();
-          const opts={runId:id,cut,assets:project.assets,mode:project.design.mode,resolution,engine,budget};
+          const opts={runId:id,cut,assets:project.assets,mode:project.design.mode,resolution,engine};
           await run(['scene_worker.py','stage'],opts);
           const details=engine==='blender'
-            ?await run(['scene_worker.py','blender'],opts)
-            :await formFrame(join(path(id),cut.cutId),budget);
+            ?await run(['scene_worker.py','blender'],{...opts,budget:remaining()})
+            :await formFrame(join(path(id),cut.cutId),remaining());
           const result=await run(['scene_worker.py','finish'],opts);
           Object.assign(state,{state:'complete',renderer:details.renderer,device:details.device??null,
             fallback:details.fallback??null,frames:result.frames,sha256:result.sha256});

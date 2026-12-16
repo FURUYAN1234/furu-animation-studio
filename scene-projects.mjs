@@ -1,11 +1,38 @@
+import {execFile} from 'node:child_process';
 import {createHash,randomUUID} from 'node:crypto';
 import {createReadStream} from 'node:fs';
 import {link,lstat,mkdir,readFile,readdir,rm,writeFile} from 'node:fs/promises';
 import {dirname,join} from 'node:path';
+import {promisify} from 'node:util';
 import {sceneAssetId, validateScenePlan} from './scene-plan.mjs';
 
 const mediaKinds = ['audio','video','mask','glb'];
 const revisionFile = /^rev-(\d{8})\.json$/;
+const execute = promisify(execFile);
+
+function wslFile(path) {
+  const match=process.platform==='win32'&&/^\\\\wsl(?:\.localhost|\$)\\([^\\]+)\\(.+)$/i.exec(path);
+  return match?{distro:match[1],path:'/'+match[2].replaceAll('\\','/')}:null;
+}
+
+async function installRevision(temporary,path) {
+  try {await link(temporary,path);return true;}
+  catch(error){
+    if(error.code==='EEXIST')return false;
+    const source=wslFile(temporary),target=wslFile(path);
+    if(!source||!target||source.distro!==target.distro||!['ENOTSUP','EOPNOTSUPP','EXDEV','EPERM'].includes(error.code))throw error;
+    // The Windows WSL share does not export hard links. Create the same exclusive link inside the distro.
+    const binary=join(process.env.SystemRoot??'C:\\Windows','System32','wsl.exe');
+    try {
+      await execute(binary,['-d',source.distro,'--exec','/usr/bin/ln','-T','--',source.path,target.path],
+        {windowsHide:true,timeout:30_000,maxBuffer:64*1024});
+      return true;
+    } catch {
+      if((await lstat(path).catch(()=>null))?.isFile())return false;
+      throw Error('Ubuntu側で設計の保存を確定できません');
+    }
+  }
+}
 
 function projectId(id) {
   if (!sceneAssetId(id)) throw Error('作品の識別子を確認してください');
@@ -27,14 +54,10 @@ async function immutableJson(path, value) {
   await mkdir(dirname(path),{recursive:true});
   const temporary = join(dirname(path),'.pending-'+randomUUID());
   await writeFile(temporary,JSON.stringify(value)+'\n',{flag:'wx'});
-  try { await link(temporary,path); }
-  catch (error) {
-    if (error.code !== 'EEXIST') throw error;
-    return false;
-  } finally {
+  try {return await installRevision(temporary,path);}
+  finally {
     await rm(temporary,{force:true});
   }
-  return true;
 }
 
 const keysFor = cut => [[cut?.source?.assetId,'video'],[cut?.matte?.assetId,'mask'],[cut?.actor?.rigId,'glb']];

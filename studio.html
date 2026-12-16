@@ -67,7 +67,7 @@
     <details><summary>キーフレームからH3映像を作る</summary>
       <div class="fields">
         <label>原画<input id="mvStill" type="file" accept="image/png,image/jpeg,image/webp"></label>
-        <label>尺（秒）<input id="mvNewSeconds" type="number" min="1" max="8" step=".25" value="4"></label>
+        <label>尺（秒）<input id="mvNewSeconds" type="number" min="1" max="8" step="any" value="4"></label>
       </div>
       <label>動かす内容<textarea id="mvMotion" rows="2" maxlength="1200" placeholder="どの人物や物が、どこからどこへ動くか"></textarea></label>
       <details id="mvSinging"><summary>このカットで歌わせる</summary>
@@ -78,6 +78,38 @@
         </div>
         <label>歌詞の一節（任意）<input id="mvSingLine" maxlength="280"></label>
         <p>歌う人と開始時刻を入れた時だけ、原画を音声に合わせて動かします。歌声トラックが空欄の場合は元曲を使います。</p>
+      </details>
+      <details id="mvShotDirection">
+        <summary>撮影案とカットの設定</summary>
+        <div class="fields mv-direction-fields">
+          <label>作品タイプ<select id="mvDirectionProfile"></select></label>
+          <label>曲全体の尺（秒）<input id="mvDirectionSeconds" type="number" min="6" max="300" step="any" value="12"></label>
+          <label>曲のテンポ（BPM・任意）<input id="mvDirectionBpm" type="number" min="30" max="300" step="any"></label>
+        </div>
+        <label>作品の内容<textarea id="mvDirectionBrief" maxlength="500" rows="2"></textarea></label>
+        <button id="mvBuildDirections" type="button">撮影案を見る</button>
+        <div id="mvDirectionChoices" hidden>
+          <label>撮影案のカット<select id="mvDirectionShot"></select></label>
+          <button id="mvTakeDirection" type="button">この案を撮影設定とH3に反映</button>
+        </div>
+        <fieldset class="mv-manual-fields">
+          <legend>カットの手動設定</legend>
+          <div class="fields mv-direction-fields">
+            <label>人物・被写体<input id="mvManualSubject" maxlength="180"></label>
+            <label>人物・物の動き<input id="mvManualAction" maxlength="180"></label>
+            <label>場所と小道具<input id="mvManualSetting" maxlength="180"></label>
+            <label>絵の質感と照明<input id="mvManualLight" maxlength="180"></label>
+            <label>構図<select id="mvManualFraming"></select></label>
+            <label>カメラの動き<select id="mvManualMotion"></select></label>
+            <label>撮影位置<select id="mvManualAngle"></select></label>
+            <label>カメラの左右<select id="mvManualSide"></select></label>
+            <label>回り込み角度（度）<input id="mvManualOrbit" type="number" min="10" max="180" step="any" value="60"></label>
+            <label>開始の縦画角（度）<input id="mvManualFov" type="number" min="10" max="75" step="any" value="40"></label>
+            <label>終了の縦画角（度）<input id="mvManualEndFov" type="number" min="10" max="75" step="any" value="40"></label>
+          </div>
+          <label><input id="mvManualVocal" type="checkbox"> この撮影設定で歌唱を合わせる</label>
+          <button id="mvManualToH3" type="button">撮影設定をH3の動きに入れる</button>
+        </fieldset>
       </details>
       <button id="mvGenerate" type="button">H3でクリップを生成</button>
     </details>
