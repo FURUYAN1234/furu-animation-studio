@@ -24,7 +24,7 @@ const tools=[
  ['studio_mv_direction','Plan an original anime or music video as timed H3-ready cuts with editable camera and staging parameters. No media generation.',sceneSchema({
   profile:{type:'string',enum:['auto','seasonal','fantasy','performance','mecha','anime','space']},
   brief:{type:'string',maxLength:500},seconds:{type:'number',minimum:6,maximum:300},
-  bpm:{type:'number',minimum:30,maximum:300},
+  bpm:{type:'number',minimum:30,maximum:300},firstBeat:{type:'number',minimum:0,exclusiveMaximum:300},
  },['seconds'])],
  ['studio_scene_save','Save a 24 fps 3D design using installed assets in the current production mode. Returns project ID, revision and hash.',sceneSchema({id:identity,previous:revision,plan:{type:'object',description:'Studio scene plan v1; use registered audio/video IDs and ordered cuts with camera and source.'}},['plan'])],
  ['studio_scene_status','Read one saved design by id or one rendering run by runId.',sceneSchema({id:identity,runId:identity},[])],

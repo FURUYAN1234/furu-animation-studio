@@ -171,9 +171,9 @@ To launch a separate editor, use `--mcp` on an available port and open the URL f
 
 ## Match a 3D background to an animated character / 2D人物と3D背景の撮影を合わせる
 
-Open **撮影案とカットの設定** in the H3 clip controls. Set the project duration and, if known, the tempo. Choose a production profile or let Studio choose one from the brief. Each proposed cut has a frame range and editable subject, action, lighting, framing, camera direction and start and end field of view. Apply one cut to the H3 controls or enter the same settings manually before generating.
+Open **撮影案とカットの設定** in the H3 clip controls. Set the project duration and, if known, the tempo and the time of the first beat. Choose a production profile or let Studio choose one from the brief. Each proposed cut has a frame range and editable subject, action, lighting, framing, camera direction and start and end field of view. Apply one cut to the H3 controls or enter the same settings manually before generating.
 
-H3のクリップ生成欄にある **撮影案とカットの設定** で作品全体の尺と、分かる場合は曲のテンポを入力します。作品タイプは選択でき、作品の説明から選ぶこともできます。提案されたカットから人物、動き、照明、構図、カメラの方向と開始・終了の画角をH3へ反映するか、同じ項目を手動で指定できます。
+H3のクリップ生成欄にある **撮影案とカットの設定** で作品全体の尺と、分かる場合は曲のテンポ・最初の拍の時刻を入力します。作品タイプは選択でき、作品の説明から選ぶこともできます。提案されたカットから人物、動き、照明、構図、カメラの方向と開始・終了の画角をH3へ反映するか、同じ項目を手動で指定できます。
 
 The OP / MV and vertical short editors keep separate drafts within the browser session. In a 3D-only cut, choose the camera move, travel and field of view. For a rigged GLB character, select the animation, its start and end frames, the character scale and movement distance. An optional orbit angle switches the camera to follow the actor.
 

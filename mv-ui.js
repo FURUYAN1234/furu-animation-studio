@@ -118,7 +118,7 @@ options($('mvManualSide'),[['center','正面または左右指定なし'],['left
 const manualFields={subject:'mvManualSubject',action:'mvManualAction',setting:'mvManualSetting',
  light:'mvManualLight',framing:'mvManualFraming',motion:'mvManualMotion',angle:'mvManualAngle',
  fov:'mvManualFov',endFov:'mvManualEndFov',direction:'mvManualSide',orbitDegrees:'mvManualOrbit'};
-const filmingFields=['mvDirectionProfile','mvDirectionSeconds','mvDirectionBpm','mvDirectionBrief',
+const filmingFields=['mvDirectionProfile','mvDirectionSeconds','mvDirectionBpm','mvDirectionFirstBeat','mvDirectionBrief',
  'mvMotion','mvNewSeconds','mvSinger','mvSingStart','mvSingLine',...Object.values(manualFields)];
 editingFields.push(...filmingFields);
 editingChecks.push('mvManualVocal');
@@ -139,9 +139,11 @@ function applyCameraPrompt(vocal){
 
 $('mvBuildDirections').onclick=()=>void perform(async()=>{
  const bpm=$('mvDirectionBpm').valueAsNumber;
+ const firstBeat=$('mvDirectionFirstBeat').valueAsNumber;
  filmingPlan=await request('/mv-direction',JSON.stringify({
   profile:$('mvDirectionProfile').value,brief:$('mvDirectionBrief').value,
   seconds:$('mvDirectionSeconds').valueAsNumber,...(Number.isFinite(bpm)?{bpm}:{}),
+  ...(Number.isFinite(firstBeat)?{firstBeat}:{}),
  }));
  const picker=$('mvDirectionShot');
  picker.replaceChildren();
@@ -154,7 +156,6 @@ $('mvTakeDirection').onclick=()=>void perform(async()=>{
  const shot=filmingPlan?.shots[Number($('mvDirectionShot').value)];
  if(!shot)throw Error('使う撮影案を選んでください。');
  for(const [key,id] of Object.entries(manualFields))$(id).value=shot.settings[key];
- $('mvManualSetting').value=filmingPlan.brief.slice(0,180);
  $('mvNewSeconds').value=shot.frames/mvFps;
  if(song&&shot.settings.vocal)$('mvSingStart').value=seconds(shot.startFrame);
  $('mvManualVocal').checked=shot.settings.vocal;

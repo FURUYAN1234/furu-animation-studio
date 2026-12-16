@@ -21,6 +21,17 @@ const shotSettings=[
   {framing:'close',motion:'crane',angle:'low',fov:30,endFov:23,vocal:true},
   {framing:'wide',motion:'pullback',angle:'high',fov:30,endFov:43,vocal:false},
 ];
+const profileCameras={
+  seasonal:[{motion:'hold',fov:50,endFov:50},{motion:'truck',fov:34,endFov:34},
+    {motion:'dolly',angle:'high',fov:24,endFov:24},{motion:'crane',angle:'low',fov:53,endFov:53}],
+  fantasy:[{motion:'craneDown',angle:'high',fov:51,endFov:51},{motion:'truck',fov:38,endFov:38},
+    {motion:'zoom',angle:'eye',fov:25,endFov:48},{motion:'hold',angle:'eye',fov:36,endFov:36}],
+  performance:[{}, {}, {motion:'zoom',angle:'eye',fov:26,endFov:15}, {}],
+  mecha:[{motion:'pullback',angle:'low',fov:48,endFov:48},{motion:'truck',angle:'low',fov:40,endFov:40},
+    {motion:'dolly',angle:'eye',fov:22,endFov:22},{motion:'crane',fov:46,endFov:46}],
+  anime:[{}, {angle:'low',orbitDegrees:85}, {}, {}],
+  space:[{motion:'truck',fov:51,endFov:51},{},{motion:'zoom',angle:'eye',fov:20,endFov:53},{}],
+};
 const visualSettings={
   framing:{wide:'広い画で地理と距離を伝える。',medium:'胸から腰の画で顔と手の動きを見せる。',close:'顔の寄りで反応を見せる。'},
   motion:{hold:'カメラは固定する。',dolly:'カメラごと前進し、近景と遠景に視差を出す。',
@@ -58,33 +69,36 @@ export function cameraPrompt({framing,motion,angle,fov,endFov,direction,orbitDeg
     ...controls,lens,movingSide,arc,vocal?'歌う人物を一人に保ち、口元を見せる。':''].filter(Boolean).join('\n');
 }
 
-export function planMvDirection({profile,brief='',seconds,bpm}){
+export function planMvDirection({profile,brief='',seconds,bpm,firstBeat=0}){
   if(typeof brief!=='string'||brief.length>500)throw Error('作品の内容は500文字までです');
   const chosen=profile==='auto'||profile==null?suggestedProfile(brief):profile;
   if(!Object.hasOwn(filmProfiles,chosen))throw Error('作品のタイプを確認してください');
   if(!Number.isFinite(seconds)||seconds<6||seconds>300)throw Error('撮影案の全体尺は6秒〜5分で指定してください');
   if(bpm!==undefined&&(!Number.isFinite(bpm)||bpm<30||bpm>300))throw Error('曲のテンポは30〜300 BPMです');
+  if(!Number.isFinite(firstBeat)||firstBeat<0||firstBeat>=seconds||(firstBeat>0&&bpm===undefined)){
+    throw Error('最初の拍は曲の尺より前の時刻をBPMと一緒に指定してください');
+  }
   const spec=filmProfiles[chosen];
   const total=Math.round(seconds*mvFps);
   const count=Math.max(4,Math.ceil(total/(7*mvFps)));
   const beat=bpm?60/bpm*mvFps:null;
+  const beatStart=firstBeat*mvFps;
   let startFrame=0;
   const shots=Array.from({length:count},(_,index)=>{
     const remaining=count-index-1;
     const even=total*(index+1)/count;
-    const intended=beat?Math.round(even/beat)*beat:even;
+    const intended=beat&&even>=beatStart?beatStart+Math.round((even-beatStart)/beat)*beat:even;
     const earliest=Math.max(startFrame+mvFps,total-remaining*8*mvFps);
     const latest=Math.min(startFrame+8*mvFps,total-remaining*mvFps);
     const end=remaining?Math.max(earliest,Math.min(latest,Math.round(intended))):total;
     const role=!index?0:!remaining?3:1+(index-1)%2;
     const action=spec.shots[role];
     const settings={...shotSettings[role],direction:role===1?'left':'center',orbitDegrees:60,
-      subject:'',action,setting:'',light:spec.look};
-    if(chosen==='performance'&&role===2)Object.assign(settings,{motion:'zoom',angle:'eye',fov:26,endFov:15});
+      ...profileCameras[chosen][role],subject:'',action,setting:brief.trim().slice(0,180),light:spec.look};
     if(['mecha','fantasy','space','seasonal'].includes(chosen))settings.vocal=false;
     const shot={startFrame,frames:end-startFrame,label:action,settings,prompt:cameraPrompt(settings)};
     startFrame=end;
     return shot;
   });
-  return {profile:chosen,label:spec.label,brief:brief.trim(),fps:mvFps,frames:total,bpm:bpm??null,shots};
+  return {profile:chosen,label:spec.label,brief:brief.trim(),fps:mvFps,frames:total,bpm:bpm??null,firstBeat,shots};
 }

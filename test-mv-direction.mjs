@@ -28,3 +28,11 @@ test('manual choices share the same output format and preserve direction and zoo
   assert.throws(()=>cameraPrompt({...settings,endFov:1}),/画角/);
   assert.throws(()=>planMvDirection({seconds:5}),/全体尺/);
 });
+
+test('an offset first beat aligns the cuts and the brief reaches the shared shot settings',()=>{
+  const plan=planMvDirection({profile:'mecha',brief:'波止場で出会う救助機',seconds:12,bpm:120,firstBeat:.25});
+  assert.deepEqual(plan.shots.map(shot=>shot.startFrame),[0,78,150,222]);
+  assert.equal(plan.shots[0].settings.setting,'波止場で出会う救助機');
+  assert.deepEqual(plan.shots.map(shot=>shot.settings.motion),['pullback','truck','dolly','crane']);
+  assert.throws(()=>planMvDirection({seconds:12,firstBeat:.25}),/BPM/);
+});
