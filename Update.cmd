@@ -4,9 +4,9 @@ call "%~dp0WindowsBootstrap.cmd" update %1
 if errorlevel 30 exit /b 30
 if errorlevel 1 exit /b 1
 if /i "%~1"=="--check" (
-  "%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -File "%~dp0WindowsSetup.ps1" -Mode Guest -GuestMode Check
+  "%STUDIO_NODE%" "%~dp0windows-runtime.mjs" guest check
 ) else (
-  "%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -File "%~dp0WindowsSetup.ps1" -Mode Guest -GuestMode Update
+  "%STUDIO_NODE%" "%~dp0windows-runtime.mjs" guest update
 )
 if errorlevel 1 exit /b 1
 exit /b %STUDIO_FORMFRAME_STATUS%
