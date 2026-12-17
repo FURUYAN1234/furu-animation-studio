@@ -88,6 +88,13 @@
         </div>
         <label>作品の内容<textarea id="mvDirectionBrief" maxlength="500" rows="2"></textarea></label>
         <label>必ず残す人物・音・言葉など（任意）<textarea id="mvDirectionKeep" maxlength="500" rows="2"></textarea></label>
+        <fieldset class="mv-manual-fields motion-notes" id="mvMovement">
+  <legend>動きの演出（任意）</legend>
+  <p>空欄でも、人物と周囲が連動する見せ場をAIが考えます。AIは場面ごとに演出を組み立てます。「尺配分を見る」では全カットの初期値に使います。</p>
+  <label>人物の動き<textarea id="mvActorMotion" rows="2" maxlength="180" placeholder="例　体をひねり、風にさらわれた帽子を追って駆け出す"></textarea></label>
+  <label>背景・周囲の動き<textarea id="mvWorldMotion" rows="2" maxlength="180" placeholder="例　手前の旗がはためき、奥の屋台の布が次々にめくれる"></textarea></label>
+  <label>カメラの追い方<textarea id="mvCameraWork" rows="2" maxlength="180" placeholder="例　足元から追い、振り向く瞬間に顔の高さまで上がる"></textarea></label>
+</fieldset>
         <label>企画の参考画像（PNG・JPEG・WebP、1〜4枚）<input id="mvIdeaImages" type="file" accept="image/png,image/jpeg,image/webp" multiple></label>
         <label>画像で活かしたい部分（任意）<textarea id="mvDirectionImageNotes" maxlength="800" rows="2"></textarea></label>
         <button id="mvSuggestIdeas" type="button">画像から企画と台本を作る（OpenAI）</button>
@@ -113,8 +120,10 @@
             <label>次のカットへのつなぎ<input id="mvManualTransition" maxlength="180"></label>
             <label>人物・被写体<input id="mvManualSubject" maxlength="180"></label>
             <label>人物・物の動き<input id="mvManualAction" maxlength="180"></label>
+            <label>背景・周囲の動き<input id="mvManualWorld" maxlength="180"></label>
             <label>場所と小道具<input id="mvManualSetting" maxlength="180"></label>
             <label>絵の質感と照明<input id="mvManualLight" maxlength="180"></label>
+            <label class="camera-override">カメラの自由記述（空欄なら下の撮影設定を使用）<textarea id="mvManualCamera" rows="2" maxlength="180"></textarea></label>
             <label>構図<select id="mvManualFraming"></select></label>
             <label>カメラの動き<select id="mvManualMotion"></select></label>
             <label>撮影位置<select id="mvManualAngle"></select></label>
@@ -188,7 +197,15 @@
 <label>どんなアニメにする？<textarea id="note" rows="3" placeholder="例　テンポのいい日常コメディ。最後は全員の反応を少し長めに。"></textarea></label>
 <label id="sourceDialogueField" hidden>照合用の台詞（任意）<textarea id="sourceDialogue" rows="4" maxlength="1600" placeholder="原稿どおりに1行1発話。画面外の語りは［語り］を行頭に。"></textarea></label>
 <label id="storyPace">カット構成<select id="pace"><option value="fast">お手軽 • 4〜6カットを目安にまとめる</option><option value="full">じっくり • 台詞とリアクションを細かく描く</option></select></label>
-</fieldset><button id="auto" class="primary full">①　シナリオ自動作成</button>
+</fieldset>
+<fieldset class="mv-manual-fields motion-notes" id="storyMovement">
+  <legend>動きの演出（任意）</legend>
+  <p>空欄でも、人物と周囲が連動する見せ場をAIが考えます。次のシナリオ作成に使います。</p>
+  <label>人物の動き<textarea id="storyActorMotion" rows="2" maxlength="180" placeholder="例　体をひねり、風にさらわれた帽子を追って駆け出す"></textarea></label>
+  <label>背景・周囲の動き<textarea id="storyWorldMotion" rows="2" maxlength="180" placeholder="例　手前の旗がはためき、奥の屋台の布が次々にめくれる"></textarea></label>
+  <label>カメラの追い方<textarea id="storyCameraWork" rows="2" maxlength="180" placeholder="例　足元から追い、振り向く瞬間に顔の高さまで上がる"></textarea></label>
+</fieldset>
+<button id="auto" class="primary full">①　シナリオ自動作成</button>
 <p>原稿と指示をOpenAIに送信します。生成は従量課金です。</p></article>
 <article><h2>シナリオ確認</h2><p id="reviewHint">解析結果を確認し、カットを選んで手直しできます。動画は生成開始を押すまで作りません。</p>
 <fieldset id="editor"><div id="quickRender" hidden></div><div id="lines"></div><div class="row"><h2>カット編集</h2><button id="add">＋ カット</button></div>

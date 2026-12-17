@@ -30,6 +30,7 @@ async function request(path, body, headers={'Content-Type':'application/json'}){
 function buttons(){
  const locked=studioBusy||pending;
  $('productionMode').disabled=locked;
+ $('mvMovement').disabled=locked;
  for(const id of ['mvSong','mvVideos','mvGraphics','mvScore','mvStill','mvGenerate','mvVocalGuide'])$(id).disabled=locked;
  $('mvAdd').disabled=locked||!assets.length||cuts.length>=120;
  $('mvRender').disabled=locked||(!short&&!song)||!cuts.length;
@@ -114,16 +115,24 @@ options($('mvManualMotion'),[['hold','固定'],['dolly','前へドリー'],['pul
 options($('mvManualAngle'),[['eye','目の高さ'],['low','アオリ'],['high','フカン']]);
 options($('mvManualSide'),[['center','正面または左右指定なし'],['left','右側から左側へ'],['right','左側から右側へ']]);
 
-const manualFields={subject:'mvManualSubject',action:'mvManualAction',setting:'mvManualSetting',
+const manualFields={worldMotion:'mvManualWorld',cameraWork:'mvManualCamera',subject:'mvManualSubject',action:'mvManualAction',setting:'mvManualSetting',
  light:'mvManualLight',framing:'mvManualFraming',motion:'mvManualMotion',angle:'mvManualAngle',
  fov:'mvManualFov',endFov:'mvManualEndFov',direction:'mvManualSide',orbitDegrees:'mvManualOrbit'};
 const manualNotes={visualBeat:'mvManualBeat',soundCue:'mvManualSound',transition:'mvManualTransition'};
-const filmingFields=['mvDirectionSeconds','mvDirectionBpm','mvDirectionFirstBeat','mvDirectionBrief','mvDirectionKeep','mvDirectionImageNotes',
+const motionInputs={actorMotion:'mvActorMotion',worldMotion:'mvWorldMotion',cameraWork:'mvCameraWork'};
+const readMotion=()=>Object.fromEntries(Object.entries(motionInputs).map(([key,id])=>[key,$(id).value]));
+const filmingFields=[...Object.values(motionInputs),'mvDirectionSeconds','mvDirectionBpm','mvDirectionFirstBeat','mvDirectionBrief','mvDirectionKeep','mvDirectionImageNotes',
  'mvManualLabel',...Object.values(manualNotes),
  'mvMotion','mvNewSeconds','mvSinger','mvSingStart','mvSingLine',...Object.values(manualFields)];
 editingFields.push(...filmingFields);
 editingChecks.push('mvManualVocal');
 for(const id of [...filmingFields,'mvManualVocal'])$(id).addEventListener('input',saveWorkspace);
+
+function syncCameraControls(){
+ const override=Boolean($('mvManualCamera').value.trim());
+ for(const key of ['framing','motion','angle','fov','endFov','direction','orbitDegrees'])$(manualFields[key]).disabled=override;
+}
+$('mvManualCamera').addEventListener('input',syncCameraControls);
 
 function readFilmingSettings(vocal){
  return {...Object.fromEntries(Object.entries(manualFields).map(([key,id])=>[key,
@@ -157,13 +166,14 @@ function readIdeaContext(){
  const bpm=$('mvDirectionBpm').valueAsNumber;
  const firstBeat=$('mvDirectionFirstBeat').valueAsNumber;
  return {
-  brief:$('mvDirectionBrief').value,keep:$('mvDirectionKeep').value,imageNotes:$('mvDirectionImageNotes').value,
+  ...readMotion(),brief:$('mvDirectionBrief').value,keep:$('mvDirectionKeep').value,imageNotes:$('mvDirectionImageNotes').value,
   seconds:$('mvDirectionSeconds').valueAsNumber,...(Number.isFinite(bpm)?{bpm}:{}),
   ...(Number.isFinite(firstBeat)?{firstBeat}:{}),
  };
 }
 
 function fillIdeaContext(context){
+ for(const [key,id] of Object.entries(motionInputs))$(id).value=context[key]??'';
  for(const [key,id] of Object.entries({seconds:'mvDirectionSeconds',bpm:'mvDirectionBpm',firstBeat:'mvDirectionFirstBeat',
   brief:'mvDirectionBrief',keep:'mvDirectionKeep',imageNotes:'mvDirectionImageNotes'})){
   if(Object.hasOwn(context,key))$(id).value=context[key]??'';
@@ -207,7 +217,7 @@ function showIdeas(result){
   const manual=node('button','この案を手動でカットにする');
   manual.type='button';
   manual.onclick=()=>void perform(async()=>{
-   fillIdeaContext(result.context);
+   fillIdeaContext({...result.context,...readMotion()});
    const plan=planMvDirection({...readIdeaContext(),idea});
    presentDirections(plan);
    applySelectedShot();
@@ -218,9 +228,9 @@ function showIdeas(result){
   ai.onclick=()=>void perform(async()=>{
    const files=ideaImageFiles();
    if(!confirm('この企画と作品の指示、選択済みの参考画像をOpenAIへ送信し、撮影案を作ります。続けますか？'))return;
-   const context={...result.context,bpm:result.context.bpm??undefined};
+   const context={...result.context,...readMotion(),bpm:result.context.bpm??undefined};
    const plan=await request('/mv-direction',JSON.stringify({...context,idea,confirmed:true,referenceImages:await encodeIdeaImages(files)}));
-   fillIdeaContext(result.context);
+   fillIdeaContext(context);
    presentDirections(plan);
    saveWorkspace();
   });
@@ -241,8 +251,8 @@ $('mvReadIdeas').onclick=()=>void perform(async()=>{
 });
 function useIdeas(result){
  showIdeas(result);
+ fillIdeaContext(result.context);
  if(result.plan){
-  fillIdeaContext(result.context);
   presentDirections(result.plan);
   applySelectedShot();
  }
@@ -261,7 +271,8 @@ $('mvReadDirection').onclick=()=>void perform(async()=>{
 function applySelectedShot(){
  const shot=filmingPlan?.shots[Number($('mvDirectionShot').value)];
  if(!shot)throw Error('使う撮影案を選んでください。');
- for(const [key,id] of Object.entries(manualFields))$(id).value=shot.settings[key];
+ for(const [key,id] of Object.entries(manualFields))$(id).value=shot.settings[key]??'';
+ syncCameraControls();
  for(const [key,id] of Object.entries(manualNotes))$(id).value=shot.notes?.[key]??'';
  $('mvManualLabel').value=shot.label;
  $('mvNewSeconds').value=shot.frames/mvFps;
@@ -1084,6 +1095,7 @@ function restoreWorkspace(mode){
  filmingVocal=previous?.filmingVocal;
  appliedCamera=previous?.appliedCamera??'';
  for(const id of editingFields)$(id).value=previous?.fields?.[id]??(mode==='short'&&id==='mvTitlePlacement'?'none':defaultFields[id]);
+ syncCameraControls();
  for(const id of editingChecks)$(id).checked=previous?.checked?.[id]===true;
  filmingPlan=undefined;
  $('mvDirectionChoices').hidden=true;

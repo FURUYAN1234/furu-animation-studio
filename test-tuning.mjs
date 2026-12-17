@@ -9,13 +9,20 @@ test('MCP short brief, review, partial tuning and bounds',async()=>{
  let brief='';
  const app=await start({hasKey:()=>true,send:async(url,p)=>{brief=p.input[0].content[0].text;return {output:[{content:[{type:'output_text',text:JSON.stringify(board)}]}]}}});
  try{
- await app.op('draft',board);
- const {scenario}=await invoke(app,'studio_plan',{confirmed:true,brief:'四季を駆け足で'});
+ await app.op('draft',{...board,actorMotion:'走り出す',worldMotion:'旧指定の旗',cameraWork:'旧指定の移動'});
+ const {scenario}=await invoke(app,'studio_plan',{confirmed:true,brief:'四季を駆け足で',worldMotion:'落ち葉が舞う',cameraWork:''});
  assert.equal(scenario.shots[0].line,'こんにちは')
  assert.equal(scenario.shots[0].action,'turn')
  assert.equal(scenario.music,'pop')
  assert.ok(!JSON.stringify(scenario).includes('base64'))
  assert.match(brief,/四季を駆け足で/);
+ assert.match(brief,/走り出す/);
+ assert.match(brief,/落ち葉が舞う/);
+ assert.doesNotMatch(brief,/旧指定/);
+ const pending=(await app.op('status')).review.proposal;
+ assert.equal(pending.actorMotion,'走り出す');
+ assert.equal(pending.worldMotion,'落ち葉が舞う');
+ assert.equal(pending.cameraWork,'');
  await assert.rejects(invoke(app,'studio_render',{confirmed:true}),/提案/);
  await app.op('reviewed');
  await invoke(app,'studio_propose',{finish:{captionSize:55}});

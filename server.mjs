@@ -158,7 +158,7 @@ export async function start(api=local(),{stdio=false,port=studioPort()}={}){
    const folder=join(data,id);await mkdir(folder);
    await writeFile(join(folder,'page'),image(p));
    for(const s of p.shots){delete s.audio;delete s.keyframe;delete s.overlay}
-   const script=Object.fromEntries(['productionMode','pages','pageOrder','fixedOrder','width','height','title','note','music','musicEngine','checks','repair','seEnabled','subtitles','blender','quality','captionRaised','stabilize','showTitle','author','showAuthor','showWatermark','showFooter','footer1','footer2','thumbnailCut','watermark','finish','shots'].map(k=>[k,p[k]]));
+   const script=Object.fromEntries(['productionMode','pages','pageOrder','fixedOrder','width','height','title','note','actorMotion','worldMotion','cameraWork','music','musicEngine','checks','repair','seEnabled','subtitles','blender','quality','captionRaised','stabilize','showTitle','author','showAuthor','showWatermark','showFooter','footer1','footer2','thumbnailCut','watermark','finish','shots'].map(k=>[k,p[k]]));
    await writeFile(join(folder,'project.json'),JSON.stringify(script,null,2));
    const temp=join(data,id+'.recent')
    await writeFile(temp,id);await rename(temp,join(data,'recent.txt'))

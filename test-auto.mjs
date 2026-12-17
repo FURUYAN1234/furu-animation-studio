@@ -24,6 +24,25 @@ const shot={actor:'弟',voice:'Puck',voiceGroup:'unknown',action:'running',subje
 function ask(plan,automatic=true){
  return direct({send:async()=>({output:[{content:[{type:'output_text',text:JSON.stringify(plan)}]}]})},{width:640,height:640,automatic})
 }
+test('motion direction is standard, optional, and distinct from the transcript and the free brief',async()=>{
+ const notes={actorMotion:'強く踏み出す',worldMotion:'足元の水が跳ねる',cameraWork:'固定カメラを守る'};
+ const seen=[];
+ const api={send:async(url,payload)=>{
+   seen.push(payload.input[0].content[0].text);
+   return {output:[{content:[{type:'output_text',text:JSON.stringify({shots:[shot]})}]}]};
+ }};
+ const base={width:640,height:640,automatic:true};
+ await direct(api,base);
+ await direct(api,{...base,...notes,note:'あ'.repeat(3600)});
+ await direct(api,{...base,...notes,presentation:'trailer'});
+ for(const text of seen)assert.match(text,/人物と背景が大きく動く/);
+ for(const value of Object.values(notes)){
+   assert.ok(!seen[0].includes(value));
+   assert.ok(seen[1].includes(value)&&seen[2].includes(value));
+ }
+ await assert.rejects(direct(api,{...base,worldMotion:['invalid']}),/180/);
+ assert.equal(seen.length,3);
+});
 test('Auto can render without confirming a missing voice, retains roles, defaults and time cues',async()=>{
  const p=await ask({title:'雨',bpm:86,shots:[shot,{...shot,voice:'Kore',musicLevel:0,lead:0,events:[],speechMode:'off'}]})
  assert.deepEqual(p.shots.map(s=>s.voiceGroup),['male','male'])

@@ -17,6 +17,12 @@ Choose the production mode in Studio before preparing a project. When starting a
 - **Vertical short** creates a 9:16 video in the Studio short editor. Check the current request for a chosen length and loaded material. If the length is missing and there is no material or brief, ask for a duration or invite the user to provide images, videos, a song, or a script. After import, call studio_short_advice for the selected clip lengths, project duration and the editor’s suggestion. If the editor has not reported the import yet, inspect its current material before recommending a duration. Inspect the selected motion, usable audio or spoken phrase duration, and how much time the ending needs. Recommend one duration with a reason and a simple time breakdown. Keep the user's chosen duration. When they delegate the decision, state your proposed duration and proceed to the storyboard. When only a brief is available, label the estimate. A reference image can be animated with the vertical H3 option. Check the full frame, timing, music and playback after Studio exports.
 - **Trailer / Promo** builds three to five new motion shots around a story-specific hook, escalation and unresolved final image. Plan distinct compositions and visible actions from the character references. Lay out the copy and optional transparent logo on the footage. Write an original signoff that fits the work and the available information. Check that the narration continues through moving imagery, the lettering avoids faces and important motion, the sound supports the spoken lines, and the exact authorship appears.
 
+### シナリオで人物と周囲を動かす
+
+- 漫画、予告編、OP／MV、縦型ショートの初案から、原画を手がかりに人物と周囲が大きく動く見せ場を組み立てる。選択操作は不要。例えば、走り込んだ人が扉を両手で押し開けると、手前の書類が舞い、奥の人々が一斉に振り向く。カメラは人物の肩を追い、扉を抜けた瞬間に広間を見せる。作品ごとに固有の出来事を考える。
+- 動き出す前の一瞬、体重移動と向きの変化、周囲の反応、次のカットに残る動きをつなぐ。カメラを止めても人物が何をしたか伝わるか、背景にもその瞬間の変化があるかを提案前に点検する。台詞や歌唱が読める間、意図した静けさ、明示された固定条件を守る。
+- 「動きの演出」の指定があれば企画からカットへ引き継ぐ。対応版の studio_plan、studio_mv_ideas、studio_mv_direction では actorMotion（人物）、worldMotion（背景・周囲）、cameraWork（カメラ）を各180文字以内で渡せる。空欄は作品に合わせて補う。採用した演技と周囲の変化がカットの指示と生成映像にあるか確認する。
+
 ### 作品と人物に合う声を選ぶ
 
 - 配役の前に、原作、設定画、台詞から各人物の年齢感、性格、役割と、その場でどう聞こえてほしいかを整理する。本人の指定や既存の配役を優先する。子どもから高齢者、男女、性別が未設定の人物、人外や語り手まで、その役に合わせて声の高さ、響き、話す速さ、抑揚、語尾を短い試聴で選ぶ。見た目や性別だけで音の高さを一律に決めない。

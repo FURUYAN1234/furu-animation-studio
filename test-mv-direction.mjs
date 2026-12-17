@@ -17,6 +17,20 @@ test('the timing guide produces contiguous H3-sized cuts for short and full vide
     }
 });
 
+test('timing-only plans seed editable H3 directions and retain them through sharing',()=>{
+  const instructions={actorMotion:'腰を落として跳ぶ',worldMotion:'水面が割れる',cameraWork:'足元から真上に回り込む'};
+  const guide=planMvDirection({seconds:9,...instructions});
+  const shots=guide.shots.map(({label,frames,settings})=>({label,frames,settings}));
+  const shared=planMvDirection({seconds:9,...instructions,shots});
+  assert.deepEqual(shared,guide);
+  for(const shot of shared.shots){
+    for(const text of Object.values(instructions))assert.ok(shot.prompt.includes(text));
+    assert.doesNotMatch(shot.prompt,/固定する|目の高さ/);
+    assert.match(cameraPrompt({...shot.settings,cameraWork:''}),/固定する/);
+  }
+  assert.throws(()=>planMvDirection({seconds:9,cameraWork:'長'.repeat(181)}),/180/);
+});
+
 test('manual choices share the same output format and preserve direction and zoom values',()=>{
   const plan=planMvDirection({brief:'宇宙軌道の救出劇',seconds:12});
   assert.equal(plan.shots[0].settings.setting,'宇宙軌道の救出劇');
@@ -68,7 +82,8 @@ test('the approved provider turns a still image into the strongest concept and i
   const second={...first,title:'通りの息づかい',premise:'見下ろした窓から順番に朝が始まる',
     opening:'遠景の屋根から湯気が一筋上がる',turn:'開店を待つ影が店の中へ入る',ending:'最後の窓だけまだ暗い'};
   const png='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAOkk3GkAAAAASUVORK5CYII=';
-  const request={keep:'声は入れない',imageNotes:'商店街の影',referenceImages:[png],seconds:9};
+  const movement={actorMotion:'駆け出す',worldMotion:'店の軒先が波打つ',cameraWork:'横から追う'};
+  const request={...movement,keep:'声は入れない',imageNotes:'商店街の影',referenceImages:[png],seconds:9};
   const shots=[
     {frames:64,label:'一本の湯気',settings:{subject:'屋根から立ちのぼる湯気',framing:'close'}},
     {frames:152,label:'通りを見せる',settings:{motion:'crane',light:'店の窓から薄明かり'},
@@ -82,6 +97,8 @@ test('the approved provider turns a still image into the strongest concept and i
     assert.equal(payload.store,false);
     const [brief,image]=payload.input[1].content;
     const input=JSON.parse(brief.text);
+    assert.match(payload.input[0].content,/人物と背景が大きく動く/);
+    for(const [key,value] of Object.entries(movement))assert.equal(input[key],value);
     assert.equal(input.keep,'声は入れない');
     assert.equal(input.imageNotes,request.imageNotes);
     assert.equal(input.brief,'');
@@ -97,13 +114,17 @@ test('the approved provider turns a still image into the strongest concept and i
   await assert.rejects(suggestMvIdeas(api,{...request,referenceImages:['https://example.com/video.mp4']}),/静止画像/);
   await assert.rejects(suggestMvIdeas(api,{...request,referenceImages:[png.replace('iVBORw0KGgo','AAAAAAAAAAA')]}),/ファイル形式/);
   assert.equal(calls,0);
+  await assert.rejects(suggestMvIdeas(api,{...request,actorMotion:'走'.repeat(181)}),/180/);
+  assert.equal(calls,0);
   const ideas=await suggestMvIdeas(api,request);
+  for(const [key,value] of Object.entries(movement))assert.equal(ideas.plan[key],value);
   assert.equal(calls,1);
   assert.equal(ideas.selectedIndex,1);
   assert.equal(ideas.selectionReason,reason);
   assert.deepEqual(ideas.plan.idea,second);
   assert.equal(JSON.stringify(ideas).includes(png),false);
   const plan=await expandMvIdea(api,{...request,idea:ideas.plan.idea});
+  for(const [key,value] of Object.entries(movement))assert.equal(plan[key],value);
   assert.equal(calls,2);
   assert.deepEqual(plan.shots.map(shot=>[shot.startFrame,shot.frames]),[[0,64],[64,152]]);
   assert.equal(plan.shots[1].notes.soundCue,'足音が止まった後に曲を入れる');

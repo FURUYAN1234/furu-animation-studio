@@ -449,7 +449,12 @@ if(logoInput)logoInput.onchange=async()=>{
  reader.readAsDataURL(file);
 };
 let captionRaised=true;
-function draft(){return {captionRaised,productionMode:$('productionMode').value,sourceDialogue:$('sourceDialogue').value,musicEngine:$('musicEngine').value,checks:Object.fromEntries(Object.keys(checkLabels).map(k=>[k,$('review-'+k).checked])),repair:$('repair').checked,seEnabled:$('seEnabled').checked,finish:finish(),image:img.src,width:img.naturalWidth,height:img.naturalHeight,pages,pageOrder,fixedOrder,shots:cuts,note:instructions(),music:$('bgm').checked?$('music').value:'',stabilize:$('stable').checked,quality:$('quality').value,subtitles:$('subs').checked,title:$('title').value,...credits(),blender:$('three').checked&&$('showTitle').checked}}
+const storyMotion={actorMotion:'storyActorMotion',worldMotion:'storyWorldMotion',cameraWork:'storyCameraWork'};
+function readStoryMotion(){return Object.fromEntries(Object.entries(storyMotion).map(([key,id])=>[key,$(id).value]))}
+function restoreStoryMotion(p){
+ for(const [key,id] of Object.entries(storyMotion))$(id).value=typeof p[key]==='string'?p[key].slice(0,180):'';
+}
+function draft(){return {...readStoryMotion(),captionRaised,productionMode:$('productionMode').value,sourceDialogue:$('sourceDialogue').value,musicEngine:$('musicEngine').value,checks:Object.fromEntries(Object.keys(checkLabels).map(k=>[k,$('review-'+k).checked])),repair:$('repair').checked,seEnabled:$('seEnabled').checked,finish:finish(),image:img.src,width:img.naturalWidth,height:img.naturalHeight,pages,pageOrder,fixedOrder,shots:cuts,note:instructions(),music:$('bgm').checked?$('music').value:'',stabilize:$('stable').checked,quality:$('quality').value,subtitles:$('subs').checked,title:$('title').value,...credits(),blender:$('three').checked&&$('showTitle').checked}}
 const colors={female:['Aoede','Kore','Zephyr','Leda','Callirrhoe'],male:['Puck','Charon','Fenrir','Orus','Achird']};
 const timbre={Aoede:'軽やか',Kore:'凛とした',Zephyr:'明るい',Leda:'若々しい',Callirrhoe:'柔らかい',Puck:'快活',Charon:'落ち着き',Fenrir:'力強い',Orus:'芯がある',Achird:'親しみやすい'};
 const voiceGroup=v=>colors.female.includes(v)?'female':colors.male.includes(v)?'male':'unknown';
@@ -699,6 +704,7 @@ async function load(p){
   img.src=original.toDataURL('image/jpeg',.97);
  }else img.src=p.image;
  await img.decode();captionRaised=p.captionRaised===true;pages=parts;pageOrder=ids;fixedOrder=p.fixedOrder??true;active=ids[0]-1;materials=[];
+ restoreStoryMotion(p);
  $('sourceDialogue').value=typeof p.sourceDialogue==='string'?p.sourceDialogue.slice(0,1600):'';
  automaticReady=false;
  trailerLogo=undefined;
@@ -753,6 +759,7 @@ function mode(){
  $('note').disabled=m!=='text'&&!preview; $('format').disabled=$('genre').disabled=m!=='category';
  $('sourceDialogueField').hidden=preview||(m!=='category'&&!$('sourceDialogue').value);
  $('sourceDialogue').disabled=planning;
+ $('storyMovement').disabled=planning;
  $('auto').hidden=false;$('method').disabled=planning;
  $('drop').classList.toggle('locked',lock);$('assets').inert=planning;
  if(!planning)$('auto').textContent=auto?(automaticReady?'シナリオを作り直す':'①　シナリオ自動作成'):m==='manual'?'漫画から台本を自動解析':'指示に沿ってシナリオを解析';
@@ -785,6 +792,7 @@ productionMode.onchange=()=>{
 };
 for(const k of ['genre','format','pace'])$(k).onchange=()=>{mode();changed()}
 $('sourceDialogue').oninput=changed;
+for(const id of Object.values(storyMotion))$(id).oninput=changed;
 function instructions(){
  const m=$('method').value
  const text=m==='text'?$('note').value:m==='category'?categoryDirection($('genre').value,$('format').value):''
@@ -997,7 +1005,7 @@ async function request(single,auto=false){
  if(auto){
   if(cuts.length&&!confirm('解析結果で現在のカットを置き換えますか？'))return;
   planning=true;planningStarted=Date.now();showOperation();mode();$('auto').textContent='Astra が原稿を読んでいます…';const rev=revision;
-  try{const response=await api('plan',{automatic:$('method').value==='auto',image:p.image,note:p.note,width:p.width,height:p.height,
+  try{const response=await api('plan',{...readStoryMotion(),automatic:$('method').value==='auto',image:p.image,note:p.note,width:p.width,height:p.height,
     ...(preview?{presentation:'trailer'}:{pages,pageOrder,fixedOrder})});
    const a=preview?{...response,shots:trailerStoryboard(response,p)}:readingOrder(response,p);
    if(preview&&trailerLogo)a.shots.at(-1).pvLogoImage=trailerLogo;
@@ -1244,7 +1252,7 @@ async function poll(){
  for(const el of document.querySelectorAll('.model button'))el.disabled=!!(s.busy||t.busy||el.dataset.blocked==='true');
  if(s.busy)refresh=true;else if(refresh){refresh=false;if(dialog.open)await settings()}}
 }
-$('accept').onclick=async()=>{const p=state.review.proposal;automaticReady=false;$('method').value='manual';mode();pageOrder=p.pageOrder||pageOrder;$('seEnabled').checked=p.seEnabled!==false;seState();cuts=p.shots;idx=0;$('music').value=p.music;$('bgm').checked=!!p.music;$('stable').checked=p.stabilize!==false;$('quality').value=p.quality||'preview720';$('subs').checked=p.subtitles!==false;$('three').checked=!!p.blender;restoreCredits(p);$('title').value=p.title||'';edit();clearTimeout(timer);await syncDraft();await api('reviewed');await poll()};
+$('accept').onclick=async()=>{const p=state.review.proposal;restoreStoryMotion(p);automaticReady=false;$('method').value='manual';mode();pageOrder=p.pageOrder||pageOrder;$('seEnabled').checked=p.seEnabled!==false;seState();cuts=p.shots;idx=0;$('music').value=p.music;$('bgm').checked=!!p.music;$('stable').checked=p.stabilize!==false;$('quality').value=p.quality||'preview720';$('subs').checked=p.subtitles!==false;$('three').checked=!!p.blender;restoreCredits(p);$('title').value=p.title||'';edit();clearTimeout(timer);await syncDraft();await api('reviewed');await poll()};
 $('decline').onclick=()=>api('reviewed');
 const suggestions={
  note:{'原作重視':'原稿の台詞と読順を守り、視線や仕草でつなぐ。','予告編風':'発端から危機へテンポを上げ、最後は余韻を残す。','間を大切に':'言葉の前後の呼吸と、相手の表情をじっくり見せる。'},
