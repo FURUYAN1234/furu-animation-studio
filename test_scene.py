@@ -40,3 +40,21 @@ class Mix(unittest.TestCase):
             results.append(out.read_bytes())
         self.assertEqual(results[0],results[1])
         self.assertNotEqual(results[0],results[2])
+
+
+class SubjectMatte(unittest.TestCase):
+ def test_continuity_distinguishes_fast_motion_from_a_jump(self):
+    from scene_worker import inspect_subject_matte
+
+    def matte(positions):
+        frames=np.zeros((len(positions),27,48),dtype=np.uint8)
+        for frame,x in enumerate(positions):
+            if x is not None:
+                frames[frame,5:23,x:x+7]=255
+        return frames.tobytes()
+
+    inspect_subject_matte(matte([4,8,12,16,20]),5)
+    with self.assertRaisesRegex(ValueError,"フレーム 4.*急に飛び"):
+        inspect_subject_matte(matte([11,12,13,19,15,16]),6)
+    with self.assertRaisesRegex(ValueError,"フレーム 4.*分離"):
+        inspect_subject_matte(matte([11,12,13,None,15,16]),6)

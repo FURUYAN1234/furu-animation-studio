@@ -161,14 +161,52 @@ def verify_matte(path, count):
         "ffmpeg","-v","error","-nostdin","-i",str(path),"-vf","alphaextract,scale=48:27,format=gray",
         "-frames:v",str(count),"-f","rawvideo","pipe:1",
     ])
-    area = 48*27
-    if len(pixels) != area*count:
+    inspect_subject_matte(pixels, count)
+
+
+def inspect_subject_matte(pixels, count):
+    """Reject broken masks and abrupt translations of the entire visible subject."""
+    width, height = 48, 27
+    area = width * height
+    if len(pixels) != area * count:
         raise ValueError("人物の透過マスクを検査できません")
+
+    previous = None
+    previous_motion = None
+    pending = None
+
+    def similar_motion(first, second):
+        dx, dy = (a - b for a, b in zip(first, second))
+        return (dx / width)**2 + (dy / height)**2 < .032**2
+
     for frame in range(count):
         grid = pixels[frame*area:(frame+1)*area]
-        fraction = sum(value >= 128 for value in grid)/area
-        if not .02 <= fraction <= .93:
+        mask = {(i % width, i // width) for i, value in enumerate(grid) if value >= 128}
+        if not .02 <= len(mask) / area <= .93:
             raise ValueError(f"フレーム {frame+1} で人物と背景を分離できません")
+
+        center = tuple(sum(axis) / len(mask) for axis in zip(*mask))
+        if previous is not None:
+            last_mask, last_center = previous
+            motion = tuple(now - before for now, before in zip(center, last_center))
+            if pending is not None and not similar_motion(pending[1], motion):
+                raise ValueError(f"フレーム {pending[0]+1} で人物の表示位置が急に飛びました。素材と合成位置を確認してください")
+            pending = None
+            dx, dy = map(round, motion)
+            continuous = previous_motion is not None and similar_motion(previous_motion, motion)
+            # Compare the whole silhouette, then require a change in motion
+            # on either side of the jump. A fast, continuous move is valid.
+            if not continuous and (dx / width)**2 + (dy / height)**2 >= .05**2:
+                unshifted = len(mask & last_mask)
+                shifted = len(mask & {(x + dx, y + dy) for x, y in last_mask})
+                average_area = (len(last_mask) + len(mask)) / 2
+                if shifted >= .76 * average_area and shifted - unshifted >= .2 * average_area:
+                    pending = frame, motion
+            previous_motion = motion
+        previous = mask, center
+    if pending is not None and count >= 3:
+        raise ValueError(f"フレーム {pending[0]+1} で人物の表示位置が急に飛びました。素材と合成位置を確認してください")
+
 
 
 def prepare_subject(source, cut, assets, size, location, options):
