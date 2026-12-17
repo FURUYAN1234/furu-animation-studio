@@ -186,7 +186,7 @@ export async function serveAttached(origin){
  async function exchange(action,extra={}){
   const reply=await fetch(origin+'/mcp-attach',{
    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,id,...extra}),
-   redirect:'error',signal:AbortSignal.timeout(45000),
+   redirect:'error',signal:AbortSignal.timeout(action==='call' ? 610_000 : 45_000),
   });
   const result=await reply.json();
   if(!reply.ok)throw Error(result.error||'FURU Animation Studio の起動を確認してください');

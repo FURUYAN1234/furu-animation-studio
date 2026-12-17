@@ -1,6 +1,6 @@
 # FURU Animation Studio
 
-[![Download the Windows ZIP and run Start.cmd / Windows版をダウンロードして Start.cmd で起動](assets/guide/studio-windows-zip.png)](https://github.com/FURUYAN1234/furu-animation-studio/releases/download/v1.2.1/FURU-Animation-Studio-v1.2.1.zip)
+[![Download the Windows ZIP and run Start.cmd / Windows版をダウンロードして Start.cmd で起動](assets/guide/studio-windows-zip.png)](https://github.com/FURUYAN1234/furu-animation-studio/releases/download/v1.3.0/FURU-Animation-Studio-v1.3.0.zip)
 
 [![Read the illustrated note guide / noteの操作ガイドを読む](assets/guide/studio-note-guide.png)](https://note.com/happy_duck780/n/nf9a11835069c)
 
@@ -27,6 +27,12 @@ For API charges, check the provider's current rates for the models used in this 
 Music generation / 音楽生成　[ACE Music](https://acemusic.ai) v1 Flash · [Terms of use / 利用規約](LICENSE-ACE-Music.txt)
 
 Author and ending credits are optional and start off for new projects. Edit each label and turn it on when needed. / 作者名と末尾クレジットは新規作品ではオフです。表示の有無と文言はそれぞれ自由に変更できます。
+
+## What changed in v1.3.0 / v1.3.0の変更点
+
+- Develop concepts and a shot plan from one to four still images in OP / MV and Vertical Short. Edit the same shot settings manually or use them through MCP. / OP・MVと縦型ショートで漫画や設定画などの静止画1〜4枚から企画と撮影台本を作れます。同じ項目を手入力で調整したり、MCPで扱ったりできます。
+- Combine a 2D performance with a 3D stage. Adjust the background camera to the shot and review the subject mask before exporting each hybrid cut. / 2D人物映像に3D舞台を合わせます。背景カメラを調整し、書き出し前に人物マスクを検査します。
+- On Windows, start with the included start.bat. The launcher checks the hardware and installed dependencies before it guides installation or reuses an existing environment. / Windowsでは同梱のstart.batを実行します。PC環境を調べ、必要な導入を案内するか、既存の環境を再利用します。
 
 ## Production modes / 制作モード
 

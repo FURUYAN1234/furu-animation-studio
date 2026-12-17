@@ -1,4 +1,4 @@
-# FURU Animation Studio v1.2.1 — Manga animation, music-led editing and trailers
+# FURU Animation Studio v1.3.0 — Manga animation, music-led editing and trailers
 
 ## Abstract
 
@@ -7,6 +7,16 @@ A project holds one to 24 pages and up to 24 shots. Each shot connects visual re
 ## Production modes and time references
 
 Manga animation times cuts from speech and pauses. OP / MV locks the timeline to an imported track, assigns whole frames at 24 fps, retimes each selected source range and draws lyrics at track timestamps. Opening, ending or both title cues run for up to 72 frames each, shortened to one third of a short track. They share the final lyric pass after concatenation, so a cut cannot restart the title or extend the music. Legacy projects retain their per-cut lettering. A difference of more than one frame requires the edit to be corrected before export. Trailer / Promo combines three to five motion shots with an opening hook, a spoken escalation and a work-specific payoff. It layers designed words and an optional transparent PNG logo over moving frames. OP / MV supports per-cut alpha WebM and creates a new master track from a musical brief and optional lyrics.
+
+## Visual concepts and shot plans from still images
+
+OP / MV and Vertical Short accept one to four still reference images, such as manga art and character designs. The application sends the stills and written direction to OpenAI. It derives alternatives with different openings, turns, endings and uses of sound, then returns a selected concept, its rationale and an editable storyboard. Shots use whole frames at 24 fps, and their sum must match the intended duration. Manual editing and MCP use the same storyboard format.
+
+## 2D characters and 3D stages
+
+A timeline can store a 3D stage and camera trajectory. For a hybrid shot, match the background camera to the direction, elevation and field of view of the generated H3 character footage over time. Camera positions and distance can be edited by hand, and the editor chooses rendered cuts before export. The pipeline supports Blender and compatible FormFrame installations. It verifies source hashes and frame counts when processing the cut.
+
+The application checks the subject matte frame by frame. If the subject disappears from the matte or the entire silhouette moves abruptly, it reports the frame and holds that cut. It considers surrounding motion to distinguish abrupt displacement from a fast, continuous movement. Review the finished cut in continuous playback to check foreground occlusion, orientation and parallax.
 
 ## Data flow
 
