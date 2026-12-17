@@ -2,7 +2,8 @@ import {validateSceneAsset} from './scene-assets.mjs';
 import {createSceneProjects} from './scene-projects.mjs';
 import {createSceneRenderer} from './scene-render.mjs';
 import {suggestSceneDirection} from './scene-direction.mjs';
-import {planMvDirection} from './mv-direction.mjs';
+import {mvIdeaContext,planMvDirection,validateMvIdeas} from './mv-direction.mjs';
+import {expandMvIdea,suggestMvIdeas} from './mv-concepts.mjs';
 import {formFrameStatus} from './formframe-setup.mjs';
 import {saveOutputs,selection} from './downloads.mjs'
 import {inspect,inspectMv,retake,improved} from './review.mjs'
@@ -11,7 +12,7 @@ import {copyFile} from 'node:fs/promises'
 import {keyArt,pick,imageModels} from './art.mjs';
 import {createServer} from 'node:http';
 import {createReadStream,createWriteStream,existsSync} from 'node:fs';
-import {Transform} from 'node:stream';
+import {Readable,Transform} from 'node:stream';
 import {pipeline} from 'node:stream/promises';
 import {mvCaptionMode,mvProject,recommendShort} from './mv-plan.mjs';
 import {readFile,writeFile,mkdir,rm,stat,rename} from 'node:fs/promises';
@@ -125,7 +126,19 @@ export async function start(api=local(),{stdio=false,port=studioPort()}={}){
   return setup;
  }
  let exportTitle='',saving=false,productionMode='manga',shortMaterial={spans:[],songSpan:null,seconds:null,updated:0}
- const filmingPlans=new Map();
+ const filmingPlans=new Map(),filmingIdeas=new Map();
+ let planningFilm=false;
+ function filmMode(p){
+   if(!['mv','short'].includes(productionMode))throw Error('OP／MVまたは縦型ショートで企画してください');
+   if(productionMode==='short'&&p?.seconds>30)throw Error('縦型ショートの撮影案は30秒までです');
+   return productionMode;
+ }
+ async function planWithProvider(action){
+   if(planningFilm)throw Error('実行中の企画処理が終わってからお試しください');
+   planningFilm=true;
+   try{return await action();}
+   finally{planningFilm=false;}
+ }
  async function persist(items){
   if(saving)throw Error('保存中です')
   const current=task
@@ -255,17 +268,47 @@ export async function start(api=local(),{stdio=false,port=studioPort()}={}){
     }
     case 'reviewed':review=null;return {};
     case 'draft':image(p);if(plan?.image!==p.image)review=null;plan=p;return {saved:true};
+    case 'mv-ideas':{
+      const mode=filmMode(p);
+      const result=p.ideas!==undefined
+        ?{context:mvIdeaContext(p),ideas:validateMvIdeas(p.ideas)}
+        :p.confirmed===true?await planWithProvider(()=>suggestMvIdeas(api,p)):filmingIdeas.get(mode);
+      if(!result)throw Error('この制作モードに読み込める企画がありません');
+      filmingIdeas.set(mode,result);
+      return result;
+    }
     case 'mv-direction':{
-      if(!['mv','short'].includes(productionMode))throw Error('OP／MVまたは縦型ショートで撮影案を作ってください');
-      if(productionMode==='short'&&p?.seconds>30)throw Error('縦型ショートの撮影案は30秒までです');
-      const result=planMvDirection(p);
-      if(p.shots!==undefined)filmingPlans.set(productionMode,result);
+      const mode=filmMode(p);
+      const generated=p.shots===undefined&&p.confirmed===true&&p.idea!==undefined;
+      const result=generated?await planWithProvider(()=>expandMvIdea(api,p)):planMvDirection(p);
+      if(p.shots!==undefined||generated)filmingPlans.set(mode,result);
       return result;
     }
     case 'mv-direction-read':{
       const result=filmingPlans.get(productionMode);
       if(!result)throw Error('この制作モードに読み込める撮影案がありません');
       return result;
+    }
+    case 'mv-import-agent':{
+      filmMode({});
+      if(p?.confirmed!==true||typeof p.base64!=='string'||p.base64.length>27962028||
+         p.base64.length%4!==0||!/^[A-Za-z0-9+/]+={0,2}$/.test(p.base64)){
+        throw Error('20 MiB以内の取り込み素材をBase64で指定してください');
+      }
+      const bytes=Buffer.from(p.base64,'base64');
+      if(bytes.length>20*1024*1024)throw Error('MCPの素材は20 MiBまでです');
+      const prefix=bytes.toString('ascii',0,4);
+      const mp4=bytes.toString('ascii',4,8)==='ftyp';
+      const webm=bytes.subarray(0,4).equals(Buffer.from([0x1a,0x45,0xdf,0xa3]));
+      const audio=mp4||prefix==='OggS'||prefix==='fLaC'||
+        prefix==='RIFF'&&bytes.toString('ascii',8,12)==='WAVE'||
+        prefix.startsWith('ID3')||bytes[0]===0xff&&(bytes[1]&0xe0)===0xe0;
+      if(!(p.kind==='audio'?audio:p.kind==='video'?mp4||webm:p.kind==='graphic'&&webm)){
+        throw Error('参照先を含まない音声、動画または透過WebMを指定してください');
+      }
+      const stream=Readable.from([bytes]);
+      stream.headers={'x-studio-media':p.kind};
+      return uploadMv(stream);
     }
     case 'mv-clip':{
       idle();

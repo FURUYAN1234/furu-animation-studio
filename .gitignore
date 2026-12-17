@@ -29,6 +29,8 @@ node_modules/
 !skill/furu-animation-studio/SKILL.md
 !skill/furu-animation-studio/agents/
 !skill/furu-animation-studio/agents/openai.yaml
+!skill/creative-video-direction/
+!skill/creative-video-direction/SKILL.md
 !.gitattributes
 !WindowsSetup.ps1
 !start.bat

@@ -87,15 +87,29 @@
           <label>曲の最初の拍（秒・任意）<input id="mvDirectionFirstBeat" type="number" min="0" max="299.999" step="any" placeholder="0"></label>
         </div>
         <label>作品の内容<textarea id="mvDirectionBrief" maxlength="500" rows="2"></textarea></label>
+        <label>必ず残す人物・音・言葉など（任意）<textarea id="mvDirectionKeep" maxlength="500" rows="2"></textarea></label>
+        <label>参考映像から取り入れたい演出（任意）<textarea id="mvDirectionRefs" maxlength="800" rows="2"></textarea></label>
+        <button id="mvSuggestIdeas" type="button">企画を提案（OpenAI）</button>
+        <button id="mvReadIdeas" type="button">MCPの企画を読み込む</button>
+        <div id="mvIdeas" hidden></div>
         <button id="mvBuildDirections" type="button">尺配分を見る</button>
         <button id="mvReadDirection" type="button">MCPの撮影案を読み込む</button>
         <div id="mvDirectionChoices" hidden>
+          <p id="mvDirectionTotal" role="status"></p>
           <label>撮影案のカット<select id="mvDirectionShot"></select></label>
           <button id="mvTakeDirection" type="button">この案を撮影設定とH3に反映</button>
+          <button id="mvDirectionEarlier" type="button">前へ移動</button>
+          <button id="mvDirectionLater" type="button">後ろへ移動</button>
+          <button id="mvDirectionRemove" type="button">このカットを外す</button>
+          <button id="mvDirectionShare" type="button">撮影案をMCPに渡す</button>
         </div>
         <fieldset class="mv-manual-fields">
           <legend>カットの手動設定</legend>
           <div class="fields mv-direction-fields">
+            <label>カット名<input id="mvManualLabel" maxlength="80"></label>
+            <label>このカットで見せる変化<input id="mvManualBeat" maxlength="180"></label>
+            <label>音を合わせる箇所<input id="mvManualSound" maxlength="180"></label>
+            <label>次のカットへのつなぎ<input id="mvManualTransition" maxlength="180"></label>
             <label>人物・被写体<input id="mvManualSubject" maxlength="180"></label>
             <label>人物・物の動き<input id="mvManualAction" maxlength="180"></label>
             <label>場所と小道具<input id="mvManualSetting" maxlength="180"></label>
@@ -109,6 +123,8 @@
             <label>終了の縦画角（度）<input id="mvManualEndFov" type="number" min="10" max="75" step="any" value="40"></label>
           </div>
           <label><input id="mvManualVocal" type="checkbox"> この撮影設定で歌唱を合わせる</label>
+          <button id="mvManualAppend" type="button">撮影案にカットを追加</button>
+          <button id="mvManualReplace" type="button" disabled>選択中のカットを更新</button>
           <button id="mvManualToH3" type="button">撮影設定をH3の動きに入れる</button>
         </fieldset>
       </details>

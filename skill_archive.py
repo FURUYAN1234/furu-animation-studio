@@ -7,7 +7,8 @@ from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 SKILLS = Path(__file__).resolve().parent / 'skill'
-FILES = ('furu-animation-studio/SKILL.md', 'furu-animation-studio/agents/openai.yaml')
+FILES = ('furu-animation-studio/SKILL.md', 'furu-animation-studio/agents/openai.yaml',
+         'creative-video-direction/SKILL.md')
 
 
 def production_skill_zip():

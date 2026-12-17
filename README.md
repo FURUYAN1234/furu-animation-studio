@@ -167,13 +167,13 @@ To launch a separate editor, use `--mcp` on an available port and open the URL f
 - Use `studio_storyboard` to read the current edit without the image data. / studio_storyboard で画像本体を除く編集中の情報を取得します。
 - Use `studio_plan` to analyze the pages and `studio_propose` to prepare edits. Review the changes after applying them in the app. / studio_plan で原稿を解析し、studio_propose で編集案を提示します。画面で反映した後に再確認してください。
 - Use `studio_render` to generate the selected shot or all shots. For operations using external APIs, set `confirmed` to `true` within the user's requested scope. / studio_render は選択カットまたは全カットを生成します。外部APIを使う操作は利用者の依頼範囲で confirmed を true にします。
-- Install the complete linked production skill folder in your client's skills directory. / [制作スキル](skill/furu-animation-studio/SKILL.md) はフォルダーごと使用するクライアントのスキルディレクトリへ入れてください。
+- Install both bundled skill folders in your client's skills directory. / [Studio制作スキル](skill/furu-animation-studio/SKILL.md) と[汎用の創作映像スキル](skill/creative-video-direction/SKILL.md) は、それぞれフォルダーごとクライアントのスキルディレクトリへ入れてください。
 
 ## Match a 3D background to an animated character / 2D人物と3D背景の撮影を合わせる
 
-Open **撮影案とカットの設定** in the H3 clip controls. The duration, tempo and first beat determine the timing guide. An MCP client can construct original shots for the work and send each shot's duration and camera settings. Load that storyboard in the editor, apply a shot, and adjust the same fields manually before generating.
+Open **撮影案とカットの設定** in the H3 clip controls. Enter the brief, the details to preserve and any techniques observed in references. Ask the registered OpenAI service for directions or load original alternatives sent by an MCP client. Compare opening events, turning points and final images; then expand the selected idea or plan the shots manually. Use the timing guide for beat-aligned durations when useful. Edit the shot order, duration, subject, camera, sound cue and transition in the same plan and send manual changes back to MCP. Sound and transition notes guide assembly in the timeline.
 
-H3のクリップ生成欄にある **撮影案とカットの設定** で、作品全体の尺、曲のテンポ、最初の拍から尺配分を確認できます。MCPを使う場合は作品の指示に沿ってAIが各カットを構成し、**MCPの撮影案を読み込む** から読み込みます。人物、動き、照明、構図、カメラの方向や画角はH3へ反映した後も手動で調整できます。
+H3のクリップ生成欄にある **撮影案とカットの設定** に作品の内容、必ず残す要素、参考映像から取り入れたい演出を入力します。登録済みのOpenAIで企画を提案するか、MCPクライアントが作った案を読み込みます。最初に見せるもの、見せ場、最後の画と音を比較し、選んだ案をカットへ展開します。カットの追加・並べ替え、尺、構図、カメラ、音の合図、つなぎは手入力でも設定でき、手動で直した撮影案をMCPにも渡せます。音やつなぎのメモはタイムラインでの編集に使います。
 
 The OP / MV and vertical short editors keep separate drafts within the browser session. In a 3D-only cut, choose the camera move, travel and field of view. For a rigged GLB character, select the animation, its start and end frames, the character scale and movement distance. An optional orbit angle switches the camera to follow the actor.
 

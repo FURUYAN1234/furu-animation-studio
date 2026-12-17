@@ -1,5 +1,5 @@
 import {recommendShort, mvCaptionMode,mvFps,mvLayouts,mvLyrics,mvProject,mvTitleCues} from './mv-plan.mjs';
-import {cameraPrompt} from './mv-direction.mjs';
+import {cameraPrompt,planMvDirection} from './mv-direction.mjs';
 
 const $=id=>document.getElementById(id);
 let short=false,adviceTimer;
@@ -13,7 +13,7 @@ const projects=new Map();
 let song, audioUrl, currentJob, lastClip, lastScore, pending=false, studioBusy=false;
 let currentJobMode;
 let sceneRun;
-let filmingPlan;
+let filmingPlan,filmingIdeas;
 let appliedCamera='';
 let filmingVocal;
 let defaultFields;
@@ -117,16 +117,21 @@ options($('mvManualSide'),[['center','正面または左右指定なし'],['left
 const manualFields={subject:'mvManualSubject',action:'mvManualAction',setting:'mvManualSetting',
  light:'mvManualLight',framing:'mvManualFraming',motion:'mvManualMotion',angle:'mvManualAngle',
  fov:'mvManualFov',endFov:'mvManualEndFov',direction:'mvManualSide',orbitDegrees:'mvManualOrbit'};
-const filmingFields=['mvDirectionSeconds','mvDirectionBpm','mvDirectionFirstBeat','mvDirectionBrief',
+const manualNotes={visualBeat:'mvManualBeat',soundCue:'mvManualSound',transition:'mvManualTransition'};
+const filmingFields=['mvDirectionSeconds','mvDirectionBpm','mvDirectionFirstBeat','mvDirectionBrief','mvDirectionKeep','mvDirectionRefs',
+ 'mvManualLabel',...Object.values(manualNotes),
  'mvMotion','mvNewSeconds','mvSinger','mvSingStart','mvSingLine',...Object.values(manualFields)];
 editingFields.push(...filmingFields);
 editingChecks.push('mvManualVocal');
 for(const id of [...filmingFields,'mvManualVocal'])$(id).addEventListener('input',saveWorkspace);
 
+function readFilmingSettings(vocal){
+ return {...Object.fromEntries(Object.entries(manualFields).map(([key,id])=>[key,
+  ['fov','endFov','orbitDegrees'].includes(key)?$(id).valueAsNumber:$(id).value])),vocal};
+}
+
 function applyCameraPrompt(vocal){
- const settings=Object.fromEntries(Object.entries(manualFields).map(([key,id])=>[key,
-  ['fov','endFov','orbitDegrees'].includes(key)?$(id).valueAsNumber:$(id).value]));
- const prompt=cameraPrompt({...settings,vocal});
+ const prompt=cameraPrompt(readFilmingSettings(vocal));
  let current=$('mvMotion').value.trim();
  if(current.includes(prompt))return;
  if(appliedCamera&&current.endsWith(appliedCamera))current=current.slice(0,-appliedCamera.length).trim();
@@ -136,38 +141,99 @@ function applyCameraPrompt(vocal){
  appliedCamera=prompt;
 }
 
-function presentDirections(plan){
+function presentDirections(plan,index=0){
  filmingPlan=plan;
  const picker=$('mvDirectionShot');
  picker.replaceChildren();
  options(picker,filmingPlan.shots.map((shot,index)=>[index,
   seconds(shot.startFrame)+'秒　'+shot.label+'（'+seconds(shot.frames)+'秒）']));
- $('mvDirectionChoices').hidden=false;
+ if(plan.shots.length)picker.selectedIndex=Math.max(0,Math.min(index,plan.shots.length-1));
+ $('mvDirectionChoices').hidden=!plan.shots.length;
+ $('mvDirectionTotal').textContent='カット合計 '+seconds(plan.frames)+' 秒 ／ 目標 '+$('mvDirectionSeconds').value+' 秒';
+ $('mvManualReplace').disabled=!plan.shots.length;
 }
 
-$('mvBuildDirections').onclick=()=>void perform(async()=>{
+function readIdeaContext(){
  const bpm=$('mvDirectionBpm').valueAsNumber;
  const firstBeat=$('mvDirectionFirstBeat').valueAsNumber;
- presentDirections(await request('/mv-direction',JSON.stringify({
-  brief:$('mvDirectionBrief').value,
+ return {
+  brief:$('mvDirectionBrief').value,keep:$('mvDirectionKeep').value,references:$('mvDirectionRefs').value,
   seconds:$('mvDirectionSeconds').valueAsNumber,...(Number.isFinite(bpm)?{bpm}:{}),
   ...(Number.isFinite(firstBeat)?{firstBeat}:{}),
- })));
+ };
+}
+
+function fillIdeaContext(context){
+ for(const [key,id] of Object.entries({seconds:'mvDirectionSeconds',bpm:'mvDirectionBpm',firstBeat:'mvDirectionFirstBeat',
+  brief:'mvDirectionBrief',keep:'mvDirectionKeep',references:'mvDirectionRefs'})){
+  if(Object.hasOwn(context,key))$(id).value=context[key]??'';
+ }
+}
+
+function showIdeas(result){
+ filmingIdeas=result;
+ const target=$('mvIdeas');
+ target.replaceChildren();
+ target.hidden=!result?.ideas?.length;
+ if(!result)return;
+ const titles={opening:'最初に見せるもの',turn:'見せ場',ending:'最後の画',sound:'音の設計',technique:'必要な素材と作り方'};
+ for(const idea of result.ideas){
+  const item=node('fieldset');
+  item.className='mv-manual-fields';
+  item.append(node('legend',idea.title),node('p',idea.premise));
+  const description=node('dl');
+  for(const [key,title] of Object.entries(titles))description.append(node('dt',title),node('dd',idea[key]));
+  item.append(description);
+  const manual=node('button','この案を手動でカットにする');
+  manual.type='button';
+  manual.onclick=()=>void perform(async()=>{
+   fillIdeaContext(result.context);
+   const plan=planMvDirection({...readIdeaContext(),idea});
+   presentDirections(plan);
+   applySelectedShot();
+   saveWorkspace();
+  });
+  const ai=node('button','撮影案に展開（OpenAI）');
+  ai.type='button';
+  ai.onclick=()=>void perform(async()=>{
+   if(!confirm('この企画と作品の指示をOpenAIへ送信し、撮影案を作ります。続けますか？'))return;
+   const context={...result.context,bpm:result.context.bpm??undefined};
+   const plan=await request('/mv-direction',JSON.stringify({...context,idea,confirmed:true}));
+   fillIdeaContext(result.context);
+   presentDirections(plan);
+   saveWorkspace();
+  });
+  item.append(manual,ai);
+  target.append(item);
+ }
+}
+
+$('mvSuggestIdeas').onclick=()=>void perform(async()=>{
+ if(!confirm('作品の指示と参考にする演出の入力をOpenAIへ送信し、企画を提案します。続けますか？'))return;
+ showIdeas(await request('/mv-ideas',JSON.stringify({...readIdeaContext(),confirmed:true})));
+ saveWorkspace();
+});
+$('mvReadIdeas').onclick=()=>void perform(async()=>{
+ showIdeas(await request('/mv-ideas','{}'));
+ saveWorkspace();
+});
+$('mvBuildDirections').onclick=()=>void perform(async()=>{
+ presentDirections(await request('/mv-direction',JSON.stringify(readIdeaContext())));
+ saveWorkspace();
 });
 $('mvReadDirection').onclick=()=>void perform(async()=>{
  const plan=await request('/mv-direction-read','{}');
- $('mvDirectionSeconds').value=plan.frames/mvFps;
- $('mvDirectionBpm').value=plan.bpm??'';
- $('mvDirectionFirstBeat').value=plan.firstBeat||'';
- $('mvDirectionBrief').value=plan.brief;
+ fillIdeaContext({...plan,seconds:plan.frames/mvFps});
  presentDirections(plan);
  saveWorkspace();
 });
 
-$('mvTakeDirection').onclick=()=>void perform(async()=>{
+function applySelectedShot(){
  const shot=filmingPlan?.shots[Number($('mvDirectionShot').value)];
  if(!shot)throw Error('使う撮影案を選んでください。');
  for(const [key,id] of Object.entries(manualFields))$(id).value=shot.settings[key];
+ for(const [key,id] of Object.entries(manualNotes))$(id).value=shot.notes?.[key]??'';
+ $('mvManualLabel').value=shot.label;
  $('mvNewSeconds').value=shot.frames/mvFps;
  if(song&&shot.settings.vocal){
   const offset=short?framesFor($('shortSongStart').valueAsNumber||0):0;
@@ -177,7 +243,62 @@ $('mvTakeDirection').onclick=()=>void perform(async()=>{
  applyCameraPrompt(shot.settings.vocal);
  filmingVocal=shot.settings.vocal;
  saveWorkspace();
+}
+$('mvTakeDirection').onclick=()=>void perform(async()=>applySelectedShot());
+
+function readManualShot(){
+ const frames=framesFor($('mvNewSeconds').valueAsNumber);
+ if(!Number.isInteger(frames)||frames<24||frames>192)throw Error('カットの尺は1〜8秒で指定してください。');
+ const label=$('mvManualLabel').value.trim();
+ if(!label)throw Error('カット名を入力してください。');
+ const settings=readFilmingSettings($('mvManualVocal').checked);
+ const notes=Object.fromEntries(Object.entries(manualNotes).map(([key,id])=>[key,$(id).value]));
+ return {label,frames,settings,notes,prompt:cameraPrompt(settings)};
+}
+
+function saveManualPlan(shots,index){
+ if(shots.length>120)throw Error('カットは120件まで指定できます。');
+ let frames=0;
+ const ordered=shots.map(shot=>{
+  const timed={...shot,startFrame:frames};
+  frames+=shot.frames;
+  return timed;
+ });
+ if(frames>(activeMode==='short'?30:300)*mvFps)throw Error('カットの合計尺が制作モードの上限を超えています。');
+ presentDirections({...filmingPlan,...readIdeaContext(),fps:mvFps,frames,shots:ordered},index);
+ saveWorkspace();
+}
+
+$('mvManualAppend').onclick=()=>void perform(async()=>{
+ const shots=[...(filmingPlan?.shots??[]),readManualShot()];
+ saveManualPlan(shots,shots.length-1);
 });
+$('mvManualReplace').onclick=()=>void perform(async()=>{
+ const index=$('mvDirectionShot').selectedIndex;
+ const shots=filmingPlan.shots.map((shot,i)=>i===index?readManualShot():shot);
+ saveManualPlan(shots,index);
+});
+$('mvDirectionRemove').onclick=()=>void perform(async()=>{
+ const index=$('mvDirectionShot').selectedIndex;
+ saveManualPlan(filmingPlan.shots.filter((_,i)=>i!==index),index);
+});
+$('mvDirectionShare').onclick=()=>void perform(async()=>{
+ const index=$('mvDirectionShot').selectedIndex;
+ const shots=filmingPlan.shots.map(({label,frames,settings,notes})=>({label,frames,settings,notes}));
+ const plan=await request('/mv-direction',JSON.stringify({...readIdeaContext(),idea:filmingPlan.idea,shots}));
+ presentDirections(plan,index);
+ $('mvDirectionTotal').textContent+=' ／ MCPから読めます';
+ saveWorkspace();
+});
+for(const [id,delta] of [['mvDirectionEarlier',-1],['mvDirectionLater',1]]){
+ $(id).onclick=()=>void perform(async()=>{
+  const index=$('mvDirectionShot').selectedIndex,next=index+delta;
+  const shots=filmingPlan.shots.slice();
+  if(next<0||next>=shots.length)return;
+  [shots[index],shots[next]]=[shots[next],shots[index]];
+  saveManualPlan(shots,next);
+ });
+}
 
 $('mvManualToH3').onclick=()=>void perform(async()=>{
  const vocal=$('mvManualVocal').checked;
@@ -917,7 +1038,7 @@ function saveWorkspace(){
  if(!defaultFields)return;
  const fields=Object.fromEntries(editingFields.map(id=>[id,$(id).value]));
  const checked=Object.fromEntries(editingChecks.map(id=>[id,$(id).checked]));
- const snapshot={assets,graphics,cuts,song,fields,checked,filmingVocal,appliedCamera};
+ const snapshot={assets,graphics,cuts,song,fields,checked,filmingVocal,appliedCamera,filmingPlan,filmingIdeas};
  projects.set(activeMode,snapshot);
  try{sessionStorage.setItem('studio.media.'+activeMode,JSON.stringify(snapshot));}catch{}
 }
@@ -934,6 +1055,11 @@ function restoreWorkspace(mode){
  appliedCamera=previous?.appliedCamera??'';
  for(const id of editingFields)$(id).value=previous?.fields?.[id]??(mode==='short'&&id==='mvTitlePlacement'?'none':defaultFields[id]);
  for(const id of editingChecks)$(id).checked=previous?.checked?.[id]===true;
+ filmingPlan=undefined;
+ $('mvDirectionChoices').hidden=true;
+ $('mvManualReplace').disabled=true;
+ if(previous?.filmingPlan?.shots)presentDirections(previous.filmingPlan);
+ showIdeas(previous?.filmingIdeas);
  if(audioUrl)URL.revokeObjectURL(audioUrl);
  audioUrl=undefined;
  const listen=$('mvListen');

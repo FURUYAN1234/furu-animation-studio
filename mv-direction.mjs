@@ -1,5 +1,35 @@
 import {mvFps} from './mv-plan.mjs';
 
+export const ideaFields={title:80, premise:260, opening:220, turn:220, ending:220, sound:200, technique:240};
+export const shotNoteFields={visualBeat:180, soundCue:180, transition:180};
+
+function boundedFields(input,limits,required=true){
+  if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(key=>!Object.hasOwn(limits,key))){
+    throw Error('企画・カットの説明欄を確認してください');
+  }
+  return Object.fromEntries(Object.entries(limits).map(([key,max])=>{
+    const value=input[key]??'';
+    if(typeof value!=='string'||value.length>max||required&&!value.trim())throw Error('企画・カットの説明を確認してください');
+    return [key,value.trim()];
+  }));
+}
+
+export function validateMvIdeas(ideas){
+  if(!Array.isArray(ideas)||ideas.length<2||ideas.length>4)throw Error('比較する企画は2〜4案にしてください');
+  const result=ideas.map(idea=>boundedFields(idea,ideaFields));
+  for(const key of ['title','premise','opening','turn','ending']){
+    if(new Set(result.map(idea=>idea[key])).size!==result.length)throw Error('導入・見せ場・終わり方の異なる企画を提示してください');
+  }
+  return result;
+}
+
+export function mvIdeaContext({brief,keep='',references='',seconds,bpm,firstBeat}){
+  const timing=planMvDirection({brief,seconds,bpm,firstBeat});
+  if(!timing.brief)throw Error('作品の題材と意図を入力してください');
+  return {...boundedFields({brief,keep,references},{brief:500,keep:500,references:800},false),
+    seconds:timing.frames/mvFps,bpm:timing.bpm,firstBeat:timing.firstBeat};
+}
+
 const visualSettings={
   framing:{wide:'広い画で地理と距離を伝える。',medium:'胸から腰の画で顔と手の動きを見せる。',close:'顔の寄りで反応を見せる。'},
   motion:{hold:'カメラは固定する。',dolly:'カメラごと前進し、近景と遠景に視差を出す。',
@@ -28,7 +58,7 @@ export function cameraPrompt({framing,motion,angle,fov,endFov,direction,orbitDeg
     ...controls,lens,movingSide,arc,vocal?'歌う人物を一人に保ち、口元を見せる。':''].filter(Boolean).join('\n');
 }
 
-export function planMvDirection({brief='',seconds,bpm,firstBeat=0,shots:authored}){
+export function planMvDirection({brief='',seconds,bpm,firstBeat=0,shots:authored,idea}){
   if(typeof brief!=='string'||brief.length>500)throw Error('作品の内容は500文字までです');
   if(!Number.isFinite(seconds)||seconds<6||seconds>300)throw Error('撮影案の全体尺は6秒〜5分で指定してください');
   if(bpm!==undefined&&(!Number.isFinite(bpm)||bpm<30||bpm>300))throw Error('曲のテンポは30〜300 BPMです');
@@ -38,13 +68,14 @@ export function planMvDirection({brief='',seconds,bpm,firstBeat=0,shots:authored
   const total=Math.round(seconds*mvFps);
   const defaults={framing:'wide',motion:'hold',angle:'eye',fov:42,endFov:42,direction:'center',
     orbitDegrees:60,subject:'',action:'',setting:'',light:'',vocal:false};
-  const finish=shots=>({brief:brief.trim(),fps:mvFps,frames:total,bpm:bpm??null,firstBeat,shots});
+  const finish=shots=>({brief:brief.trim(),fps:mvFps,frames:total,bpm:bpm??null,firstBeat,shots,
+    ...(idea!==undefined?{idea:boundedFields(idea,ideaFields)}:{})});
   if(authored!==undefined){
     if(!Array.isArray(authored)||!authored.length||authored.length>120)throw Error('撮影案は1〜120カットで指定してください');
     let startFrame=0;
     const shots=authored.map((shot,index)=>{
       if(!shot||typeof shot!=='object'||Array.isArray(shot)||
-         Object.keys(shot).some(key=>!['frames','label','settings'].includes(key))||
+         Object.keys(shot).some(key=>!['frames','label','settings','notes'].includes(key))||
          !Number.isInteger(shot.frames)||shot.frames<24||shot.frames>192||
          typeof shot.label!=='string'||!shot.label.trim()||shot.label.length>80||
          !shot.settings||typeof shot.settings!=='object'||Array.isArray(shot.settings)||
@@ -53,7 +84,8 @@ export function planMvDirection({brief='',seconds,bpm,firstBeat=0,shots:authored
       }
       const settings={...defaults,...shot.settings};
       if(settings.motion==='zoom'&&settings.fov===settings.endFov)throw Error('ズームでは開始と終了の画角を変えてください');
-      const result={startFrame,frames:shot.frames,label:shot.label.trim(),settings,prompt:cameraPrompt(settings)};
+      const result={startFrame,frames:shot.frames,label:shot.label.trim(),settings,prompt:cameraPrompt(settings),
+        ...(shot.notes!==undefined?{notes:boundedFields(shot.notes,shotNoteFields,false)}:{})};
       startFrame+=shot.frames;
       return result;
     });

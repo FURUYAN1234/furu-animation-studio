@@ -3,12 +3,20 @@ import appPackage from './package.json' with {type:'json'};
 import { randomBytes,randomUUID } from 'node:crypto';
 import {finishSchema,validateFinish,checksSchema,normalizeChecks,trailerDirection,trailerStoryboard} from './ui.js';
 import { validate } from './providers.mjs';
+import {ideaFields,shotNoteFields} from './mv-direction.mjs';
 const empty={type:'object',properties:{},additionalProperties:false};
 const identity={type:'string',pattern:'^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$'};
 const revision={type:'integer',minimum:1};
 const confirmation={const:true};
 const project={id:identity,revision,hash:{type:'string',pattern:'^[a-f0-9]{64}$'}};
 const sceneSchema=(properties,required)=>({type:'object',properties,required,additionalProperties:false});
+const textFields=limits=>Object.fromEntries(Object.entries(limits).map(([field,maxLength])=>[field,{type:'string',maxLength}]));
+const idea=sceneSchema(textFields(ideaFields),Object.keys(ideaFields));
+const directionContext={
+ brief:{type:'string',maxLength:500},keep:{type:'string',maxLength:500},references:{type:'string',maxLength:800},
+ seconds:{type:'number',minimum:6,maximum:300},bpm:{type:'number',minimum:30,maximum:300},
+ firstBeat:{type:'number',minimum:0,exclusiveMaximum:300},
+};
 const sceneOperations={
  studio_scene_save:'scene-save',
  studio_scene_status:'scene-status',
@@ -21,11 +29,17 @@ const tools=[
  ['studio_status','Read the app URL, readiness, render and installation progress. No API secrets. ACE Music https://acemusic.ai',empty],
  ['studio_short_advice','Read the vertical short editor’s selected clip lengths, requested duration, and suggested duration. Check after material import. Does not generate.',empty],
  ['studio_environment','Inspect the local ComfyUI, models, Blender and FFmpeg. Never install automatically.',empty],
- ['studio_mv_direction','Develop an original storyboard from the user’s brief, then send each shot through shots. Each shot can be loaded into the manual H3 editor. With shots omitted, return a timing guide. No media generation.',sceneSchema({
-  brief:{type:'string',maxLength:500},seconds:{type:'number',minimum:6,maximum:300},
-  bpm:{type:'number',minimum:30,maximum:300},firstBeat:{type:'number',minimum:0,exclusiveMaximum:300},
+ ['studio_production_mode','Select the production mode for this editor while it is idle.',sceneSchema({
+  value:{enum:['manga','trailer','mv','short']},confirmed:confirmation,
+ },['value','confirmed'])],
+ ['studio_mv_ideas','Share 2–4 original creative alternatives with the editor, read them with no arguments, or use the authorized OpenAI connection with confirmed: true to develop alternatives. Compare opening, turn, ending, sound and realization. Does not render media.',sceneSchema({
+  ...directionContext,ideas:{type:'array',minItems:2,maxItems:4,items:idea},confirmed:confirmation,
+ },[])],
+ ['studio_mv_direction','Send a custom storyboard through shots, expand a chosen idea with authorized OpenAI use (idea and confirmed: true), or request a timing guide without either. The editor can load each shot. No media generation.',sceneSchema({
+  ...directionContext,idea,confirmed:confirmation,
   shots:{type:'array',minItems:1,maxItems:120,items:sceneSchema({
    label:{type:'string',maxLength:80},frames:{type:'integer',minimum:24,maximum:192},
+   notes:sceneSchema(textFields(shotNoteFields),[]),
    settings:sceneSchema({
     subject:{type:'string',maxLength:180},action:{type:'string',maxLength:180},
     setting:{type:'string',maxLength:180},light:{type:'string',maxLength:180},
@@ -37,6 +51,21 @@ const tools=[
    },[]),
   },['label','frames','settings'])},
  },['seconds'])],
+ ['studio_mv_direction_read','Read the shot plan currently shared with the selected MV or short editor. Includes manual revisions previously shared by the editor.',empty],
+ ['studio_mv_import','Import authorized audio, video or transparent graphics bytes (standard base64, maximum 20 MiB) to get a Studio asset id. No generation.',sceneSchema({
+  kind:{enum:['audio','video','graphic']},base64:{type:'string',maxLength:27962028},confirmed:confirmation,
+ },['kind','base64','confirmed'])],
+ ['studio_mv_clip','Submit an authorized H3 shot using a still and a 1–8 second duration. For singing, use a registered song and its source start at 24 fps. Returns a job id. Poll studio_status.',sceneSchema({
+  width:{type:'integer',minimum:40},height:{type:'integer',minimum:40},
+  image:{type:'string',maxLength:16777216},seconds:{type:'number',minimum:1,maximum:8},
+  motion:{type:'string',maxLength:1200},confirmed:confirmation,
+  singing:sceneSchema({song:identity,singer:{type:'string',maxLength:280},
+   start:{type:'integer',minimum:0},guide:identity,offset:{type:'integer'},lyrics:{type:'string',maxLength:280}},
+   ['song','singer','start']),
+ },['width','height','image','seconds','motion','confirmed'])],
+ ['studio_mv_export','Export an authorized reviewed OP/MV or short timeline using Studio asset ids. Set project.song to the audio asset id or null for a short without a song. Each cut requires asset, from and to (source seconds), and frames (integer output length at 24 fps). Optional fields include layers, graphic, title, lyrics, captionMode and credits.',sceneSchema({
+  project:{type:'object'},confirmed:confirmation,
+ },['project','confirmed'])],
  ['studio_scene_save','Save a 24 fps 3D design using installed assets in the current production mode. Returns project ID, revision and hash.',sceneSchema({id:identity,previous:revision,plan:{type:'object',description:'Studio scene plan v1; use registered audio/video IDs and ordered cuts with camera and source.'}},['plan'])],
  ['studio_scene_status','Read one saved design by id or one rendering run by runId.',sceneSchema({id:identity,runId:identity},[])],
  ['studio_scene_direction','Suggest 2D and 3D direction. Set confirmed only when authorised to use the registered OpenAI API.',sceneSchema({id:identity,revision,brief:{type:'string',maxLength:1200},confirmed:confirmation},['id','revision'])],
@@ -55,7 +84,24 @@ export async function invoke(app,name,args={}){
  }
  if(name==='studio_short_advice')return app.op('short-advice');
  if(name==='studio_environment')return app.op('inspect');
+ if(name==='studio_production_mode'){
+    if(args.confirmed!==true)throw Error('制作モードの変更を確認してください');
+    if(status.task.busy||status.setup.busy)throw Error('現在の処理が終わってからモードを変更してください');
+    return app.op('production-mode',{value:args.value});
+ }
+ if(name==='studio_mv_ideas')return app.op('mv-ideas',args);
  if(name==='studio_mv_direction')return app.op('mv-direction',args);
+ if(name==='studio_mv_direction_read')return app.op('mv-direction-read');
+ if(['studio_mv_import','studio_mv_clip','studio_mv_export'].includes(name)){
+    if(args.confirmed!==true)throw Error('素材の取り込みまたは生成・書き出しの承認が必要です');
+    if(!['mv','short'].includes(status.productionMode))throw Error('OP／MVまたは縦型ショートの制作モードを選んでください');
+    if(name==='studio_mv_import')return app.op('mv-import-agent',args);
+    if(name==='studio_mv_clip'){
+      if(typeof args.image!=='string'||args.image.length>16777216)throw Error('開始画像の大きさを確認してください');
+      return app.op('mv-clip',{...args,format:status.productionMode});
+    }
+    return app.op(status.productionMode==='short'?'short-render':'mv-render',args.project);
+ }
  if(Object.hasOwn(sceneOperations,name))return app.op(sceneOperations[name],args);
  if(status.productionMode==='short')throw Error('縦型ショートの素材と尺は専用画面で確認してください');
  if(status.productionMode==='mv')throw Error('OP・MVの曲とカットはアプリの専用編集画面で扱います');
