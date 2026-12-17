@@ -1,6 +1,7 @@
 """Stage, render and verify individual 3D cuts for the Studio timeline."""
 
 import hashlib
+import base64
 import json
 import re
 import shutil
@@ -17,6 +18,8 @@ from worker import cmd, duration, ff
 IDENTITY = re.compile(r"^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$")
 DATA = ROOT / "data"
 SIZES = {("mv", 720): (1280, 720), ("mv", 1080): (1920, 1080),
+         ("manga", 720): (1280, 720), ("manga", 1080): (1920, 1080),
+         ("trailer", 720): (1280, 720), ("trailer", 1080): (1920, 1080),
          ("short", 720): (720, 1280), ("short", 1080): (1080, 1920)}
 
 
@@ -130,6 +133,29 @@ def source_dimensions(path):
     return tuple(map(int,dimensions.split("x")))
 
 
+def local_video(path):
+    with path.open("rb") as file:
+        header=file.read(12)
+    if header[4:8]!=b"ftyp" and header[:4]!=b"\x1a\x45\xdf\xa3":
+        raise ValueError("人物素材には自己完結したMP4、MOV、WebMまたはMKVを指定してください")
+    return path
+
+
+def subject_frame(options):
+    identifier, frame = options["asset"], options["frame"]
+    if not IDENTITY.fullmatch(identifier) or type(frame) is not int or not 0 <= frame <= 24*3600:
+        raise ValueError("人物の確認用フレームを指定してください")
+    source = local_video(isolated(DATA/"mv-assets", identifier+".video"))
+    picture = subprocess.check_output([
+        "ffmpeg","-v","error","-nostdin","-protocol_whitelist","file,pipe","-ss",str(frame/24),"-i",str(source),"-an",
+        "-vf","scale=960:540:force_original_aspect_ratio=decrease,setsar=1",
+        "-frames:v","1","-threads","2","-f","image2pipe","-vcodec","mjpeg","pipe:1",
+    ], timeout=10)
+    if not picture:
+        raise ValueError("素材に指定したフレームがありません")
+    emit(jpeg=base64.b64encode(picture).decode("ascii"))
+
+
 def verify_matte(path, count):
     pixels = subprocess.check_output([
         "ffmpeg","-v","error","-nostdin","-i",str(path),"-vf","alphaextract,scale=48:27,format=gray",
@@ -146,15 +172,20 @@ def verify_matte(path, count):
 
 
 def prepare_subject(source, cut, assets, size, location, options):
+    local_video(source)
     start = cut["source"]["inFrame"]/24
     count = cut["frames"]
     width,height = size
     matte = cut["matte"]
     if duration(source) < start+count/24-.002:
         raise ValueError("人物映像の元の区間に指定のフレームがありません")
-    if matte["kind"] == "tracked":
-        raise ValueError("自動人物分離のマスクが未生成です。先に分離を完了してください")
     kind = matte["kind"]
+    mask_start = start
+    if kind=="tracked" and source_dimensions(source)==(1280,736) and width>1280 and height>720:
+        normalized=isolated(location,"subject-tracking-input.mkv")
+        ff("-ss",start,"-i",source,"-vf","fps=24,crop=1280:720:0:8,setsar=1",
+           "-frames:v",count,"-an","-c:v","ffv1","-threads",3,normalized)
+        source,start=normalized,0
     if kind == "alpha":
         pixel = cmd("ffprobe","-v","error","-select_streams","v:0","-show_entries","stream=pix_fmt",
                     "-of","csv=p=0",source).strip()
@@ -164,11 +195,25 @@ def prepare_subject(source, cut, assets, size, location, options):
         mask = require_asset(assets,matte["assetId"],"mask")
         if duration(mask) < start+count/24-.002:
             raise ValueError("人物マスクの範囲が元の映像と一致しません")
+    elif kind == "tracked":
+        result = subprocess.run([sys.executable, str(ROOT/"scene_matte.py"), str(source), str(start),
+                                 str(count), str(location)], input=json.dumps(matte["anchors"]),
+                                text=True, stdout=subprocess.PIPE,
+                                timeout=max(1,options.get("budget",300)))
+        try:
+            tracked = json.loads(result.stdout.strip().splitlines()[-1])
+        except (ValueError, IndexError) as error:
+            raise ValueError("人物追跡の結果を確認できません") from error
+        if result.returncode:
+            raise ValueError(tracked.get("error","人物追跡に失敗しました"))
+        evidence = tracked["tracking"]
+        isolated(location,"tracking.json").write_text(json.dumps(evidence),encoding="utf-8")
+        mask,mask_start = isolated(location,"tracking-matte.mkv"),0
     # Masks and RGB use the same full-frame fit, with an explicit black matte margin.
     fit = f"scale={width}:{height}:force_original_aspect_ratio=decrease:flags=lanczos,pad={width}:{height}:(ow-iw)/2:(oh-ih)/2"
     target = location/"subject.mov"
     tokens = ["-ss",start,"-i",source]
-    if kind == "chroma":
+    if kind in ("chroma","tracked"):
         original_size = source_dimensions(source)
         if any(original < output for original,output in zip(original_size,size)):
             from upscale import enhance, weights
@@ -186,11 +231,12 @@ def prepare_subject(source, cut, assets, size, location, options):
             isolated(location,"upscale.json").write_text(json.dumps(evidence),encoding="utf-8")
             emit(upscale=evidence)
             tokens = ["-i",enhanced]
+    if kind == "chroma":
         tokens += ["-filter_threads","2","-vf",
                    f"fps=24,setsar=1,format=yuva444p,chromakey=0x00ff00:0.18:0.1,"
                    f"format=rgba,despill=type=green,{fit}:color=black@0,format=rgba"]
-    elif kind == "provided":
-        tokens += ["-ss",start,"-i",mask,"-filter_complex_threads",1,"-filter_complex",
+    elif kind in ("provided","tracked"):
+        tokens += ["-ss",mask_start,"-i",mask,"-filter_complex_threads",1,"-filter_complex",
                    f"[0:v]fps=24,setsar=1,{fit},format=rgb24[v];[1:v]fps=24,setsar=1,{fit},format=gray[m];[v][m]alphamerge[vout]",
                    "-map","[vout]"]
     else:
@@ -241,14 +287,15 @@ def finish(options, location):
 if __name__ == "__main__":
     try:
         opts = json.load(sys.stdin)
-        place = directory(opts)
         operation = sys.argv[1]
-        if operation == "stage":
-            stage(opts, place)
+        if operation == "subject-frame":
+            subject_frame(opts)
+        elif operation == "stage":
+            stage(opts, directory(opts))
         elif operation == "blender":
-            render_blender(place, opts["budget"])
+            render_blender(directory(opts), opts["budget"])
         elif operation == "finish":
-            finish(opts, place)
+            finish(opts, directory(opts))
         else:
             raise ValueError("3D操作を確認してください")
     except (KeyError, ValueError, OSError, subprocess.SubprocessError) as error:

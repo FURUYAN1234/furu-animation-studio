@@ -122,7 +122,6 @@ export function createSceneRenderer({data,projects,run}){
   async function begin(request,{onUpdate=()=>{},onComplete=()=>{}}={}){
     if(request.confirmed!==true)throw Error('試写または本番の描画を承認してください');
     const project=await projects.accepted(request);
-    if(!['mv','short'].includes(project.design.mode))throw Error('この段階の描画はOP／MVまたは縦型ショートから使えます');
     const resolution=request.resolution??1080;
     if(!resolutionChoices.includes(resolution))throw Error('書き出しの解像度を確認してください');
     const preview=request.cutId!==undefined;
@@ -168,8 +167,8 @@ export function createSceneRenderer({data,projects,run}){
               continue;
             }
           }
-          if(cut.source.kind==='pending-video')throw Error('先に2D人物素材を作成してください');
           if(cut.mode==='keep2d'){Object.assign(state,{state:'complete',engine:'keep2d'});await update();continue;}
+          if(cut.source.kind==='pending-video')throw Error('先に2D人物素材を作成してください');
           const remaining=()=>{
             const seconds=Math.floor((deadline-Date.now())/1000);
             if(seconds<1)throw Error('承認した処理時間の上限に達しました');
@@ -184,7 +183,7 @@ export function createSceneRenderer({data,projects,run}){
           const details=engine==='blender'
             ?await run(['scene_worker.py','blender'],{...opts,budget:remaining()})
             :await formFrame(join(path(id),cut.cutId),remaining());
-          const result=await run(['scene_worker.py','finish'],opts);
+          const result=await run(['scene_worker.py','finish'],{...opts,budget:remaining()});
           Object.assign(state,{state:'complete',renderer:details.renderer,device:details.device??null,
             fallback:details.fallback??null,frames:result.frames,sha256:result.sha256});
         }catch(error){Object.assign(state,{state:'held',error:error.message});}

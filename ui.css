@@ -109,6 +109,9 @@
 .mv-direction-fields label{min-width:0}
 .mv-manual-fields,.mv-camera-point-editor{border:1px solid #d5ded6;border-radius:8px;min-width:0;margin:10px 0;padding:12px}
 .mv-camera-point-editor{grid-column:1/-1}
+.mv-subject-frame{position:relative;width:fit-content;max-width:100%;margin:10px 0}
+.mv-subject-frame img{display:block;max-width:100%;height:auto;cursor:crosshair}
+.mv-subject-frame span{position:absolute;pointer-events:none;border:2px solid #fff;box-shadow:0 0 0 1px #14664b;box-sizing:border-box}
 #mvScene .mv-camera-point{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 #mvDirectionChoices{margin-top:12px}
 #mvScene .row{justify-content:start}

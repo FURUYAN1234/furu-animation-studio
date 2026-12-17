@@ -975,9 +975,10 @@ function updateDownloadHint(){
 $('outMP4').onchange=$('outPNG').onchange=updateDownloadHint
 updateDownloadHint()
 async function request(single,auto=false){
+ const sceneRunId=single||auto?'':$('storySceneRun').value.trim();
  if(!img.naturalWidth||loading||planning)return say('原稿の読み込みを確認してください');
  if(state.generationAllowed===false)return say('現在の接続では生成が許可されていません。');
- if(!connected())return settings();
+ if(!connected()&&!sceneRunId)return settings();
  if(!auto&&$('finishFields').querySelector(':invalid')){$('fine').open=true;q('#finishFields :invalid').reportValidity();return}
  if(!auto&&$('editor').disabled)return say('シナリオを確認してください');
  if(!auto&&$('showTitle').checked&&$('three').checked&&!$('title').value.trim())return say('立体タイトルを入力してください');
@@ -991,7 +992,7 @@ async function request(single,auto=false){
  if(single){p.shots=[cuts[idx]];p.thumbnailCut=1}
  if(!auto&&p.shots.some(s=>s.line&&s.voiceGroup==='unknown'))return say('声の区分を選択してください');
  if(!auto&&!single&&!previewDraft&&pages.some((_,i)=>!cuts.some(s=>scenePage(s)===i))&&!confirm('カットがないページがあります。対象外として続けますか？'))return;
- if(!auto&&(single||!automaticReady||$('method').value!=='auto')&&p.shots.length&&!confirm([single?'選択カットを生成':'シナリオを確認して生成開始',p.showTitle?p.title:'題名なし',p.showAuthor?p.author:'作者表示なし',p.showWatermark?p.watermark:'透かしなし',...p.shots.map((s,i)=>(i+1)+'　'+s.actor+'　'+(s.line||s.screenText||'無言')),'使用するAPIに原稿・指示・台詞を送信します。生成を開始しますか？'].join('\n')))return;
+ if(!auto&&(sceneRunId||single||!automaticReady||$('method').value!=='auto')&&p.shots.length&&!confirm([single?'選択カットを生成':'シナリオを確認して生成開始',p.showTitle?p.title:'題名なし',p.showAuthor?p.author:'作者表示なし',p.showWatermark?p.watermark:'透かしなし',...(sceneRunId?['使う3D描画 '+sceneRunId]:[]),...p.shots.map((s,i)=>(i+1)+'　'+s.actor+'　'+(s.line||s.screenText||'無言')),'使用するAPIに原稿・指示・台詞を送信します。生成を開始しますか？'].join('\n')))return;
  if(!auto&&!p.shots.length)return say('先にカットを作成してください');
  if(auto){
   if(cuts.length&&!confirm('解析結果で現在のカットを置き換えますか？'))return;
@@ -1019,7 +1020,7 @@ async function request(single,auto=false){
  }else{
   if(submitting||state.task.busy||state.setup.busy)return
   submitting=true;showOperation();$('make').disabled=$('try').disabled=true
-  try{await api('render',{...withRefs(p),downloads:single?[]:outputSelection()});await poll();$('result').scrollIntoView({behavior:'smooth'})}
+  try{await api('render',{...withRefs(p),...(sceneRunId?{sceneRunId}:{}),downloads:single?[]:outputSelection()});await poll();$('result').scrollIntoView({behavior:'smooth'})}
   finally{submitting=false;showOperation()}
  }
 }

@@ -125,6 +125,7 @@ export async function start(api=local(),{stdio=false,port=studioPort()}={}){
   return setup;
  }
  let exportTitle='',saving=false,productionMode='manga',shortMaterial={spans:[],songSpan:null,seconds:null,updated:0}
+ const filmingPlans=new Map();
  async function persist(items){
   if(saving)throw Error('保存中です')
   const current=task
@@ -137,7 +138,7 @@ export async function start(api=local(),{stdio=false,port=studioPort()}={}){
   return current.downloads
  }
  async function production(p,id){
-   if(p.quality==='anime1080'){
+   if(p.quality==='anime1080'&&(!p.sceneCuts||p.sceneCuts.some((cut,index)=>!cut&&!p.shots[index].pvCard))){
      task.stage='AnimeSharpV2 • 実行環境を確認';
      await run(['upscale.py','check'],{});
    }
@@ -154,10 +155,11 @@ export async function start(api=local(),{stdio=false,port=studioPort()}={}){
    }
    for(const [i,s] of p.shots.entries()){
      delete s.keyframe;delete s.overlay;
+     if(p.sceneCuts?.[i])continue;
      const art=await keyArt(api,p,s,cache,run,n=>task.stage=n+' • 原画 '+(i+1)+' / '+p.shots.length);
      if(art){s.keyframe=art.key;s.overlay=art.overlay}
    }
-   await run(['worker.py',id],script,x=>Object.assign(task,x));
+   await run(['worker.py',id],{...script,sceneCuts:p.sceneCuts},x=>Object.assign(task,x));
    task.url='/movie/'+id;
    task.thumbnail='/thumbnail/'+id;
    const done=task.stage
@@ -165,7 +167,7 @@ export async function start(api=local(),{stdio=false,port=studioPort()}={}){
    try{
      task.stage='完成動画を再検査中'
      task.checks=await inspect(run,folder,id,script)
-     const fix=retake(script,task.checks)
+     const fix=p.sceneCuts?null:retake(script,task.checks)
      if(fix){
        const rid=randomUUID(),dest=join(data,rid)
        task.retake={cut:fix.cut,id:rid,status:'running'}
@@ -256,7 +258,14 @@ export async function start(api=local(),{stdio=false,port=studioPort()}={}){
     case 'mv-direction':{
       if(!['mv','short'].includes(productionMode))throw Error('OP／MVまたは縦型ショートで撮影案を作ってください');
       if(productionMode==='short'&&p?.seconds>30)throw Error('縦型ショートの撮影案は30秒までです');
-      return planMvDirection(p);
+      const result=planMvDirection(p);
+      if(p.shots!==undefined)filmingPlans.set(productionMode,result);
+      return result;
+    }
+    case 'mv-direction-read':{
+      const result=filmingPlans.get(productionMode);
+      if(!result)throw Error('この制作モードに読み込める撮影案がありません');
+      return result;
     }
     case 'mv-clip':{
       idle();
@@ -354,6 +363,7 @@ export async function start(api=local(),{stdio=false,port=studioPort()}={}){
       return sceneProjects.write(p);
     }
     case 'scene-status':return p?.runId?sceneRenderer.status(p.runId):sceneProjects.status(p.id);
+    case 'scene-subject-frame':return run(['scene_worker.py','subject-frame'],p);
     case 'scene-adopt':{
       const project=await sceneProjects.status(p.id);
       if(project.design.mode!==productionMode)throw Error('現在の制作モードで演出を採用してください');
@@ -383,7 +393,22 @@ export async function start(api=local(),{stdio=false,port=studioPort()}={}){
     case 'render':{
       selection(p.downloads)
       if(saving)throw Error('保存中です')
-      idle();ready();image(p);validate(p);
+      idle();image(p);validate(p);
+      delete p.sceneCuts;
+      if(p.sceneRunId){
+        if(!['manga','trailer'].includes(productionMode)||p.productionMode!==productionMode)
+          throw Error('漫画または予告の制作モードと台本を合わせてください');
+        const linked=await sceneRenderer.exportSource(p.sceneRunId,productionMode);
+        if(linked.cuts.length!==p.shots.length||linked.resolution!==(p.quality==='anime1080'?1080:720))
+          throw Error('同じカット数と画質で描画した3D演出を指定してください');
+        if(linked.cuts.some((cut,index)=>cut.scene&&p.shots[index].pvCard))
+          throw Error('予告の文字カードには元の背景映像を使ってください');
+        p.sceneCuts=linked.cuts.map(cut=>cut.scene?{...cut.scene,frames:cut.frames}:null);
+        if(!p.sceneCuts.some(Boolean))throw Error('描画済みの3Dカットを1件以上指定してください');
+        if(p.sceneCuts.some((cut,index)=>!cut&&!p.shots[index].pvCard))ready();
+        else if(p.shots.some(shot=>shot.line.trim())&&!api.hasKey('gemini'))
+          throw Error('台詞の音声生成にGeminiを接続してください');
+      }else ready();
       p.checks=normalizeChecks(p.checks)
       if(p.repair!==undefined&&typeof p.repair!=='boolean')throw Error('自動修正の指定を確認してください')
       if(p.shots.some(s=>s.line.trim()&&s.voiceGroup==='unknown'))throw Error('声の区分を選択してください');

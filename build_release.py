@@ -18,7 +18,7 @@ def build(tag):
         if not files.get(required):raise ValueError('Missing '+required)
     for required in ('start.bat','WindowsBootstrap.cmd','WindowsSetup.ps1','windows-runtime.mjs','studio-hardware.json',
                      'scene-plan.mjs','scene-projects.mjs','scene-assets.mjs','scene-direction.mjs','scene-render.mjs',
-                     'scene_geometry.py','scene_worker.py','blender_scene.py','formframe-setup.mjs','scene-tools.json','mv-direction.mjs',
+                     'scene_geometry.py','scene_worker.py','scene_matte.py','blender_scene.py','formframe-setup.mjs','scene-tools.json','mv-direction.mjs',
                      'assets/formframe-probe.glb'):
         if not files.get(required):raise ValueError('Missing '+required)
     files['SHA256SUMS.json']=(json.dumps({k:digest(v) for k,v in files.items()},sort_keys=True,indent=2)+'\n').encode()

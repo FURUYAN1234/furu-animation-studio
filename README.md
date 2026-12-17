@@ -171,17 +171,17 @@ To launch a separate editor, use `--mcp` on an available port and open the URL f
 
 ## Match a 3D background to an animated character / 2D人物と3D背景の撮影を合わせる
 
-Open **撮影案とカットの設定** in the H3 clip controls. Set the project duration and, if known, the tempo and the time of the first beat. Choose a production profile or let Studio choose one from the brief. Each proposed cut has a frame range and editable subject, action, lighting, framing, camera direction and start and end field of view. Apply one cut to the H3 controls or enter the same settings manually before generating.
+Open **撮影案とカットの設定** in the H3 clip controls. The duration, tempo and first beat determine the timing guide. An MCP client can construct original shots for the work and send each shot's duration and camera settings. Load that storyboard in the editor, apply a shot, and adjust the same fields manually before generating.
 
-H3のクリップ生成欄にある **撮影案とカットの設定** で作品全体の尺と、分かる場合は曲のテンポ・最初の拍の時刻を入力します。作品タイプは選択でき、作品の説明から選ぶこともできます。提案されたカットから人物、動き、照明、構図、カメラの方向と開始・終了の画角をH3へ反映するか、同じ項目を手動で指定できます。
+H3のクリップ生成欄にある **撮影案とカットの設定** で、作品全体の尺、曲のテンポ、最初の拍から尺配分を確認できます。MCPを使う場合は作品の指示に沿ってAIが各カットを構成し、**MCPの撮影案を読み込む** から読み込みます。人物、動き、照明、構図、カメラの方向や画角はH3へ反映した後も手動で調整できます。
 
 The OP / MV and vertical short editors keep separate drafts within the browser session. In a 3D-only cut, choose the camera move, travel and field of view. For a rigged GLB character, select the animation, its start and end frames, the character scale and movement distance. An optional orbit angle switches the camera to follow the actor.
 
 OP／MVと縦型ショートの入力は、ブラウザーセッション内でそれぞれ下書きに残ります。3Dだけのカットではカメラの移動方法、距離、画角を選べます。リグ付きGLBではアニメーション、開始・終了フレーム、人物の縮尺と移動距離を指定できます。回り込み角度を指定したときは、人物を中心にカメラが移動します。
 
-In the OP / MV or vertical short editor, open **3D背景とカメラ**. Choose **人物＋3D背景（緑背景素材）** for an animated character against a green screen. Keep the original song alignment when generating the character footage with H3. For a moving camera, read the character footage first and record matching camera points at their exact frames. The 3D stage follows those points. A cut filmed with a fixed camera can use a fixed 3D background.
+In the OP / MV or vertical short editor, open **3D背景とカメラ** and choose **人物＋3D背景**. Use green-screen extraction for green-screen footage, or mark the same person in the actual frames with **人物を指定して追跡** for a shot of up to ten seconds. This uses locally installed SAM 2.1 Hiera Base Plus. Keep the original song alignment when generating the character footage with H3. For a moving camera, record matching camera points at their exact frames. The 3D stage follows those points. A cut filmed with a fixed camera can use a fixed 3D background.
 
-OP／MVまたは縦型ショートの編集画面で **3D背景とカメラ** を開きます。緑背景で生成した2D人物には **人物＋3D背景（緑背景素材）** を選びます。H3の歌唱カットは元の曲と同期させたまま使います。カメラを動かすときは人物映像を確認し、対応するフレームの撮影位置と画角を入力します。人物映像を固定カメラで撮影した場合は背景も固定できます。
+OP／MVまたは縦型ショートの編集画面で **3D背景とカメラ** を開き、カットの設定を **人物＋3D背景** にします。単色の緑背景なら **緑背景** を選びます。背景の入った映像では **人物を指定して追跡** を選び、素材のフレーム上で同じ人物を囲みます。1カットは10秒以内です。追跡が外れる箇所では、別のフレームにも人物の範囲を指定して再描画できます。追跡にはローカルの [SAM 2.1 Hiera Base Plus](https://github.com/facebookresearch/sam2) と公式チェックポイントを使います。H3の歌唱カットは元の曲と同期させたまま、人物映像と対応する時刻のカメラの位置と画角を背景側へ入力します。人物映像を固定カメラで撮影した場合は背景も固定できます。
 
 | Field / 項目 | Meaning / 入力する内容 |
 | --- | --- |
@@ -189,6 +189,10 @@ OP／MVまたは縦型ショートの編集画面で **3D背景とカメラ** �
 | `yaw`, `pitch` | Horizontal and vertical angles in degrees. Positive pitch looks down from a higher camera. ／ 左右と上下の角度。正の `pitch` は高い位置から見下ろします。 |
 | `radius`, `fov` | Distance in meters and vertical field of view in degrees. A smaller `fov` at a constant radius zooms in. ／ 距離はメートル、縦画角は度。距離が一定のまま画角を狭めるとズームインします。 |
 | `shiftX`, `shiftY` | Optional subject offsets as fractions of the frame, positive toward the right and bottom. ／ 人物の画面上の位置補正。右と下が正。省略できます。 |
+
+For manga animation and trailers, save and adopt the 3D design in the same mode through MCP. Render the design at the storyboard's output resolution, then pass its run ID to `studio_render` as `sceneRunId` or enter it in **この台本の本番3D描画ID**. Keep the original number and order of cuts. Studio uses each adopted shot at its exact frame length and checks it against the timing after speech has been generated. Use ordinary 2D shots for trailer title cards.
+
+漫画のアニメ化と予告編では、MCPで同じ制作モードの3D設計を保存・採用し、台本と同じ解像度で描画します。実行IDを `studio_render` の `sceneRunId` に渡すか、画面の **この台本の本番3D描画ID** に入力します。カット数と順番をそろえてください。採用映像のフレーム数は台詞の確定尺と照合します。予告の文字カードは従来の2Dカットを使用します。
 
 In **カメラ点の手動入力**, edit the start and end values and add intermediate points where the footage changes direction, height or lens setting. Each point uses the same fields as the JSON editor.
 

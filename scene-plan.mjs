@@ -128,9 +128,25 @@ function validateCamera(input, frames, mode, protectedAreas, actor) {
   };
 }
 
-function validateMatte(input, assets) {
-  fields(input, ['kind', 'assetId'], '人物マスク');
+function validateMatte(input, assets, frames) {
+  fields(input, ['kind', 'assetId', 'anchors'], '人物マスク');
   const kind = choice(input.kind, ['provided', 'alpha', 'tracked', 'chroma'], '人物マスク方式');
+  if(kind==='tracked'){
+    if(input.assetId!==undefined)fail('人物追跡では元の映像に人物選択を指定してください');
+    if(frames>240)fail('人物追跡は10秒以内のカットに分けてください');
+    const anchors=list(input.anchors,12,'追跡の人物選択').map(anchor=>{
+      fields(anchor,['frame','box'],'人物選択');
+      const frame=integer(anchor.frame,0,frames-1,'人物を指定するフレーム');
+      const box=list(anchor.box,4,'人物を囲む範囲').map(value=>decimal(value,0,1,'人物の位置'));
+      if(box.length!==4||box[2]-box[0]<.025||box[3]-box[1]<.025)fail('人物を囲む範囲を確認してください');
+      return {frame,box};
+    }).sort((a,b)=>a.frame-b.frame);
+    if(!anchors.length||new Set(anchors.map(anchor=>anchor.frame)).size!==anchors.length){
+      fail('異なるフレームに人物を指定してください');
+    }
+    return {kind,anchors};
+  }
+  if(input.anchors!==undefined)fail('人物選択は人物追跡で使います');
   if (kind === 'provided') return {kind, assetId: asset(input.assetId, 'mask', assets)};
   if (input.assetId !== undefined) fail('この方式はカット素材から人物マスクを作ります');
   return {kind};
@@ -206,7 +222,7 @@ export function validateScenePlan(input, assets) {
       foregroundIds,
       onFailure: choice(cut.onFailure ?? 'hold', ['hold'], '描画に失敗した場合の扱い'),
     };
-    if (kind === 'hybrid') scene.matte = validateMatte(cut.matte, assets);
+    if (kind === 'hybrid') scene.matte = validateMatte(cut.matte, assets, frames);
     if (cut.actor !== undefined) scene.actor = validateActor(cut.actor, frames, assets);
     return scene;
   });

@@ -1,4 +1,4 @@
-import math, tempfile, textwrap, uuid
+import hashlib, math, tempfile, textwrap, uuid
 from shots import *
 from dialogue import timing,driven
 
@@ -113,7 +113,7 @@ def movie(p,d):
     o=options(p)
     hd=p.get('quality')=='anime1080'
     W,H=(1920,1080) if hd else (1280,720)
-    if hd:
+    if hd and (not p.get("sceneCuts") or any(not cut and not s.get("pvCard") for s,cut in zip(shots,p["sceneCuts"]))):
         from upscale import weights
         weights()
     music=p.get('music','').strip()
@@ -153,6 +153,28 @@ def movie(p,d):
         if s.get('pvCard'):
             sources.append((s,wav,voice,t,None,offset))
             continue
+        accepted=(p.get('sceneCuts') or [None]*len(shots))[i]
+        if accepted:
+            if accepted["frames"] != frames:
+                raise ValueError(f"カット{i+1}の3D映像と台詞確定後の尺が違います（{accepted['frames']} / {frames}フレーム）")
+            restored=[]
+            for key in ("runId","cutId"):
+                value=accepted[key]
+                if str(uuid.UUID(value))!=value:
+                    raise ValueError("承認された3Dカットの識別子を確認してください")
+                restored.append(value)
+            base=ROOT/"data"/"scene-runs"
+            moviefile=base.joinpath(*restored,"cut.mp4")
+            if not moviefile.resolve().is_relative_to(base.resolve()):
+                raise ValueError("3Dカットが描画領域の外にあります")
+            with moviefile.open("rb") as file:
+                digest=hashlib.sha256()
+                for block in iter(lambda:file.read(1024*1024),b""):
+                    digest.update(block)
+            if digest.hexdigest()!=accepted["sha256"]:
+                raise ValueError("承認後に3Dカットの内容が変わっています")
+            sources.append((s,wav,voice,t,moviefile,offset))
+            continue
         sync=bool(wav and s.get('keyframe') and s.get('speechMode','drive')=='drive')
         action=not sync and s.get('animation')=='action' and s.get('keyframe')
         args=driven(s,wav,frames,offset) if sync else driven(s,None,frames,0) if action else prepare(d/'page',s,max(5,math.ceil(t)))
@@ -182,8 +204,9 @@ def movie(p,d):
     starts=[round(sum(x[3] for x in sources[:i]),5) for i in range(len(sources))]
     (d/'timeline.json').write_text(json.dumps([dict(shot=i+1,start=starts[i],seconds=t,voiceStart=offset,voiceLength=voice,source=moviefile.name) for i,(s,wav,voice,t,moviefile,offset) in enumerate(sources)],indent=2))
     for i,(s,wav,voice,t,moviefile,offset) in enumerate(sources):
-        if hd:moviefile=enhanced(moviefile,f'{i+1}/{len(shots)}')
-        if p.get('stabilize',hd):moviefile=stabilized(moviefile,f'{i+1}/{len(shots)}')
+        adopted=moviefile.is_relative_to(ROOT/"data"/"scene-runs")
+        if hd and not adopted:moviefile=enhanced(moviefile,f'{i+1}/{len(shots)}')
+        if p.get('stabilize',hd) and not adopted:moviefile=stabilized(moviefile,f'{i+1}/{len(shots)}')
         report(stage=f'合成 • {i+1}/{len(shots)}',job='')
         part=d/f'cut{i}.mp4'
         filt=f'setpts={max(1,t/duration(moviefile))}*PTS,fps=24,scale={W}:{H}:force_original_aspect_ratio=increase:flags=lanczos,crop={W}:{H},setsar=1'

@@ -46,6 +46,19 @@ test('matched camera measurements bind every key and preserve zoom without inven
     camera:{...camera,track:[start,{...end,frame:94}]}}]},assets),/撮影時刻/);
 });
 
+test('tracked subject anchors bind ordered frames and bounded rectangles to the adopted cut',()=>{
+  const input=plan();
+  const a={frame:40,box:[.1,.15,.8,.99]},b={frame:8,box:[.04,.2,.9,.93]};
+  input.cuts[0].matte={kind:'tracked',anchors:[a,b]};
+  assert.deepEqual(validateScenePlan(input,assets).cuts[0].matte.anchors,[b,a]);
+  input.cuts[0].matte.anchors=[a,{...b,frame:40}];
+  assert.throws(()=>validateScenePlan(input,assets),/異なるフレーム/);
+  input.cuts[0].matte.anchors=[{...b,box:[.3,.1,.1,.9]}];
+  assert.throws(()=>validateScenePlan(input,assets),/囲む範囲/);
+  input.cuts[0].matte.anchors=[{...b,frame:96}];
+  assert.throws(()=>validateScenePlan(input,assets),/フレームの範囲/);
+});
+
 test('approval binds the saved media and limits concurrent direction requests',async t=>{
   const home=await mkdtemp(join(tmpdir(),'studio-scene-test-'));
   t.after(()=>rm(home,{recursive:true,force:true}));

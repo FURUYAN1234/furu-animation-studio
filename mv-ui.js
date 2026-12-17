@@ -1,5 +1,5 @@
 import {recommendShort, mvCaptionMode,mvFps,mvLayouts,mvLyrics,mvProject,mvTitleCues} from './mv-plan.mjs';
-import {cameraPrompt,filmProfiles} from './mv-direction.mjs';
+import {cameraPrompt} from './mv-direction.mjs';
 
 const $=id=>document.getElementById(id);
 let short=false,adviceTimer;
@@ -108,7 +108,6 @@ function options(select,items){
  }
 }
 
-options($('mvDirectionProfile'),[['auto','作品の内容から選ぶ'],...Object.entries(filmProfiles).map(([key,profile])=>[key,profile.label])]);
 options($('mvManualFraming'),[['wide','全景・引き'],['medium','人物と身振り'],['close','顔の寄り']]);
 options($('mvManualMotion'),[['hold','固定'],['dolly','前へドリー'],['pullback','後ろへドリー'],
  ['orbit','左右へ回り込む'],['truck','横へ移動'],['crane','上がるクレーン'],['craneDown','下がるクレーン'],['zoom','レンズでズーム']]);
@@ -118,7 +117,7 @@ options($('mvManualSide'),[['center','正面または左右指定なし'],['left
 const manualFields={subject:'mvManualSubject',action:'mvManualAction',setting:'mvManualSetting',
  light:'mvManualLight',framing:'mvManualFraming',motion:'mvManualMotion',angle:'mvManualAngle',
  fov:'mvManualFov',endFov:'mvManualEndFov',direction:'mvManualSide',orbitDegrees:'mvManualOrbit'};
-const filmingFields=['mvDirectionProfile','mvDirectionSeconds','mvDirectionBpm','mvDirectionFirstBeat','mvDirectionBrief',
+const filmingFields=['mvDirectionSeconds','mvDirectionBpm','mvDirectionFirstBeat','mvDirectionBrief',
  'mvMotion','mvNewSeconds','mvSinger','mvSingStart','mvSingLine',...Object.values(manualFields)];
 editingFields.push(...filmingFields);
 editingChecks.push('mvManualVocal');
@@ -137,19 +136,32 @@ function applyCameraPrompt(vocal){
  appliedCamera=prompt;
 }
 
-$('mvBuildDirections').onclick=()=>void perform(async()=>{
- const bpm=$('mvDirectionBpm').valueAsNumber;
- const firstBeat=$('mvDirectionFirstBeat').valueAsNumber;
- filmingPlan=await request('/mv-direction',JSON.stringify({
-  profile:$('mvDirectionProfile').value,brief:$('mvDirectionBrief').value,
-  seconds:$('mvDirectionSeconds').valueAsNumber,...(Number.isFinite(bpm)?{bpm}:{}),
-  ...(Number.isFinite(firstBeat)?{firstBeat}:{}),
- }));
+function presentDirections(plan){
+ filmingPlan=plan;
  const picker=$('mvDirectionShot');
  picker.replaceChildren();
  options(picker,filmingPlan.shots.map((shot,index)=>[index,
   seconds(shot.startFrame)+'秒　'+shot.label+'（'+seconds(shot.frames)+'秒）']));
  $('mvDirectionChoices').hidden=false;
+}
+
+$('mvBuildDirections').onclick=()=>void perform(async()=>{
+ const bpm=$('mvDirectionBpm').valueAsNumber;
+ const firstBeat=$('mvDirectionFirstBeat').valueAsNumber;
+ presentDirections(await request('/mv-direction',JSON.stringify({
+  brief:$('mvDirectionBrief').value,
+  seconds:$('mvDirectionSeconds').valueAsNumber,...(Number.isFinite(bpm)?{bpm}:{}),
+  ...(Number.isFinite(firstBeat)?{firstBeat}:{}),
+ })));
+});
+$('mvReadDirection').onclick=()=>void perform(async()=>{
+ const plan=await request('/mv-direction-read','{}');
+ $('mvDirectionSeconds').value=plan.frames/mvFps;
+ $('mvDirectionBpm').value=plan.bpm??'';
+ $('mvDirectionFirstBeat').value=plan.firstBeat||'';
+ $('mvDirectionBrief').value=plan.brief;
+ presentDirections(plan);
+ saveWorkspace();
 });
 
 $('mvTakeDirection').onclick=()=>void perform(async()=>{
@@ -157,7 +169,10 @@ $('mvTakeDirection').onclick=()=>void perform(async()=>{
  if(!shot)throw Error('使う撮影案を選んでください。');
  for(const [key,id] of Object.entries(manualFields))$(id).value=shot.settings[key];
  $('mvNewSeconds').value=shot.frames/mvFps;
- if(song&&shot.settings.vocal)$('mvSingStart').value=seconds(shot.startFrame);
+ if(song&&shot.settings.vocal){
+  const offset=short?framesFor($('shortSongStart').valueAsNumber||0):0;
+  $('mvSingStart').value=seconds(offset+shot.startFrame);
+ }
  $('mvManualVocal').checked=shot.settings.vocal;
  applyCameraPrompt(shot.settings.vocal);
  filmingVocal=shot.settings.vocal;
@@ -413,6 +428,100 @@ function editCameraPoints(config,frames,lastRow){
  editor.append(actions,advanced);
 }
 
+function editSubject(config,cut,row){
+ const editor=node('fieldset');
+ editor.className='mv-camera-point-editor';
+ editor.append(node('legend','追跡する人物'));
+ const fields=node('div');
+ fields.className='fields';
+ const entries=[['フレーム',0,framesFor(cut.length)-1,1,0],
+  ['左端（％）',0,100,.1,25],['上端（％）',0,100,.1,10],
+  ['右端（％）',0,100,.1,75],['下端（％）',0,100,.1,90]];
+ const inputs=entries.map(([title,min,max,step,value])=>{
+  const label=node('label',title),input=node('input');
+  Object.assign(input,{type:'number',min,max,step,value});
+  label.append(input);fields.append(label);
+  return input;
+ });
+ const frameView=node('div');
+ frameView.className='mv-subject-frame';
+ frameView.hidden=true;
+ const picture=node('img');
+ picture.alt='素材映像で追跡する人物を囲む';
+ const rectangle=node('span');
+ rectangle.setAttribute('aria-hidden','true');
+ frameView.append(picture,rectangle);
+ function paint(){
+  const [left,top,right,bottom]=inputs.slice(1).map(input=>input.valueAsNumber);
+  rectangle.hidden=![left,top,right,bottom].every(Number.isFinite)||right<=left||bottom<=top;
+  Object.assign(rectangle.style,{left:left+'%',top:top+'%',width:(right-left)+'%',height:(bottom-top)+'%'});
+ }
+ for(const input of inputs.slice(1))input.oninput=paint;
+ inputs[0].oninput=()=>{frameView.hidden=true;};
+ let firstCorner,previewFrame;
+ picture.onclick=event=>{
+  if(previewFrame!==inputs[0].valueAsNumber)return;
+  const bounds=picture.getBoundingClientRect();
+  const point=[(event.clientX-bounds.left)/bounds.width,(event.clientY-bounds.top)/bounds.height];
+  if(!firstCorner){firstCorner=point;return;}
+  const [x,y]=firstCorner;
+  const values=[Math.min(x,point[0]),Math.min(y,point[1]),Math.max(x,point[0]),Math.max(y,point[1])];
+  values.forEach((value,index)=>{inputs[index+1].value=Math.round(value*1000)/10;});
+  paint();
+  firstCorner=undefined;
+ };
+ const preview=node('button','素材のフレームを表示');
+ preview.type='button';
+ preview.onclick=()=>void perform(async()=>{
+  const frame=inputs[0].valueAsNumber;
+  if(!Number.isInteger(frame)||!inputs[0].checkValidity())throw Error('カット内のフレームを指定してください。');
+  const image=await request('/scene-subject-frame',JSON.stringify({asset:cut.asset.id,frame:framesFor(cut.from)+frame}));
+  picture.src='data:image/jpeg;base64,'+image.jpeg;
+  frameView.hidden=false;
+  paint();
+  previewFrame=frame;
+  firstCorner=undefined;
+ });
+ const save=node('button','このフレームの人物範囲を保存');
+ save.type='button';
+ save.onclick=()=>void perform(async()=>{
+  const frame=inputs[0].valueAsNumber;
+  const box=inputs.slice(1).map(input=>input.valueAsNumber/100);
+  if(!Number.isInteger(frame)||!inputs.every(input=>input.checkValidity()&&Number.isFinite(input.valueAsNumber))||
+     box[2]-box[0]<.025||box[3]-box[1]<.025)throw Error('フレームと人物を囲む範囲を確認してください。');
+  if((config.subjectAnchors??[]).length>=12&&!config.subjectAnchors.some(anchor=>anchor.frame===frame)){
+   throw Error('人物を指定できるのは1カットにつき12フレームまでです。');
+  }
+  config.subjectAnchors=[...(config.subjectAnchors??[]).filter(anchor=>anchor.frame!==frame),{frame,box}]
+   .sort((a,b)=>a.frame-b.frame);
+  drawSceneRows();
+  updateSchedule();
+ });
+ const saved=node('ul');
+ for(const {frame,box} of config.subjectAnchors??[]){
+  const item=node('li');
+  const pick=node('button',frame+'フレームの範囲を編集');
+  pick.type='button';
+  pick.onclick=()=>{
+   inputs[0].value=frame;
+   box.forEach((value,index)=>{inputs[index+1].value=Math.round(value*1000)/10;});
+   frameView.hidden=true;
+  };
+  const remove=node('button','削除');
+  remove.type='button';
+  remove.setAttribute('aria-label',frame+'フレームの人物範囲を削除');
+  remove.onclick=()=>{
+   config.subjectAnchors=config.subjectAnchors.filter(anchor=>anchor.frame!==frame);
+   drawSceneRows();
+   updateSchedule();
+  };
+  item.append(pick,remove);
+  saved.append(item);
+ }
+ editor.append(fields,preview,node('p','画像では人物を囲む対角の2点をクリックします。'),frameView,save,saved);
+ row.append(editor);
+}
+
 function drawSceneRows(){
  const container=$('mvSceneRows');
  container.replaceChildren();
@@ -428,19 +537,21 @@ function drawSceneRows(){
    input.value=config[field];
    input.onchange=()=>{
     config[field]=input.value;
-    if(field==='mode'||field==='sceneMove')drawSceneRows();
+    if(field==='mode'||field==='sceneMove'||field==='matteKind')drawSceneRows();
     updateSchedule();
    };
    label.append(input);
    row.append(label);
   };
-  add('mode','カット '+(index+1),[['keep2d','元の映像'],['hybrid','人物＋3D背景（緑背景素材）'],['scene3d','3D背景のみ']]);
+  add('mode','カット '+(index+1),[['keep2d','元の映像'],['hybrid','人物＋3D背景'],['scene3d','3D背景のみ']]);
   if(config.mode!=='keep2d'){
    add('stage','舞台',[['platform','駅のホーム'],['nightPlatform','夜の駅ホーム'],['stage','ステージ'],['tunnel','トンネル']]);
    add('engine','レンダラー',config.actor?[['auto','自動（Blender）'],['blender','Blender']]:
     [['auto','自動'],['formframe','FormFrame'],['blender','Blender']]);
   }
   if(config.mode==='hybrid'){
+   config.matteKind??='chroma';
+   add('matteKind','人物の切り抜き',[['chroma','緑背景'],['tracked','人物を指定して追跡']]);
    const label=node('label','人物映像と背景のカメラ');
    const select=node('select');
    options(select,[['hold','人物の撮影カメラは固定'],['match','人物の撮影に背景を合わせる']]);
@@ -449,6 +560,7 @@ function drawSceneRows(){
    label.append(select);
    row.append(label);
    if(select.value==='match')editCameraPoints(config,framesFor(cut.length),row);
+   if(config.matteKind==='tracked')editSubject(config,cut,row);
   }
   if(config.mode==='scene3d'){
    const number=(object,field,title,value,min,max,step,changed)=>{
@@ -546,7 +658,8 @@ function sceneDraft(){
    }
    return {...base,source:hybrid?footage:{kind:'scene'},sceneId:config.stage,engine:config.engine,
     camera,
-    ...(hybrid?{matte:{kind:'chroma'},protected:['face','mouth']}:{ }),
+    ...(hybrid?{matte:{kind:config.matteKind??'chroma',...(config.matteKind==='tracked'?
+     {anchors:config.subjectAnchors??[]}:{} )},protected:['face','mouth']}:{ }),
     ...(!hybrid&&config.actor?{actor:{actorId:config.actor.name.slice(0,64),rigId:config.actor.id,clipId:config.actor.clip,
      firstPose:config.actor.firstPose??0,lastPose:config.actor.lastPose,scale:config.actor.scale??1,
      rootTravelM:config.actor.rootTravelM??0}}:{})};
