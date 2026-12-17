@@ -10,6 +10,8 @@ Manga animation times cuts from speech and pauses. OP / MV locks the timeline to
 
 ## Visual concepts and shot plans from still images
 
+The Manga storyboard and the OP / MV or Short concept tools accept three optional free-text fields for character action, environmental movement and camera work. Their values shape the planning prompt. Each field allows up to 180 characters. The matching MCP inputs are available on Studio planning and MV direction tools. The bundled skill asks for character and environmental motion to respond to each other in the storyboard, and calls for auditioning voices against the character and scene.
+
 OP / MV and Vertical Short accept one to four still reference images, such as manga art and character designs. The application sends the stills and written direction to OpenAI. It derives alternatives with different openings, turns, endings and uses of sound, then returns a selected concept, its rationale and an editable storyboard. Shots use whole frames at 24 fps, and their sum must match the intended duration. Manual editing and MCP use the same storyboard format.
 
 ## 2D characters and 3D stages

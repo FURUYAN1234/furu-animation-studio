@@ -30,6 +30,8 @@ Author and ending credits are optional and start off for new projects. Edit each
 
 ## What changed in v1.3.1 / v1.3.1の変更点
 
+- Add optional free-text direction for character action, movement in the surroundings, and camera work. The storyboard uses the three fields to shape each scene. / 「動きの演出」で人物の動き、背景・周囲の動き、カメラの追い方を自由記述できます。シナリオ作成では、この指定を各場面の演出に反映します。
+
 - The bundled production skill now guides character-appropriate voice casting and calls for checking voice consistency in dialogue and in the final mix. / 同梱の制作スキルに人物像に合う配役と、会話・完成映像で声質の一貫性を確かめる手順を追加しました。
 
 ## What changed in v1.3.0 / v1.3.0の変更点
