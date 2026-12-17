@@ -1,6 +1,6 @@
 # FURU Animation Studio
 
-[![Download the Windows ZIP and run Start.cmd / Windows版をダウンロードして Start.cmd で起動](assets/guide/studio-windows-zip.png)](https://github.com/FURUYAN1234/furu-animation-studio/releases/download/v1.3.0/FURU-Animation-Studio-v1.3.0.zip)
+[![Download the Windows ZIP and run Start.cmd / Windows版をダウンロードして Start.cmd で起動](assets/guide/studio-windows-zip.png)](https://github.com/FURUYAN1234/furu-animation-studio/releases/download/v1.3.1/FURU-Animation-Studio-v1.3.1.zip)
 
 [![Read the illustrated note guide / noteの操作ガイドを読む](assets/guide/studio-note-guide.png)](https://note.com/happy_duck780/n/nf9a11835069c)
 
@@ -27,6 +27,10 @@ For API charges, check the provider's current rates for the models used in this 
 Music generation / 音楽生成　[ACE Music](https://acemusic.ai) v1 Flash · [Terms of use / 利用規約](LICENSE-ACE-Music.txt)
 
 Author and ending credits are optional and start off for new projects. Edit each label and turn it on when needed. / 作者名と末尾クレジットは新規作品ではオフです。表示の有無と文言はそれぞれ自由に変更できます。
+
+## What changed in v1.3.1 / v1.3.1の変更点
+
+- The bundled production skill now guides character-appropriate voice casting and calls for checking voice consistency in dialogue and in the final mix. / 同梱の制作スキルに人物像に合う配役と、会話・完成映像で声質の一貫性を確かめる手順を追加しました。
 
 ## What changed in v1.3.0 / v1.3.0の変更点
 
