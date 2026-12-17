@@ -1,6 +1,6 @@
 ---
 name: creative-video-direction
-description: Develop original video concepts, compare visual approaches and turn the chosen approach into an editable storyboard. Use for an original MV, animation, trailer or short that needs ideas, visual direction or a plan transferable between agents and manual editors.
+description: Originate video concepts from supplied still images, choose a compelling direction and turn it into an editable storyboard. Use for an original MV, animation, trailer or short that needs ideas, visual direction or a plan transferable between agents and manual editors.
 ---
 
 # Creative video direction
@@ -8,9 +8,9 @@ description: Develop original video concepts, compare visual approaches and turn
 ## Develop the concept
 
 - Identify the intended audience and response, the subject, available materials and audio, and the lines, characters, duration and style the user wants to keep. Infer routine production details when the brief is enough to work from.
-- From each relevant reference, identify something observable and what it does for the viewer. For example, a withheld wide shot can make a location reveal feel earned, or cutting on an interrupted action can connect two spaces. Recombine those techniques in an original scene. Preserve the reason a reference works while making the scene, action, characters and sound specific to the new work.
+- Start from the still images supplied for this work and the user's brief. Read the image for a gesture in progress, an unexplained object, a relationship, a light source, or something implied beyond the frame. Ask what could have led to that moment, what unexpected event the subject could cause next, and how the consequence would look or sound. Use still-image references only for this ideation step. Build the premise and progression from those observations and your own invention.
 - When the user delegates concept selection, develop two or three genuinely different ways to tell the same story. Vary whose experience we follow, what the audience learns and when, the physical event that changes the scene, the relationship of sound to image, and the final image. Varying genre, lighting or costumes alone is insufficient. Keep an already chosen direction and explore its unresolved parts.
-- For each idea, specify the first visible event, what changes at the central moment, the last image and sound, and the materials that would make it achievable. Recommend an approach using the brief and available materials. A chosen direction may use live action, animation, graphics or combinations when they serve the story.
+- For each idea, specify the first visible event, what changes at the central moment, the last image and sound, and the materials that would make it achievable. When the user delegates the decision, choose the idea with the most immediate visual hook, distinctive image-driven payoff, and strongest fit to the brief. State the choice briefly and go straight into its storyboard, first shot setup, and the remaining authorized production steps. Keep alternate ideas in the notes when useful. A chosen direction may use live action, animation, graphics or combinations when they serve the story.
 
 ## Build an editable storyboard
 

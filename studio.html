@@ -88,8 +88,9 @@
         </div>
         <label>作品の内容<textarea id="mvDirectionBrief" maxlength="500" rows="2"></textarea></label>
         <label>必ず残す人物・音・言葉など（任意）<textarea id="mvDirectionKeep" maxlength="500" rows="2"></textarea></label>
-        <label>参考映像から取り入れたい演出（任意）<textarea id="mvDirectionRefs" maxlength="800" rows="2"></textarea></label>
-        <button id="mvSuggestIdeas" type="button">企画を提案（OpenAI）</button>
+        <label>企画の参考画像（PNG・JPEG・WebP、1〜4枚）<input id="mvIdeaImages" type="file" accept="image/png,image/jpeg,image/webp" multiple></label>
+        <label>画像で活かしたい部分（任意）<textarea id="mvDirectionImageNotes" maxlength="800" rows="2"></textarea></label>
+        <button id="mvSuggestIdeas" type="button">画像から企画と台本を作る（OpenAI）</button>
         <button id="mvReadIdeas" type="button">MCPの企画を読み込む</button>
         <div id="mvIdeas" hidden></div>
         <button id="mvBuildDirections" type="button">尺配分を見る</button>

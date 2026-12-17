@@ -13,7 +13,9 @@ const sceneSchema=(properties,required)=>({type:'object',properties,required,add
 const textFields=limits=>Object.fromEntries(Object.entries(limits).map(([field,maxLength])=>[field,{type:'string',maxLength}]));
 const idea=sceneSchema(textFields(ideaFields),Object.keys(ideaFields));
 const directionContext={
- brief:{type:'string',maxLength:500},keep:{type:'string',maxLength:500},references:{type:'string',maxLength:800},
+ brief:{type:'string',maxLength:500},keep:{type:'string',maxLength:500},imageNotes:{type:'string',maxLength:800},
+ referenceImages:{type:'array',maxItems:4,items:{type:'string',maxLength:8388632,
+  description:'PNG, JPEG or WebP image embedded as a data URL. Provide actual still images when requesting an OpenAI proposal.'}},
  seconds:{type:'number',minimum:6,maximum:300},bpm:{type:'number',minimum:30,maximum:300},
  firstBeat:{type:'number',minimum:0,exclusiveMaximum:300},
 };
@@ -25,6 +27,19 @@ const sceneOperations={
  studio_scene_render:'scene-render',
  studio_scene_export:'scene-export',
 };
+const storyboardShots={type:'array',minItems:1,maxItems:120,items:sceneSchema({
+ label:{type:'string',maxLength:80},frames:{type:'integer',minimum:24,maximum:192},
+ notes:sceneSchema(textFields(shotNoteFields),[]),
+ settings:sceneSchema({
+  subject:{type:'string',maxLength:180},action:{type:'string',maxLength:180},
+  setting:{type:'string',maxLength:180},light:{type:'string',maxLength:180},
+  framing:{enum:['wide','medium','close']},angle:{enum:['eye','low','high']},
+  motion:{enum:['hold','dolly','pullback','orbit','truck','crane','craneDown','zoom']},
+  direction:{enum:['left','right','center']},vocal:{type:'boolean'},
+  fov:{type:'number',minimum:10,maximum:75},endFov:{type:'number',minimum:10,maximum:75},
+  orbitDegrees:{type:'number',minimum:10,maximum:180},
+ },[]),
+},['label','frames','settings'])};
 const tools=[
  ['studio_status','Read the app URL, readiness, render and installation progress. No API secrets. ACE Music https://acemusic.ai',empty],
  ['studio_short_advice','Read the vertical short editor’s selected clip lengths, requested duration, and suggested duration. Check after material import. Does not generate.',empty],
@@ -32,24 +47,13 @@ const tools=[
  ['studio_production_mode','Select the production mode for this editor while it is idle.',sceneSchema({
   value:{enum:['manga','trailer','mv','short']},confirmed:confirmation,
  },['value','confirmed'])],
- ['studio_mv_ideas','Share 2–4 original creative alternatives with the editor, read them with no arguments, or use the authorized OpenAI connection with confirmed: true to develop alternatives. Compare opening, turn, ending, sound and realization. Does not render media.',sceneSchema({
+ ['studio_mv_ideas','Use the supplied still images and brief to create original alternatives. Share the chosen concept, reason and storyboard together, or request an OpenAI proposal with still images and explicit confirmation. The AI chooses the strongest concept and prepares the storyboard. No media generation.',sceneSchema({
   ...directionContext,ideas:{type:'array',minItems:2,maxItems:4,items:idea},confirmed:confirmation,
+  selectedIndex:{type:'integer',minimum:0,maximum:3},selectionReason:{type:'string',maxLength:240},shots:storyboardShots,
  },[])],
  ['studio_mv_direction','Send a custom storyboard through shots, expand a chosen idea with authorized OpenAI use (idea and confirmed: true), or request a timing guide without either. The editor can load each shot. No media generation.',sceneSchema({
   ...directionContext,idea,confirmed:confirmation,
-  shots:{type:'array',minItems:1,maxItems:120,items:sceneSchema({
-   label:{type:'string',maxLength:80},frames:{type:'integer',minimum:24,maximum:192},
-   notes:sceneSchema(textFields(shotNoteFields),[]),
-   settings:sceneSchema({
-    subject:{type:'string',maxLength:180},action:{type:'string',maxLength:180},
-    setting:{type:'string',maxLength:180},light:{type:'string',maxLength:180},
-    framing:{enum:['wide','medium','close']},angle:{enum:['eye','low','high']},
-    motion:{enum:['hold','dolly','pullback','orbit','truck','crane','craneDown','zoom']},
-    direction:{enum:['left','right','center']},vocal:{type:'boolean'},
-    fov:{type:'number',minimum:10,maximum:75},endFov:{type:'number',minimum:10,maximum:75},
-    orbitDegrees:{type:'number',minimum:10,maximum:180},
-   },[]),
-  },['label','frames','settings'])},
+  shots:storyboardShots,
  },['seconds'])],
  ['studio_mv_direction_read','Read the shot plan currently shared with the selected MV or short editor. Includes manual revisions previously shared by the editor.',empty],
  ['studio_mv_import','Import authorized audio, video or transparent graphics bytes (standard base64, maximum 20 MiB) to get a Studio asset id. No generation.',sceneSchema({

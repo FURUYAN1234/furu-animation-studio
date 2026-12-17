@@ -61,32 +61,49 @@ test('concepts describe distinct opening actions, turns and final images',()=>{
   assert.throws(()=>validateMvIdeas([first,{...first,title:'別名'}]),/導入/);
 });
 
-test('the approved provider workflow uses the brief and accepts an original cut rhythm',async()=>{
+test('the approved provider turns a still image into the strongest concept and its edit-ready shots',async()=>{
   const first={title:'シャッターの音',premise:'店の音が順番に戻る',opening:'真っ暗な店で鍵だけ光る',
     turn:'閉じたシャッターに外から光の筋が入る',ending:'鍵を抜いた手に朝日が当たる',
     sound:'鍵の音から伴奏につなぐ',technique:'手元の2Dと通りの3Dを同じ撮影でつなぐ'};
   const second={...first,title:'通りの息づかい',premise:'見下ろした窓から順番に朝が始まる',
     opening:'遠景の屋根から湯気が一筋上がる',turn:'開店を待つ影が店の中へ入る',ending:'最後の窓だけまだ暗い'};
-  const request={brief:'明け方の商店街',keep:'声は入れない',references:'影の変化で最初の転換を見せる',seconds:9};
+  const png='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAOkk3GkAAAAASUVORK5CYII=';
+  const request={keep:'声は入れない',imageNotes:'商店街の影',referenceImages:[png],seconds:9};
+  const shots=[
+    {frames:64,label:'一本の湯気',settings:{subject:'屋根から立ちのぼる湯気',framing:'close'}},
+    {frames:152,label:'通りを見せる',settings:{motion:'crane',light:'店の窓から薄明かり'},
+      notes:{soundCue:'足音が止まった後に曲を入れる'}},
+  ];
+  const reason='静かな遠景の中で湯気だけが動き、観客の視線が自然に集まる。';
   let calls=0;
   const api={hasKey:provider=>provider==='openai',send:async(url,payload)=>{
     calls++;
     assert.equal(url,'https://api.openai.com/v1/responses');
     assert.equal(payload.store,false);
-    const input=JSON.parse(payload.input[1].content);
+    const [brief,image]=payload.input[1].content;
+    const input=JSON.parse(brief.text);
     assert.equal(input.keep,'声は入れない');
-    assert.equal(input.references,request.references);
-    const result=calls===1?{ideas:[first,second]}:{shots:[
-      {frames:64,label:'鍵の光',settings:{subject:'鍵',framing:'close'}},
-      {frames:152,label:'通りを見せる',settings:{motion:'crane',light:'店の窓から薄明かり'},
-        notes:{soundCue:'足音が止まった後に曲を入れる'}},
-    ]};
+    assert.equal(input.imageNotes,request.imageNotes);
+    assert.equal(input.brief,'');
+    assert.equal(input.totalFrames,216);
+    assert.equal(Object.hasOwn(input,'references'),false);
+    assert.equal(Object.hasOwn(input,'referenceImages'),false);
+    assert.deepEqual(image,{type:'input_image',image_url:png});
+    const result=calls===1?{ideas:[first,second],selectedIndex:1,selectionReason:reason,shots}:{shots};
     return {output:[{content:[{type:'output_text',text:JSON.stringify(result)}]}]};
   }};
   await assert.rejects(suggestMvIdeas({...api,allowWrite:false},request),/接続/);
+  await assert.rejects(suggestMvIdeas(api,{...request,referenceImages:[]}),/参考画像/);
+  await assert.rejects(suggestMvIdeas(api,{...request,referenceImages:['https://example.com/video.mp4']}),/静止画像/);
+  await assert.rejects(suggestMvIdeas(api,{...request,referenceImages:[png.replace('iVBORw0KGgo','AAAAAAAAAAA')]}),/ファイル形式/);
   assert.equal(calls,0);
   const ideas=await suggestMvIdeas(api,request);
-  const plan=await expandMvIdea(api,{...request,idea:ideas.ideas[0]});
+  assert.equal(calls,1);
+  assert.equal(ideas.selectedIndex,1);
+  assert.equal(ideas.selectionReason,reason);
+  assert.deepEqual(ideas.plan.idea,second);
+  assert.equal(JSON.stringify(ideas).includes(png),false);
+  const plan=await expandMvIdea(api,{...request,idea:ideas.plan.idea});
   assert.equal(calls,2);
   assert.deepEqual(plan.shots.map(shot=>[shot.startFrame,shot.frames]),[[0,64],[64,152]]);
   assert.equal(plan.shots[1].notes.soundCue,'足音が止まった後に曲を入れる');

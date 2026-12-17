@@ -23,11 +23,21 @@ export function validateMvIdeas(ideas){
   return result;
 }
 
-export function mvIdeaContext({brief,keep='',references='',seconds,bpm,firstBeat}){
+export function mvIdeaContext({brief='',keep='',imageNotes='',seconds,bpm,firstBeat}){
   const timing=planMvDirection({brief,seconds,bpm,firstBeat});
-  if(!timing.brief)throw Error('作品の題材と意図を入力してください');
-  return {...boundedFields({brief,keep,references},{brief:500,keep:500,references:800},false),
+  return {...boundedFields({brief,keep,imageNotes},{brief:500,keep:500,imageNotes:800},false),
     seconds:timing.frames/mvFps,bpm:timing.bpm,firstBeat:timing.firstBeat};
+}
+
+export function adoptMvIdeas(context,{ideas,selectedIndex,selectionReason,shots}){
+  ideas=validateMvIdeas(ideas);
+  if(selectedIndex===undefined&&selectionReason===undefined&&shots===undefined)return {context,ideas};
+  if(!Number.isInteger(selectedIndex)||!ideas[selectedIndex]||typeof selectionReason!=='string'||
+     !selectionReason.trim()||selectionReason.length>240||!Array.isArray(shots)){
+    throw Error('選んだ企画、採用理由と撮影案を確認してください');
+  }
+  const plan=planMvDirection({...context,bpm:context.bpm??undefined,idea:ideas[selectedIndex],shots});
+  return {context,ideas,selectedIndex,selectionReason:selectionReason.trim(),plan};
 }
 
 const visualSettings={

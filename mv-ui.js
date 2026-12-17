@@ -118,7 +118,7 @@ const manualFields={subject:'mvManualSubject',action:'mvManualAction',setting:'m
  light:'mvManualLight',framing:'mvManualFraming',motion:'mvManualMotion',angle:'mvManualAngle',
  fov:'mvManualFov',endFov:'mvManualEndFov',direction:'mvManualSide',orbitDegrees:'mvManualOrbit'};
 const manualNotes={visualBeat:'mvManualBeat',soundCue:'mvManualSound',transition:'mvManualTransition'};
-const filmingFields=['mvDirectionSeconds','mvDirectionBpm','mvDirectionFirstBeat','mvDirectionBrief','mvDirectionKeep','mvDirectionRefs',
+const filmingFields=['mvDirectionSeconds','mvDirectionBpm','mvDirectionFirstBeat','mvDirectionBrief','mvDirectionKeep','mvDirectionImageNotes',
  'mvManualLabel',...Object.values(manualNotes),
  'mvMotion','mvNewSeconds','mvSinger','mvSingStart','mvSingLine',...Object.values(manualFields)];
 editingFields.push(...filmingFields);
@@ -157,7 +157,7 @@ function readIdeaContext(){
  const bpm=$('mvDirectionBpm').valueAsNumber;
  const firstBeat=$('mvDirectionFirstBeat').valueAsNumber;
  return {
-  brief:$('mvDirectionBrief').value,keep:$('mvDirectionKeep').value,references:$('mvDirectionRefs').value,
+  brief:$('mvDirectionBrief').value,keep:$('mvDirectionKeep').value,imageNotes:$('mvDirectionImageNotes').value,
   seconds:$('mvDirectionSeconds').valueAsNumber,...(Number.isFinite(bpm)?{bpm}:{}),
   ...(Number.isFinite(firstBeat)?{firstBeat}:{}),
  };
@@ -165,9 +165,24 @@ function readIdeaContext(){
 
 function fillIdeaContext(context){
  for(const [key,id] of Object.entries({seconds:'mvDirectionSeconds',bpm:'mvDirectionBpm',firstBeat:'mvDirectionFirstBeat',
-  brief:'mvDirectionBrief',keep:'mvDirectionKeep',references:'mvDirectionRefs'})){
+  brief:'mvDirectionBrief',keep:'mvDirectionKeep',imageNotes:'mvDirectionImageNotes'})){
   if(Object.hasOwn(context,key))$(id).value=context[key]??'';
  }
+}
+
+function ideaImageFiles(required=false){
+ const selected=[...$('mvIdeaImages').files];
+ if(!selected.length&&$('mvStill').files[0])selected.push($('mvStill').files[0]);
+ if(required&&!selected.length)throw Error('企画のもとにする参考画像を選んでください。');
+ if(selected.length>4||selected.some(file=>!['image/png','image/jpeg','image/webp'].includes(file.type)||
+     !file.size||file.size>6*1024*1024)||selected.reduce((sum,file)=>sum+file.size,0)>16*1024*1024){
+  throw Error('PNG・JPEG・WebPを1〜4枚、1枚6 MB、合計16 MB以内で選んでください。');
+ }
+ return selected;
+}
+
+async function encodeIdeaImages(files){
+ return Promise.all(files.map(async file=>(await readImage(file)).image));
 }
 
 function showIdeas(result){
@@ -177,10 +192,15 @@ function showIdeas(result){
  target.hidden=!result?.ideas?.length;
  if(!result)return;
  const titles={opening:'最初に見せるもの',turn:'見せ場',ending:'最後の画',sound:'音の設計',technique:'必要な素材と作り方'};
- for(const idea of result.ideas){
+ const entries=result.ideas.map((idea,index)=>({idea,index}));
+ if(result.selectedIndex!==undefined){
+  entries.unshift(...entries.splice(result.selectedIndex,1));
+  target.append(node('p','採用理由　'+result.selectionReason));
+ }
+ for(const {idea,index} of entries){
   const item=node('fieldset');
   item.className='mv-manual-fields';
-  item.append(node('legend',idea.title),node('p',idea.premise));
+  item.append(node('legend',(index===result.selectedIndex?'採用案　':'')+idea.title),node('p',idea.premise));
   const description=node('dl');
   for(const [key,title] of Object.entries(titles))description.append(node('dt',title),node('dd',idea[key]));
   item.append(description);
@@ -196,9 +216,10 @@ function showIdeas(result){
   const ai=node('button','撮影案に展開（OpenAI）');
   ai.type='button';
   ai.onclick=()=>void perform(async()=>{
-   if(!confirm('この企画と作品の指示をOpenAIへ送信し、撮影案を作ります。続けますか？'))return;
+   const files=ideaImageFiles();
+   if(!confirm('この企画と作品の指示、選択済みの参考画像をOpenAIへ送信し、撮影案を作ります。続けますか？'))return;
    const context={...result.context,bpm:result.context.bpm??undefined};
-   const plan=await request('/mv-direction',JSON.stringify({...context,idea,confirmed:true}));
+   const plan=await request('/mv-direction',JSON.stringify({...context,idea,confirmed:true,referenceImages:await encodeIdeaImages(files)}));
    fillIdeaContext(result.context);
    presentDirections(plan);
    saveWorkspace();
@@ -209,14 +230,23 @@ function showIdeas(result){
 }
 
 $('mvSuggestIdeas').onclick=()=>void perform(async()=>{
- if(!confirm('作品の指示と参考にする演出の入力をOpenAIへ送信し、企画を提案します。続けますか？'))return;
- showIdeas(await request('/mv-ideas',JSON.stringify({...readIdeaContext(),confirmed:true})));
+ const files=ideaImageFiles(true);
+ if(!confirm('選んだ参考画像'+files.length+'枚と作品の条件をOpenAIへ送り、企画と採用案の台本を作ります。続けますか？'))return;
+ useIdeas(await request('/mv-ideas',JSON.stringify({...readIdeaContext(),confirmed:true,referenceImages:await encodeIdeaImages(files)})));
  saveWorkspace();
 });
 $('mvReadIdeas').onclick=()=>void perform(async()=>{
- showIdeas(await request('/mv-ideas','{}'));
+ useIdeas(await request('/mv-ideas','{}'));
  saveWorkspace();
 });
+function useIdeas(result){
+ showIdeas(result);
+ if(result.plan){
+  fillIdeaContext(result.context);
+  presentDirections(result.plan);
+  applySelectedShot();
+ }
+}
 $('mvBuildDirections').onclick=()=>void perform(async()=>{
  presentDirections(await request('/mv-direction',JSON.stringify(readIdeaContext())));
  saveWorkspace();
@@ -1059,7 +1089,8 @@ function restoreWorkspace(mode){
  $('mvDirectionChoices').hidden=true;
  $('mvManualReplace').disabled=true;
  if(previous?.filmingPlan?.shots)presentDirections(previous.filmingPlan);
- showIdeas(previous?.filmingIdeas);
+ showIdeas(previous?.filmingIdeas?.context&&Object.hasOwn(previous.filmingIdeas.context,'imageNotes')?
+  previous.filmingIdeas:undefined);
  if(audioUrl)URL.revokeObjectURL(audioUrl);
  audioUrl=undefined;
  const listen=$('mvListen');

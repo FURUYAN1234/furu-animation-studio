@@ -2,7 +2,7 @@ import {validateSceneAsset} from './scene-assets.mjs';
 import {createSceneProjects} from './scene-projects.mjs';
 import {createSceneRenderer} from './scene-render.mjs';
 import {suggestSceneDirection} from './scene-direction.mjs';
-import {mvIdeaContext,planMvDirection,validateMvIdeas} from './mv-direction.mjs';
+import {adoptMvIdeas,mvIdeaContext,planMvDirection} from './mv-direction.mjs';
 import {expandMvIdea,suggestMvIdeas} from './mv-concepts.mjs';
 import {formFrameStatus} from './formframe-setup.mjs';
 import {saveOutputs,selection} from './downloads.mjs'
@@ -271,10 +271,11 @@ export async function start(api=local(),{stdio=false,port=studioPort()}={}){
     case 'mv-ideas':{
       const mode=filmMode(p);
       const result=p.ideas!==undefined
-        ?{context:mvIdeaContext(p),ideas:validateMvIdeas(p.ideas)}
+        ?adoptMvIdeas(mvIdeaContext(p),p)
         :p.confirmed===true?await planWithProvider(()=>suggestMvIdeas(api,p)):filmingIdeas.get(mode);
       if(!result)throw Error('この制作モードに読み込める企画がありません');
       filmingIdeas.set(mode,result);
+      if(result.plan&&(p.ideas!==undefined||p.confirmed===true))filmingPlans.set(mode,result.plan);
       return result;
     }
     case 'mv-direction':{
