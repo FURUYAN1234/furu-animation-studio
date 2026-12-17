@@ -179,7 +179,7 @@ export const finishSpecs={
  ],
  "musicGain": [
   "BGM音量（%）",
-  12,
+  64,
   0,
   100,
   1

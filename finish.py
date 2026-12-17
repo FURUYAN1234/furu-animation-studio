@@ -1,6 +1,6 @@
 """Render settings. Fields are validated by Studio before generation."""
 import re
-DEFAULTS={"voiceGain":100,"voiceRate":100,"musicGain":12,"fadeIn":0,"fadeOut":1.4,"bpm":118,"musicSeed":13579,"musicLength":32,"captionSize":43,"captionColor":"#ffffff","captionBorder":3,"captionMargin":36,"captionPosition":"bottom","captionChars":24,"captionLead":0.07,"captionTail":0.13,"titleSize":60,"titleColor":"#fffbe7","creditSide":"left","creditTime":3.7,"authorSize":36,"authorColor":"#ffde83","markSize":25,"markTime":2.15,"markColor":"#ffffff","markSide":"right","crf":17,"audioKbps":"192","preset":"fast"}
+DEFAULTS={"voiceGain":100,"voiceRate":100,"musicGain":64,"fadeIn":0,"fadeOut":1.4,"bpm":118,"musicSeed":13579,"musicLength":32,"captionSize":43,"captionColor":"#ffffff","captionBorder":3,"captionMargin":36,"captionPosition":"bottom","captionChars":24,"captionLead":0.07,"captionTail":0.13,"titleSize":60,"titleColor":"#fffbe7","creditSide":"left","creditTime":3.7,"authorSize":36,"authorColor":"#ffde83","markSize":25,"markTime":2.15,"markColor":"#ffffff","markSide":"right","crf":17,"audioKbps":"192","preset":"fast"}
 def options(p):
     return {**DEFAULTS,**p.get('finish',{})}
 def color(rgb):

@@ -145,6 +145,8 @@ Automatic mode chooses instruments and tempo for the work. Adjust background mus
 
 ![Match the music to the scene / 音楽を場面に合わせる](assets/guide/scene-16.jpg)
 
+New manga animation and trailer projects start at 64% BGM volume in Finishing Settings. The per-shot percentage scales that level, so a 65% dialogue shot plays the score at 41.6% before fades. Saved volume settings and explicit zeroes take precedence. / 新規の漫画アニメ・予告編では「仕上げ設定」のBGM音量は64％です。カット別の相対音量を掛けるため、台詞のあるカットを65％にすると、フェード前の劇伴は41.6％になります。保存済みの音量と明示した0％を優先します。
+
 ### Install ACE Music v1 Flash / ACE Music v1 Flash を導入する
 
 ACE Music v1 Flash is the standard music model for new projects. The app does not bundle the model. On first use, select Install or Resume Flash from `Setup.cmd` or Environment & API Settings. Review the linked terms and use restrictions. When you accept them, setup downloads the official CLI and model separately. The terms include notification and separate-agreement provisions tied to revenue. Review the provider's linked license. / 新規作品の標準音源は [ACE Music](https://acemusic.ai) v1 Flash です。アプリ本体にモデルは含まれません。初回は Setup.cmd または「環境・API設定」で「Flash を導入・再開」を選びます。[利用規約と用途制限](LICENSE-ACE-Music.txt) を確認し、同意した場合に公式CLIとモデルを個別に取得します。利用条件には売上規模に応じた通知・別契約の規定があります。[提供元の規約](https://huggingface.co/ACE-Music/ACE-Music-V1-Flash/blob/main/LICENSE) をご確認ください。

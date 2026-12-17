@@ -61,6 +61,8 @@ Sound effects default to on. Choose only sounds motivated by the action. Review 
 
 Use [ACE Music](https://acemusic.ai) v1 Flash for new projects. Check studio_environment and the applicable Flash terms before installation. Use the app's setup and update controls. Keep the stored engine for older projects. Never change a completed soundtrack just to upgrade a dependency.
 
+When music should drive the scene, bring it forward in entrances, transitions, and dialogue-free action. Lower the per-shot level where the score masks speech, then listen to the result with effects included. Use the current app default as a starting point and preserve explicit project levels, intentional silence, and the selected OP/MV song.
+
 Keep checks and repair on by default. Inspect the exported clip against its references at normal speed. Check identity, duplicates, hair shape and color separately, glasses, clothing, props, background, face and limbs. Verify speaker and selected voice, repeated or missing lines, and subtitle timing. The local vision endpoint uses studio-vision on port 1235. Read studio_status and inspect task.checks, including unknown items. Audio matching uses generated speech and the mixed track. Captions use timing data. These checks cannot prove voice identity or the readability of every frame.
 
 Ignore inconsequential variation. For a persistent, conspicuous visual issue the app can render one local alternative for one shot. Compare task.retake with the original, keep both, and check motion and sound before selecting a version. Do not start a loop or spend extra API credits based on uncertainty.

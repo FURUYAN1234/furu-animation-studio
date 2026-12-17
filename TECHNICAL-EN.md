@@ -39,6 +39,8 @@ Pages → Shots → References and casting → Speech and motion → Mix and cap
 
 The same line can take different amounts of time to deliver. Speech timing and pauses inform the shot duration to preserve line endings. Audio drives mouth movement without a phoneme-level alignment guarantee. Install [ACE Music v1 Flash](https://acemusic.ai) separately under the [model license](LICENSE-ACE-Music.txt). Ambience and individual sound effects are separate layers.
 
+For manga animation and trailers, the mixer multiplies the 64% default project music gain by each shot’s relative level before fades and the final limiter. Explicit project and shot levels, including zero, take precedence.
+
 ## Review boundaries
 
 The local vision model compares frames against references. Persistent differences in identity, hair color, glasses, clothing, props or background can trigger a local repair attempt for the first affected shot. Unavailable or uncertain checks remain unresolved. Voice checks compare casting and generated audio data. They do not perform biometric identification or read captions in every frame. The editor retains the original and decides which version to keep.
