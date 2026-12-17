@@ -17,6 +17,12 @@ Choose the production mode in Studio before preparing a project. When starting a
 - **Vertical short** creates a 9:16 video in the Studio short editor. Check the current request for a chosen length and loaded material. If the length is missing and there is no material or brief, ask for a duration or invite the user to provide images, videos, a song, or a script. After import, call studio_short_advice for the selected clip lengths, project duration and the editor’s suggestion. If the editor has not reported the import yet, inspect its current material before recommending a duration. Inspect the selected motion, usable audio or spoken phrase duration, and how much time the ending needs. Recommend one duration with a reason and a simple time breakdown. Keep the user's chosen duration. When they delegate the decision, state your proposed duration and proceed to the storyboard. When only a brief is available, label the estimate. A reference image can be animated with the vertical H3 option. Check the full frame, timing, music and playback after Studio exports.
 - **Trailer / Promo** builds three to five new motion shots around a story-specific hook, escalation and unresolved final image. Plan distinct compositions and visible actions from the character references. Lay out the copy and optional transparent logo on the footage. Write an original signoff that fits the work and the available information. Check that the narration continues through moving imagery, the lettering avoids faces and important motion, the sound supports the spoken lines, and the exact authorship appears.
 
+### 作品と人物に合う声を選ぶ
+
+- 配役の前に、原作、設定画、台詞から各人物の年齢感、性格、役割と、その場でどう聞こえてほしいかを整理する。本人の指定や既存の配役を優先する。子どもから高齢者、男女、性別が未設定の人物、人外や語り手まで、その役に合わせて声の高さ、響き、話す速さ、抑揚、語尾を短い試聴で選ぶ。見た目や性別だけで音の高さを一律に決めない。
+- かわいらしく描かれた少女には、明るく軽やかな響きや弾む語尾が原画と台詞に合うかを試聴で確かめる。低さや太さが先に立って人物像から外れる場合は、声の候補または演技指示を変える。低めの声が個性や役柄に合う人物にはその特徴を生かす。冷静さ、怒り、ツッコミなどは、間、息、言葉の強弱でも表現し、同一人物に聞こえる範囲で演じ分ける。
+- 同じ人物は採用した声と基本の演技指示を全カットで共有する。通常の会話と、叫び・ささやき・締めの台詞など変化が大きい場面を先に試聴し、発話を時間順に並べて声色の急変や話者の混同を点検する。完成映像でも冒頭・中盤・末尾を音楽・効果音込みで確認する。音声名や音程の数値は調査の手がかりとして使い、声色の聴取と区別する。
+
 ### スマホ向けのキャッチコピー
 
 - 縦型ショートで動画内にコピーを入れる場合は、映像に合う文字画像として設計する。最初に読む語を大きくし、文字の大小、向き、配色、形、動きを場面に合わせて自由に変えてよい。スマートフォンの表示で読みにくければ、一回り大きくしてよい。縁や背景の形は映像とのコントラストで選ぶ。
