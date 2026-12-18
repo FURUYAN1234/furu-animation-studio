@@ -20,8 +20,10 @@ Choose the production mode in Studio before preparing a project. When starting a
 ### 劇場アニメの演出案を試す
 
 - OP・MVと縦型ショートで、原画に合う演技、撮り方、光を別々に決める。創作スキルの「劇場アニメの密度と演技の幅」を使う。企画は作品ごとに作り、既存の撮影案を残すなら先に控える。
-- 撮影案とカットの設定 → 劇場アニメの演出案を組む。MCPでは tools/list に study がある場合、studio_mv_direction に seconds、任意の brief、bpm、firstBeat と study を渡す。例 `{"seconds":10,"study":{"performance":"glance","lens":"round","finish":"ink","motif":"金のピアスの弧","insert":true}}`。performance は glance／rush／faceoff、lens は auto／round／floor／depth／locked、finish は clean／ink／glow。色や尺は例に合わせる必要がない。actorMotion、worldMotion、cameraWork は指定した項目を全カットで優先する。別々に演出するなら空けておき、作成後にカット単位で調整する。
+- 撮影案とカットの設定 → 劇場アニメの演出案を組む。MCPでは tools/list に study がある場合、studio_mv_direction に seconds、任意の brief、bpm、firstBeat と study を渡す。例 `{"seconds":10,"study":{"performance":"glance","lens":"round","finish":"ink","motif":"金のピアスの弧","insert":true}}`。performance は glance／rush／faceoff／chase、lens は auto／round／floor／depth／locked、finish は clean／ink／glow。色や尺は例に合わせる必要がない。actorMotion、worldMotion、cameraWork は指定した項目を全カットで優先する。別々に演出するなら空けておき、作成後にカット単位で調整する。
 - ローカル案は画像を解析しない。各カットの「開始画」を読み、同じ人物でも距離や手の位置が変わる場面は別の原画を準備する。指でレンズに触れるなら、開始画で手首から指先まで見せておく。原画と各カットを照合し、実在しない小物、重複する動き、カメラや台詞との矛盾を直す。手動で設定を編集するか、変更した label、frames、settings、notes を shots として共有する。選んだカットの prompt を H3 の motion に使い、notes は音・編集の指示として別に扱う。insert は一度の短い差し込みの提案。自動挿入は行わない。実映像で目線・輪郭・奥行き・音の合図と戻りの表情を検査する。手が残るなど演技が弱いときは、開始姿勢を点検し、そのカットで何がいつ画面を出るか、どの表情で止まるかを動作順に短く書き直す。例えば、腕がすぐ下へ抜け、肩が返り、一度ウインクして笑みで止まる。カメラの到達点と周囲が静まる時点も合わせ、変更したカットと前後を再確認する。
+
+- 追走は chase と auto で試せる。目や髪だけが動く寄りを繰り返さず、両足と進路が入る横向きの原画、低い正面から足がレンズをかすめる原画を使い分ける。代表フレームで蹴り足の左右交代、腰の上下、肩の向き、柱が通過する順と地平線の変化を比べ、等速で連続再生する。カメラが回り込むなら、横顔が正面になり、奥の消失点も変化するかを確かめる。声・音楽を求められたら両方を別々に確認し、完成ファイルでも声を聴き取れるか、曲が継続するかを検査する。
 
 ### シナリオで人物と周囲を動かす
 

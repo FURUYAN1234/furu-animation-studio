@@ -131,7 +131,7 @@ test('the approved provider turns a still image into the strongest concept and i
 });
 
 test('editable anime studies carry visual acting to H3 and leave quick inserts for editing',()=>{
-  for(const performance of ['glance','rush','faceoff'])for(const lens of ['auto','round','floor','depth','locked']){
+  for(const performance of ['glance','rush','faceoff','chase'])for(const lens of ['auto','round','floor','depth','locked']){
     for(const seconds of [6,15,24,24.1,30,72,300]){
       const study={performance,lens,finish:'ink',motif:'銀の糸',insert:true};
       const plan=planMvDirection({study,seconds,bpm:151,firstBeat:.17});
@@ -168,4 +168,16 @@ test('study is opt-in, accepts personal overrides and rejects malformed values',
   for(const invalid of [null,[],{},{performance:'constructor'},{...study,bad:true},{...study,insert:1},{...study,lens:'toString'},{...study,finish:'unknown'},{...study,motif:'x'.repeat(61)}]){
     assert.throws(()=>planMvDirection({seconds:10,study:invalid}),/演出案/);
   }
+});
+
+test('pursuit commits to full-body changes and a camera path with visible endpoints',()=>{
+  const study={performance:'chase'};
+  const {shots}=planMvDirection({seconds:16,study});
+  assert.match(shots[0].prompt,/左右の脚.*入れ替わり/);
+  assert.match(shots[0].prompt,/真横.*追い越し.*90度.*正面顔/);
+  assert.match(shots[1].prompt,/足の下.*背を追う/);
+  assert.match(shots[2].prompt,/背後.*進路全体/);
+  assert.match(shots[3].prompt,/足元.*目元/);
+  const fixed=planMvDirection({seconds:16,study,cameraWork:'動かさない'});
+  assert.ok(fixed.shots.every(s=>s.settings.cameraWork==='動かさない'));
 });

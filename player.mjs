@@ -1,18 +1,26 @@
 import {createServer} from 'node:http';
-import {randomUUID} from 'node:crypto';
+import {createHash,randomUUID} from 'node:crypto';
 import {createReadStream} from 'node:fs';
 import {stat} from 'node:fs/promises';
 
 const escape=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+// Playback starts only on a user gesture. No file or project data enters the script.
+const soundControl=`const video=document.querySelector('video'),sound=document.querySelector('#sound');
+sound.addEventListener('click',async()=>{
+  video.muted=false;
+  if(video.volume===0)video.volume=0.8;
+  try{await video.play()}catch{document.querySelector('#hint').textContent='再生できません。MP4を保存してお試しください。'}
+});`;
+const soundHash=createHash('sha256').update(soundControl).digest('base64');
 export function playerPage(clips,index){
  const clip=clips[index];
  return '<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+escape(clip.title)+'｜FURU Animation Studio</title>'+
- '<style>*{box-sizing:border-box}body{margin:0;background:#101317;color:#fff;font:16px system-ui}main{max-width:1160px;margin:auto;padding:20px}header,nav{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{justify-content:space-between;margin-bottom:14px}h1{font-size:clamp(16px,2.5vw,23px);margin:0}a{display:inline-block;text-decoration:none;background:#262d35;padding:10px 14px;border-radius:9px;color:#fff;font-size:14px}a[aria-current],a:hover{background:#c7fa61;color:#131812}video{display:block;width:100%;max-height:70vh;aspect-ratio:16/9;background:#050607;border-radius:12px}nav{margin-top:14px}p{color:#bec5cd;font-size:14px}</style>'+
+ '<style>*{box-sizing:border-box}body{margin:0;background:#101317;color:#fff;font:16px system-ui}main{max-width:1160px;margin:auto;padding:20px}header,nav{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{justify-content:space-between;margin-bottom:14px}h1{font-size:clamp(16px,2.5vw,23px);margin:0}a,button{display:inline-block;text-decoration:none;background:#262d35;padding:10px 14px;border-radius:9px;color:#fff;font-size:14px}button{font-family:inherit;border:none;cursor:pointer;background:#ffb875;color:#101317;font-weight:bold}button:hover,a[aria-current],a:hover{background:#c7fa61;color:#131812}video{display:block;width:100%;max-height:70vh;aspect-ratio:16/9;background:#050607;border-radius:12px}nav{margin-top:14px}p{color:#bec5cd;font-size:14px}</style>'+
  '<main><header><h1>'+escape(clip.title)+'</h1><a href="https://acemusic.ai" target="_blank" rel="noopener noreferrer">ACE Music</a><a download="FURU-'+(index+1)+'.mp4" href="'+escape(clip.src)+'">MP4を保存</a></header>'+
  (clip.poster?'<a style="display:inline-block;margin-bottom:10px" download="thumbnail.png" href="'+escape(clip.poster)+'">サムネイルを保存</a>':'')+
  '<video controls playsinline preload="auto" '+(clip.poster?'poster="'+escape(clip.poster)+'" ':'')+'src="'+escape(clip.src)+'"></video>'+
  (clips.length>1?'<nav>'+clips.map((c,i)=>'<a '+(index===i?'aria-current="page" ':'')+'href="'+escape(c.page)+'">'+escape(c.label)+'</a>').join('')+'</nav>':'')+
- '<p>▶ で再生できます。音が出ない場合は、動画右下の音量をご確認ください。</p></main></html>'
+ '<nav><button id="sound" type="button">音声オンで再生</button><p id="hint" role="status">動画の音量はプレーヤーで調整できます。</p></nav></main><script>'+soundControl+'</script></html>'
 }
 // An isolated, read-only loopback player. No app session, directory listing or provider access.
 export async function openPlayer(items,port=0){
@@ -37,7 +45,7 @@ export async function openPlayer(items,port=0){
   res.setHeader('Cache-Control','private, no-store');
   res.setHeader('Referrer-Policy','no-referrer');
   res.setHeader('X-Content-Type-Options','nosniff');
-  res.setHeader('Content-Security-Policy',"default-src 'none'; media-src 'self'; img-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'");
+  res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'sha256-"+soundHash+"'; media-src 'self'; img-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'");
   if(req.headers.host!==host+':'+server.address().port||!entry||!['GET','HEAD'].includes(req.method)){res.writeHead(404);return res.end()}
   if(entry.html){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Content-Length':entry.html.length});return res.end(entry.html)}
   const {size,file}=entry,range=req.headers.range;

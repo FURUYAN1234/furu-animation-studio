@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {openPlayer,selectedClips} from './player.mjs';
@@ -13,6 +14,10 @@ test('isolated player accepts a clean browser, supports seeking, blocks other ro
  t.after(p.close);
  const page=await fetch(p.url);assert.equal(page.status,200);assert.equal(page.headers.get('set-cookie'),null);
  const html=await page.text();assert(html.includes('&lt;test&gt;'));assert(html.includes(new URL(p.urls[1]).pathname));
+ assert.match(html,/音声オンで再生/);
+ const script=html.match(/<script>([^]*?)<\/script>/)[1];
+ const hash=createHash('sha256').update(script).digest('base64');
+ assert.ok(page.headers.get('content-security-policy').includes("script-src 'sha256-"+hash+"'"));
  const movie=p.url+'.mp4';
  assert.equal((await fetch(movie,{method:'HEAD'})).headers.get('content-length'),String(b.length));
  for(const [range,expected] of [['0-15',b.subarray(0,16)],['-8',b.subarray(-8)],['3-',b.subarray(3)]]){
