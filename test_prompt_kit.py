@@ -9,8 +9,11 @@ class Kit(unittest.TestCase):
         f=dest/'anime.mp4'
         subprocess.run(['ffmpeg','-v','error','-f','lavfi','-i','testsrc2=s=160x90:r=24','-frames:v','24','-threads','1',str(f)],check=True)
         r=make_materials(f,dest,dict(title='雨',cuts=[dict(label='踏切',frames=24,reviewNote='private')]),'雨を強く')
-        self.assertEqual((r['texts'],r['images']),(12,4))
-        for txt in (dest/PROMPTS).glob('*.txt'):
+        self.assertEqual((r['texts'],r['images']),(18,4))
+        guide=dest/PROMPTS/'最初に読む_貼り付け方.txt'
+        for name in ['Gemini','Veo','共通版','本文だけ','Pikaframes','歌詞字幕']:
+            self.assertIn(name,guide.read_text('utf8'))
+        for txt in (dest/PROMPTS).glob('[0-9]*.txt'):
             s=txt.read_text('utf8')
             for word in ['雨を強く','踏切','0.00–1.00s']:self.assertIn(word,s)
             self.assertNotIn('private',s)
@@ -24,13 +27,13 @@ class Kit(unittest.TestCase):
     from prompt_kit import scripts,PROFILES
     p=dict(title='雨',showTitle=True,showWatermark=True,watermark='Studio ABC',showAuthor=True,author='Aさん',shots=[dict(actor='灯',speechMode='drive',line='雨だね。',style='静かに',screenText='六月')],_clock=[dict(start=1,voiceStart=.2,voiceLength=2)],lyrics=[dict(text='はしれ',**{'from':.15,'to':.88})],_score=dict(bpm=160,brief='guitar, female vocals, はしれ'))
     r=scripts(p,5,['庭を走る。'],'雨を強く。歌詞は秘密の歌。')
-    self.assertEqual(len(r),12)
+    self.assertEqual(len(r),18)
     for route,value in r.items():
         code=int(route[:2])
         for word in ['雨を強く','庭を走る']:self.assertIn(word,value)
         self.assertNotIn('秘密の歌',value)
         for word in ['雨だね。','guitar','160 BPM','Aさん','Studio ABC','灯','Lip-sync','六月','subtitle','静かに']:
-            self.assertEqual(word in value,code in (1,2,4,5,9,10),(word,route))
+            self.assertEqual(word in value,(code in (1,2,4,5,9,10,12,13,15,16,17) and not (code==13 and word in ('guitar','160 BPM'))),(word,route))
         for word in ['はしれ','lyric subtitle','female vocals']:
             self.assertEqual(word in value,code in (5,9,10),(word,route))
     self.assertIn('1.20–3.20s',r['02-Kling'])

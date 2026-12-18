@@ -34,9 +34,9 @@ Author and ending credits are optional and start off for new projects. Edit each
 
 **カメラを試写する。** Three.jsの舞台で位置・注視点・画角・傾きを調整し、単独の3D映像を1080p・24fpsで書き出せます。人物と重ねるときは実際の合成映像でも確認してください。[撮影ガイド](THREE-PREVIEW.md) ・ [操作マニュアル22～23ページ](manual.pdf)
 
-**Try another video tool.** A finished export now saves a work folder in Windows Downloads by default. Choose a clear frame and paste one draft for Muse Video, Kling, Runway, Veo, Seedance, Luma, Pika, Hailuo, Wan or MiniMax H3. Use 00-Common for another service or GPT Director to plan individual shots. No automatic upload.
+**Try another video tool.** A finished export now saves a work folder in Windows Downloads by default. Choose a clear frame and paste one draft for Muse Video, Kling, Runway, Veo, Seedance, Luma, Pika, Hailuo, Wan MiniMax H3, Gemini Omni, Grok Imagine, Firefly, PixVerse, Vidu or LTX. Use 00-Common for another service or GPT Director to plan individual shots. No automatic upload.
 
-**ほかの動画AIで作り直す。** 初期設定でWindowsの「ダウンロード」に作品別フォルダーを作ります。「他アプリで作り直すための資料」で変更希望を入力できます。01_動画に完成MP4、02_プロンプトに共通台本・上記10種・GPT向けカット設計、03_参照画像にPNG候補が入ります。使うサービスのTXTを1本選び、必要な画像とともに使います。専用版がないときは00-Commonを使ってください。外部への自動送信はありません。
+**ほかの動画AIで作り直す。** 初期設定でWindowsの「ダウンロード」に作品別フォルダーを作ります。「他アプリで作り直すための資料」で変更希望を入力できます。01_動画に完成MP4、02_プロンプトに共通台本・16モデル向けの指示・GPT向けカット設計と「最初に読む_貼り付け方.txt」、03_参照画像にPNG候補が入ります。使うサービスのTXTを1本選び、必要な画像とともに使います。専用版がないときは00-Commonを使ってください。外部への自動送信はありません。
 
 **Save again without rendering.** Call `studio_prompt_kit` with the completed job id, `confirmed: true` and optional `kitBrief`. Existing folders are preserved. The drafts use saved settings and do not guarantee identical output.
 
@@ -44,7 +44,7 @@ Author and ending credits are optional and start off for new projects. Edit each
 
 Use text and images only. Pick the matching model in the table below. Paste one TXT body into the image-to-video prompt box. Use one clear opening image, or 2–5 ordered keyframes for Pikaframes. Set duration and aspect ratio, enable audio for sound-capable modes and check the last sentence for truncation. Split long scenes at natural pauses, keeping each line with its speaker and captions. GPT Director is a planning prompt for chat.
 
-Common, Runway, Luma, Pika and Hailuo focus on movement. Muse, Kling and Veo request speech and matching captions when present, with instrumental backing where appropriate. Seedance 2.5, HappyWan and MiniMax H3 also get available lyrics for vocal scenes. The mix, lip movement, captions and title spelling are creative requests. Verify them on playback. No separate audio, live performance, post-production or automatic upload is required. Imported audio is not transcribed.
+Common, Runway, Luma, Pika, Firefly and Hailuo focus on movement. Muse, Kling, Veo, Gemini Omni, Grok, PixVerse, Vidu and LTX request speech and matching captions when present, with instrumental backing where appropriate. Seedance 2.5, HappyWan and MiniMax H3 also get available lyrics for vocal scenes. The mix, lip movement, captions and title spelling are creative requests. Verify them on playback. No separate audio, live performance, post-production or automatic upload is required. Imported audio is not transcribed.
 
 ### 文章と画像だけで、どこまで引き継げるか
 
@@ -66,6 +66,18 @@ Common, Runway, Luma, Pika and Hailuo focus on movement. Muse, Kling and Veo req
 | [09 Wan / HappyWan](https://www.alibabacloud.com/help/en/model-studio/happywan-video-generation-prompt-guide) | 画像1枚・最長45秒 | 声＋字幕 | 歌＋伴奏 | 旧Wanと区別。声と効果音を分離 |
 | [10 MiniMax H3](https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/docs/VIDEO_PROMPT_WRITING_GUIDE_base_en.md) | 先頭1枚・4～15秒 | 声＋字幕 | 歌＋伴奏 | I2VAで音声出力も有効にする |
 | [11 GPT Director](https://help.openai.com/en/articles/8400551-chatgpt-image-inputs-faq) | 画像と文章 | 設計 | — | チャットに貼り、カットを設計 |
+| [12 Gemini Omni 1.2](https://support.google.com/gemini/answer/16126339?hl=ja) | 1～5枚・3～10秒 | 声＋字幕 | 伴奏 | Flash。AI Ultraは最長15秒 |
+| [13 Grok Imagine 1.5](https://docs.x.ai/developers/model-capabilities/video/generation) | 先頭1枚・最長15秒 | 声＋字幕 | — | 音声を有効に。発話を確認 |
+| [14 Adobe Firefly](https://helpx.adobe.com/firefly/web/firefly-video-editor/generate-videos/generate-video-using-firefly-models.html) | 先頭1枚・標準5秒 | 映像 | — | Firefly Videoモデルを選択 |
+| [15 PixVerse V7](https://docs.platform.pixverse.ai/image-to-video-generation-13016633e0) | 先頭1枚・3～60秒 | 声＋字幕 | 伴奏 | 音声をオン。元画像の縦横比 |
+| [16 Vidu Q3](https://www.vidu.com/vidu-q3) | 先頭1枚・最長16秒 | 声＋字幕 | 伴奏 | 日本語の話者の切替を確認 |
+| [17 LTX-2.3 Fast](https://docs.ltx.io/models/ltx-2-3/) | 先頭1枚・6～20秒 | 声＋字幕 | 伴奏 | 1080p・24fpsなら偶数秒 |
+
+### Geminiに貼るならどれを選ぶか
+
+Geminiアプリの「動画を作成」でGemini Omni 1.2 Flashを使う場合は、12-Gemini-Omni.txtを選びます。横長にしたい場合は横長のPNGを選び、まず1枚で試します。画像は最大5枚です。画像を入れると、その画像の縦横比が初期値になります。通常は3～10秒、Google AI Ultraは最長15秒です。音声も一緒に作るよう本文で指示します。日本語の指定歌詞を歌える前提は置きません。
+
+[Google Flow](https://support.google.com/flow/answer/16352836?hl=ja)など複数のモデルを選べる画面では、選択中のモデル名を先に確認します。Omni Flash 1.2なら12、Veo 3.1なら04の文章を基に、画面で選べる秒数に合わせます。サービス名が同じでも、モデルによって設定が変わります。
 
 たとえば「待って。」と一人が言う場面なら、話す人だけ口を動かし、発話に合わせて「待って。」を出すよう指定します。語りは画面内の人の口を動かしません。字幕オフの指定は保ちます。短い囁きはMuse用の文から外します。
 
