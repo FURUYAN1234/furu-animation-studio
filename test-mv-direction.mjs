@@ -129,3 +129,43 @@ test('the approved provider turns a still image into the strongest concept and i
   assert.deepEqual(plan.shots.map(shot=>[shot.startFrame,shot.frames]),[[0,64],[64,152]]);
   assert.equal(plan.shots[1].notes.soundCue,'足音が止まった後に曲を入れる');
 });
+
+test('editable anime studies carry visual acting to H3 and leave quick inserts for editing',()=>{
+  for(const performance of ['glance','rush','faceoff'])for(const lens of ['auto','round','floor','depth','locked']){
+    for(const seconds of [6,15,24,24.1,30,72,300]){
+      const study={performance,lens,finish:'ink',motif:'銀の糸',insert:true};
+      const plan=planMvDirection({study,seconds,bpm:151,firstBeat:.17});
+      let at=0;
+      for(const shot of plan.shots){
+        assert.equal(shot.startFrame,at);
+        at+=shot.frames;
+        assert.ok(shot.frames>=24&&shot.frames<=192);
+        assert.equal(shot.prompt,cameraPrompt(shot.settings));
+        assert.match(shot.prompt,/銀の糸/);
+        assert.doesNotMatch(shot.prompt,/フレーム|強拍|編集時/);
+        if(lens==='locked')assert.match(shot.prompt,/固定カメラ/);
+      }
+      assert.equal(at,Math.round(seconds*24));
+      assert.equal(plan.shots.filter(s=>s.notes.transition.includes('2〜4')).length,1);
+      assert.equal(new Set(plan.shots.slice(0,4).map(s=>s.settings.action)).size,4);
+      const shots=plan.shots.map(({frames,label,settings,notes})=>({frames,label,settings,notes}));
+      assert.deepEqual(planMvDirection({study,seconds,bpm:151,firstBeat:.17,shots}),plan);
+    }
+  }
+});
+
+test('study is opt-in, accepts personal overrides and rejects malformed values',()=>{
+  const study={performance:'glance'};
+  const plan=planMvDirection({seconds:15,study});
+  assert.match(plan.shots[0].prompt,/真上.*魚眼/);
+  assert.match(plan.shots[2].notes.visualBeat,/開始画.*人差し指/);
+  assert.doesNotMatch(plan.shots[2].prompt,/開始画/);
+  assert.doesNotMatch(JSON.stringify(plan),/2〜4/);
+  assert.equal(planMvDirection({seconds:15}).study,undefined);
+  const custom=planMvDirection({seconds:15,study,cameraWork:'横位置で固定',actorMotion:'手を振る',worldMotion:'凪'});
+  assert.match(custom.shots[0].prompt,/横位置で固定/);
+  assert.doesNotMatch(custom.shots[0].prompt,/魚眼|振り返る/);
+  for(const invalid of [null,[],{},{performance:'constructor'},{...study,bad:true},{...study,insert:1},{...study,lens:'toString'},{...study,finish:'unknown'},{...study,motif:'x'.repeat(61)}]){
+    assert.throws(()=>planMvDirection({seconds:10,study:invalid}),/演出案/);
+  }
+});

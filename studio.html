@@ -141,11 +141,25 @@
         <button id="mvSuggestIdeas" type="button">画像から企画と台本を作る（OpenAI）</button>
         <button id="mvReadIdeas" type="button">MCPの企画を読み込む</button>
         <div id="mvIdeas" hidden></div>
+        <details id="mvStudy">
+          <summary>劇場アニメの演出案を組む（ローカル）</summary>
+          <p>作品の内容と動きの指定から、編集できる撮影案を作ります。人物・周囲・カメラは入力済みの指示を優先します。画像解析や生成は行いません。</p>
+          <div class="fields mv-direction-fields">
+            <label>演技<select id="mvPerformance"><option value="glance">視線の駆け引き</option><option value="rush">手前へ飛び出す</option><option value="faceoff">静かな対峙</option></select></label>
+            <label>撮り方<select id="mvLens"><option value="auto">演技に合わせる</option><option value="round">真上からの近接魚眼</option><option value="floor">地面すれすれの広角</option><option value="depth">肩越しと奥行き</option><option value="locked">固定カメラ</option></select></label>
+            <label>光と色<select id="mvFinish"><option value="clean">澄んだ線と影</option><option value="ink">色面と網点</option><option value="glow">逆光と空気感</option></select></label>
+          </div>
+          <label>繰り返し見せる形や小物（任意）<input id="mvMotif" maxlength="60" placeholder="例　耳元の三日月の反射"></label>
+          <label><input type="checkbox" id="mvInsert"> 2〜4フレームの差し込みを一度だけ編集メモに加える</label>
+          <button type="button" id="mvBuildStudy">演出を撮影案にする</button>
+          <p>現在の撮影案を置き換えます。下でカットを選び、撮影設定とH3に反映して調整できます。</p>
+        </details>
         <button id="mvBuildDirections" type="button">尺配分を見る</button>
         <button id="mvReadDirection" type="button">MCPの撮影案を読み込む</button>
         <div id="mvDirectionChoices" hidden>
           <p id="mvDirectionTotal" role="status"></p>
           <label>撮影案のカット<select id="mvDirectionShot"></select></label>
+          <div id="mvShotPreview" class="mv-manual-fields" aria-live="polite" hidden></div>
           <button id="mvTakeDirection" type="button">この案を撮影設定とH3に反映</button>
           <button id="mvDirectionEarlier" type="button">前へ移動</button>
           <button id="mvDirectionLater" type="button">後ろへ移動</button>

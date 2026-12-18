@@ -294,9 +294,10 @@ export async function start(api=local(),{stdio=false,port=studioPort()}={}){
     }
     case 'mv-direction':{
       const mode=filmMode(p);
+      if(p.study!==undefined&&p.confirmed===true)throw Error('ローカル演出案とAIによる企画の展開は別々に実行してください');
       const generated=p.shots===undefined&&p.confirmed===true&&p.idea!==undefined;
       const result=generated?await planWithProvider(()=>expandMvIdea(api,p)):planMvDirection(p);
-      if(p.shots!==undefined||generated)filmingPlans.set(mode,result);
+      if(p.shots!==undefined||generated||result.study)filmingPlans.set(mode,result);
       return result;
     }
     case 'mv-direction-read':{

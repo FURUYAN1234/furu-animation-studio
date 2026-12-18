@@ -121,12 +121,13 @@ const manualFields={worldMotion:'mvManualWorld',cameraWork:'mvManualCamera',subj
 const manualNotes={visualBeat:'mvManualBeat',soundCue:'mvManualSound',transition:'mvManualTransition'};
 const motionInputs={actorMotion:'mvActorMotion',worldMotion:'mvWorldMotion',cameraWork:'mvCameraWork'};
 const readMotion=()=>Object.fromEntries(Object.entries(motionInputs).map(([key,id])=>[key,$(id).value]));
-const filmingFields=[...Object.values(motionInputs),'mvDirectionSeconds','mvDirectionBpm','mvDirectionFirstBeat','mvDirectionBrief','mvDirectionKeep','mvDirectionImageNotes',
+const studyFields={performance:'mvPerformance',lens:'mvLens',finish:'mvFinish',motif:'mvMotif'};
+const filmingFields=[...Object.values(studyFields),...Object.values(motionInputs),'mvDirectionSeconds','mvDirectionBpm','mvDirectionFirstBeat','mvDirectionBrief','mvDirectionKeep','mvDirectionImageNotes',
  'mvManualLabel',...Object.values(manualNotes),
  'mvMotion','mvNewSeconds','mvSinger','mvSingStart','mvSingLine',...Object.values(manualFields)];
 editingFields.push(...filmingFields);
-editingChecks.push('mvManualVocal');
-for(const id of [...filmingFields,'mvManualVocal'])$(id).addEventListener('input',saveWorkspace);
+editingChecks.push('mvManualVocal','mvInsert');
+for(const id of [...filmingFields,'mvManualVocal','mvInsert'])$(id).addEventListener('input',saveWorkspace);
 
 function syncCameraControls(){
  const override=Boolean($('mvManualCamera').value.trim());
@@ -150,6 +151,20 @@ function applyCameraPrompt(vocal){
  appliedCamera=prompt;
 }
 
+function previewDirection(){
+ const target=$('mvShotPreview');
+ const shot=filmingPlan?.shots[$('mvDirectionShot').selectedIndex];
+ target.replaceChildren();
+ target.hidden=!shot;
+ if(!shot)return;
+ target.append(node('strong','H3に渡す演技と撮影指示'),node('div',shot.prompt));
+ const {visualBeat,soundCue,transition}=shot.notes??{};
+ if(visualBeat&&visualBeat!==shot.settings.action)target.append(node('div',visualBeat.startsWith('開始画　')?visualBeat:'見せ場　'+visualBeat));
+ if(soundCue)target.append(node('div','音のきっかけ　'+soundCue));
+ if(transition)target.append(node('div','編集メモ　'+transition));
+}
+$('mvDirectionShot').addEventListener('change',previewDirection);
+
 function presentDirections(plan,index=0){
  filmingPlan=plan;
  const picker=$('mvDirectionShot');
@@ -160,6 +175,7 @@ function presentDirections(plan,index=0){
  $('mvDirectionChoices').hidden=!plan.shots.length;
  $('mvDirectionTotal').textContent='カット合計 '+seconds(plan.frames)+' 秒 ／ 目標 '+$('mvDirectionSeconds').value+' 秒';
  $('mvManualReplace').disabled=!plan.shots.length;
+ previewDirection();
 }
 
 function readIdeaContext(){
@@ -257,12 +273,23 @@ function useIdeas(result){
   applySelectedShot();
  }
 }
+$('mvBuildStudy').onclick=()=>void perform(async()=>{
+ const study=Object.fromEntries(Object.entries(studyFields).map(([key,id])=>[key,$(id).value]));
+ study.insert=$('mvInsert').checked;
+ const plan=await request('/mv-direction',JSON.stringify({...readIdeaContext(),study}));
+ presentDirections(plan);
+ saveWorkspace();
+});
 $('mvBuildDirections').onclick=()=>void perform(async()=>{
  presentDirections(await request('/mv-direction',JSON.stringify(readIdeaContext())));
  saveWorkspace();
 });
 $('mvReadDirection').onclick=()=>void perform(async()=>{
  const plan=await request('/mv-direction-read','{}');
+ if(plan.study){
+  for(const [key,id] of Object.entries(studyFields))$(id).value=plan.study[key];
+  $('mvInsert').checked=plan.study.insert;
+ }
  fillIdeaContext({...plan,seconds:plan.frames/mvFps});
  presentDirections(plan);
  saveWorkspace();
@@ -326,7 +353,7 @@ $('mvDirectionRemove').onclick=()=>void perform(async()=>{
 $('mvDirectionShare').onclick=()=>void perform(async()=>{
  const index=$('mvDirectionShot').selectedIndex;
  const shots=filmingPlan.shots.map(({label,frames,settings,notes})=>({label,frames,settings,notes}));
- const plan=await request('/mv-direction',JSON.stringify({...readIdeaContext(),idea:filmingPlan.idea,shots}));
+ const plan=await request('/mv-direction',JSON.stringify({...readIdeaContext(),idea:filmingPlan.idea,study:filmingPlan.study,shots}));
  presentDirections(plan,index);
  $('mvDirectionTotal').textContent+=' ／ MCPから読めます';
  saveWorkspace();

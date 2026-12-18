@@ -13,6 +13,13 @@ description: Originate video concepts from supplied still images, choose a compe
 - Build movement into the first proposal, even without motion notes. At a highlight, let a character commit their weight, change direction or cross the space. Give the surroundings an active part in the same event. Show what moves nearby, what changes in the distance and how the result leads into the next action. Follow the action with a motivated change of viewpoint or let it cross a fixed frame. Use a pause to make the next burst read. Keep dialogue, the singer’s mouth and important gestures clear. A pan over a still or a moving backdrop behind a frozen figure cannot carry an action beat. Respect deliberate stillness and user constraints.
 - For each idea, specify the first visible event, what changes at the central moment, the last image and sound, and the materials that would make it achievable. When the user delegates the decision, choose the idea with the most immediate visual hook, distinctive image-driven payoff, and strongest fit to the brief. State the choice briefly and go straight into its storyboard, first shot setup, and the remaining authorized production steps. Keep alternate ideas in the notes when useful. A chosen direction may use live action, animation, graphics or combinations when they serve the story.
 
+## 劇場アニメの密度と演技の幅
+
+- 最初に、原画のどこを見てほしいか決める。髪の縁の光、ピアスの弧、靴底の線など、一つの形を選んで別の距離や面積で再登場させる。輪郭の強弱、影の切り口、余白、前景と奥の明度差で、停止しても読める決め絵を作る。色数や画材は作品ごとに選ぶ。
+- 大人の遊び心やコケティッシュな魅力なら、視線を先に動かし、肩は逆へ逃がし、一拍遅れて口角を上げるなど、相手の反応を待つ時間を演じる。別案では目が合う直前で視線を外す。人物像、年齢、歌唱や台詞の内容に合わせる。
+- 近接魚眼では中心に目と口、周辺に大きく曲がる背景や手前の物を置く。床近くの広角なら消失点から飛び出す主役と遅れて跳ねる破片、対峙なら手前の小さな背と奥の大きな影を逆光で読み分ける。動作が視点を変える瞬間を選び、固定画の中で距離を変える案も比較する。
+- 決めのポーズの前に溜め、直後に髪や布の遅れを置く。音の頭・裏拍・無音を選び、必要なら一度だけ数フレームの図形や細部を挟んで、鮮明な通常色の演技へ戻す。連続点滅を避ける。終止は音と動作が収まるまで見る。例の尺、配色、音楽、振付は作品の固定条件にしない。
+
 ## Build an editable storyboard
 
 - For each shot give its time range, what enters or changes in the frame, viewpoint and camera motion, staging and light, sound cue and transition. Record continuity details that carry across the cut, including character, prop, screen direction and action. Tell the producer which details are required and where the model may make a creative choice.

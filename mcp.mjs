@@ -3,7 +3,7 @@ import appPackage from './package.json' with {type:'json'};
 import { randomBytes,randomUUID } from 'node:crypto';
 import {finishSchema,validateFinish,checksSchema,normalizeChecks,trailerDirection,trailerStoryboard} from './ui.js';
 import { validate } from './providers.mjs';
-import {ideaFields,shotNoteFields,motionFields,motionNotes} from './mv-direction.mjs';
+import {ideaFields,shotNoteFields,motionFields,motionNotes,studyOptions} from './mv-direction.mjs';
 const empty={type:'object',properties:{},additionalProperties:false};
 const identity={type:'string',pattern:'^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$'};
 const revision={type:'integer',minimum:1};
@@ -61,6 +61,10 @@ const tools=[
  },[])],
  ['studio_mv_direction','Send a custom storyboard through shots, expand a chosen idea with authorized OpenAI use (idea and confirmed: true), or request a timing guide without either. The editor can load each shot. No media generation.',sceneSchema({
   ...directionContext,idea,confirmed:confirmation,
+  study:{...sceneSchema({
+    performance:{enum:studyOptions.performance},lens:{enum:studyOptions.lens},finish:{enum:studyOptions.finish},
+    motif:{type:'string',maxLength:60},insert:{type:'boolean'},
+  },['performance']),description:'Editable local animation study. Use without confirmed or authored shots to create a plan. The insert is an edit note only.'},
   shots:storyboardShots,
  },['seconds'])],
  ['studio_mv_direction_read','Read the shot plan currently shared with the selected MV or short editor. Includes manual revisions previously shared by the editor.',empty],

@@ -171,3 +171,7 @@
 #threeJson{font:12px/1.55 monospace}
 #threeInfo{overflow-wrap:anywhere}
 @media(max-width:820px){.three-layout{grid-template-columns:minmax(0,1fr);gap:10px}#threeLab{padding:12px}}
+
+#mvShotPreview{white-space:pre-wrap;overflow-wrap:anywhere;background:#f0f5ed}
+#mvShotPreview>div+div{margin-top:5px}
+@media(max-width:600px){#mvStudy .fields{grid-template-columns:minmax(0,1fr)}}
