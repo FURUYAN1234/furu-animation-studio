@@ -37,12 +37,12 @@
 <details id="kitPanel">
  <summary>他アプリで作り直すための資料　<span id="kitMode">自動保存オン</span></summary>
  <label><input id="kitAuto" type="checkbox" checked> 完成動画と資料を「ダウンロード」の作品別フォルダーに保存</label>
- <p>使い方の表で対象モデルを確認し、TXTの本文を1本だけ画像と一緒に使います。台詞・字幕・歌詞・題字はモデルと作品の設定に合わせて選びます。歌を指定しない版では歌詞も省きます。変更希望には映像で変えたい点を書いてください。</p>
+ <p>使い方の表で対象モデルを確認し、TXTの本文を1本だけ画像と一緒に使います。台詞・字幕・歌詞・題字は、対象モードと作品設定に応じて生成文に含まれます。変更希望には映像で変えたい点を書いてください。</p>
  <p>動画、サービス別の生成文、参照画像を分けて保存します。まんが・予告編ではMP4の保存がオンのときに有効です。外部には送信しません。</p>
  <label>次の映像で変えたいこと（任意・480文字以内）
   <textarea id="kitBrief" rows="2" maxlength="480" placeholder="例　人物と衣装はそのまま。カメラが途中で逆回転しないようにする。"></textarea></label>
  <p>変更希望は資料だけに反映します。キーや個人情報は書かないでください。共有前に画像と本文を確認してください。</p>
- <p>動画用　Muse Video、Kling、Runway、Veo、Seedance、Luma、Pika、Hailuo、Wan、MiniMax H3<br>共通メモとGPT用のカット設計指示も付きます。</p>
+ <p>動画用16サービスと共通版　Muse Video、Kling、Runway、Veo、Seedance、Luma、Pika、Hailuo、Wan、MiniMax H3、Gemini Omni、Grok Imagine、Adobe Firefly、PixVerse、Vidu、LTX</p>
 </details>
 <details id="threeLab">
  <summary>Three.js　立体カメラ試写・書き出し</summary>
@@ -344,7 +344,7 @@
 </fieldset></article></section>
 <article id="result" hidden><div class="row"><h2 id="step" aria-live="polite"></h2><a id="saveThumb" hidden download="thumbnail.png">サムネイルを保存 ↓</a><a id="save" hidden download="anime.mp4">MP4を保存 ↓</a></div><progress id="busy"></progress><video controls hidden playsinline></video><p id="where"></p><div id="exportStatus" role="status"></div>
 <div id="kitResult" hidden><p id="kitStatus" role="status"></p><button type="button" id="kitSave">動画と資料を別フォルダーに保存</button></div><a href="https://acemusic.ai" target="_blank" rel="noopener noreferrer">ACE Music</a><section id="checkReport" aria-live="polite"></section></article>
-<footer>FURU ANIMATION STUDIO　/　1.4.0 <span>Three.js · MULTI PAGE　 ·　 1080p / 720p　 ·　 24 fps</span></footer>
+<footer>FURU ANIMATION STUDIO　/　1.4.1 <span>Three.js · MULTI PAGE　 ·　 1080p / 720p　 ·　 24 fps</span></footer>
 </main>
 <dialog><div class="row"><h2>環境・API設定</h2><button id="close">閉じる</button></div>
 <p id="mode"></p><div id="form"><label>OpenAI API キー<input type="password" id="oa" autocomplete="off"></label><label>Gemini API キー<input type="password" id="gm" autocomplete="off"></label>

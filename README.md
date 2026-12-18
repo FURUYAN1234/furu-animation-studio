@@ -1,6 +1,6 @@
 # FURU Animation Studio
 
-[![Download the Windows ZIP and run Start.cmd / Windows版をダウンロードして Start.cmd で起動](assets/guide/studio-windows-zip.png)](https://github.com/FURUYAN1234/furu-animation-studio/releases/download/v1.4.0/FURU-Animation-Studio-v1.4.0.zip)
+[![Download the Windows ZIP and run Start.cmd / Windows版をダウンロードして Start.cmd で起動](assets/guide/studio-windows-zip.png)](https://github.com/FURUYAN1234/furu-animation-studio/releases/download/v1.4.1/FURU-Animation-Studio-v1.4.1.zip)
 
 [![Read the illustrated note guide / noteの操作ガイドを読む](assets/guide/studio-note-guide.png)](https://note.com/happy_duck780/n/nf9a11835069c)
 
@@ -28,50 +28,53 @@ Music generation / 音楽生成　[ACE Music](https://acemusic.ai) v1 Flash · [
 
 Author and ending credits are optional and start off for new projects. Edit each label and turn it on when needed. / 作者名と末尾クレジットは新規作品ではオフです。表示の有無と文言はそれぞれ自由に変更できます。
 
-## What changed in v1.4.0 / v1.4.0の変更点
+## What changed in v1.4.1 / v1.4.1の変更点
+
+Only video generation prompts are exported. The Runway and Hailuo drafts fit their input limits. / 動画生成用のTXTに絞り、RunwayとHailuoでは入力欄に収まるよう動作の指示をまとめます。Museで歌声を使う場合は、歌の役割に応じて指示を変えます。
 
 **Rehearse the camera.** Preview a Three.js stage, change the eye, target, field of view and roll, and export a standalone plan at 1080p24. Check movement against the actual composite when matching a performer. [Camera guide](THREE-PREVIEW.md) · [Manual, pages 22–23](manual.pdf)
 
 **カメラを試写する。** Three.jsの舞台で位置・注視点・画角・傾きを調整し、単独の3D映像を1080p・24fpsで書き出せます。人物と重ねるときは実際の合成映像でも確認してください。[撮影ガイド](THREE-PREVIEW.md) ・ [操作マニュアル22～23ページ](manual.pdf)
 
-**Try another video tool.** A finished export now saves a work folder in Windows Downloads by default. Choose a clear frame and paste one draft for Muse Video, Kling, Runway, Veo, Seedance, Luma, Pika, Hailuo, Wan MiniMax H3, Gemini Omni, Grok Imagine, Firefly, PixVerse, Vidu or LTX. Use 00-Common for another service or GPT Director to plan individual shots. No automatic upload.
+**Try another video tool.** A finished export now saves a work folder in Windows Downloads by default. Choose a clear frame and paste one draft for Muse Video, Kling, Runway, Veo, Seedance, Luma, Pika, Hailuo, Wan, MiniMax H3, Gemini Omni, Grok Imagine, Firefly, PixVerse, Vidu or LTX. Use 00-Common for another service. No automatic upload.
 
-**ほかの動画AIで作り直す。** 初期設定でWindowsの「ダウンロード」に作品別フォルダーを作ります。「他アプリで作り直すための資料」で変更希望を入力できます。01_動画に完成MP4、02_プロンプトに共通台本・16モデル向けの指示・GPT向けカット設計と「最初に読む_貼り付け方.txt」、03_参照画像にPNG候補が入ります。使うサービスのTXTを1本選び、必要な画像とともに使います。専用版がないときは00-Commonを使ってください。外部への自動送信はありません。
+**ほかの動画AIで作り直す。** 初期設定でWindowsの「ダウンロード」に作品別フォルダーを作ります。「他アプリで作り直すための資料」で変更希望を入力できます。01_動画に完成MP4、02_プロンプトに共通台本・16モデル向けの指示と「最初に読む_貼り付け方.txt」、03_参照画像にPNG候補が入ります。使うサービスのTXTを1本選び、必要な画像とともに使います。専用版がないときは00-Commonを使ってください。外部への自動送信はありません。
 
 **Save again without rendering.** Call `studio_prompt_kit` with the completed job id, `confirmed: true` and optional `kitBrief`. Existing folders are preserved. The drafts use saved settings and do not guarantee identical output.
 
 **保存だけやり直す。** MCPでは完成した作品のIDと承認、任意の変更希望を渡します。既存フォルダーを上書きせず連番で保存します。資料は保存済みの設定に基づく下書きで、利用先の再現性は保証されません。
 
-Use text and images only. Pick the matching model in the table below. Paste one TXT body into the image-to-video prompt box. Use one clear opening image, or 2–5 ordered keyframes for Pikaframes. Set duration and aspect ratio, enable audio for sound-capable modes and check the last sentence for truncation. Split long scenes at natural pauses, keeping each line with its speaker and captions. GPT Director is a planning prompt for chat.
+Use text and images only. Pick the matching model in the table below. Paste one TXT body into the image-to-video prompt box. Use one clear opening image, or 2–5 ordered keyframes for Pikaframes. Set duration and aspect ratio, enable audio for sound-capable modes and check the last sentence for truncation. Split long scenes at natural pauses, keeping each line with its speaker and captions. Numbers stay stable across releases. The retired number 11 is skipped.
 
-Common, Runway, Luma, Pika, Firefly and Hailuo focus on movement. Muse, Kling, Veo, Gemini Omni, Grok, PixVerse, Vidu and LTX request speech and matching captions when present, with instrumental backing where appropriate. Seedance 2.5, HappyWan and MiniMax H3 also get available lyrics for vocal scenes. The mix, lip movement, captions and title spelling are creative requests. Verify them on playback. No separate audio, live performance, post-production or automatic upload is required. Imported audio is not transcribed.
+Common, Runway, Luma, Pika, Firefly and Hailuo focus on movement. Other presets can request speech and effects. Muse, Kling and H3 can also request on-screen captions. Seedance, HappyWan and H3 can use saved words for on-screen singing or timed lyrics. Dialogue takes priority over a concurrent vocal. Backing music stays low during speech and a silent scene gets no new music. Check audio, spelling and timing on playback. No separate audio, performance video, editing or automatic uploads are required. Imported audio is not transcribed. For Muse Video 2, describe the singer and musical character of a background song. Treat story-critical lyrics as a guide for singing, with no promise of exact wording. Keep lyric captions off in this mode. For a longer project, pick one scene per generation. Keep complete lines with their speakers.
 
 ### 文章と画像だけで、どこまで引き継げるか
 
-「同じ場面をもう少し遠くから撮りたい」ときは、まず画像と動きだけで試せます。会話を聞かせたい場合は「声＋字幕」、曲に合わせて人物に歌わせたい場合は「歌＋伴奏」の行を選んでください。
+画像と本文をそのまま動画生成に使えるモードを選びます。11番は欠番です。12番以降は旧版と同じ番号です。共通版は画像から動画を作れる他のサービスで使います。
 
-表はStudioがTXTに書き出す内容です。画像の枚数は今回の推奨入力で、各社が受け付ける最大枚数とは限りません。「映像」は構図と動きに絞ります。「—」の欄には音の指示を入れません。追加の音源、演技動画、別工程が必要な機能や、対応を確認できなかった指示も省きます。
+「同じ場面をもう少し遠くから撮りたい」ときは、まず画像と動きだけで試せます。会話を聞かせたい場合は「声」か「声＋字幕」、曲に合わせて人物に歌わせたい場合は「歌＋伴奏」の行を選んでください。
+
+表はStudioがTXTに書き出す内容です。画像の枚数は今回の推奨入力で、各社が受け付ける最大枚数とは限りません。「映像」は構図と動きに絞ります。「—」の欄には音楽の指示を入れません。追加の音源、演技動画、別工程が必要な機能や、対応を確認できなかった指示も省きます。
 
 | TXTと想定モデル | 画像と尺の目安 | 台詞 | 音楽 | 注意点 |
 | --- | --- | --- | --- | --- |
 | 00 Common | 画像1枚・任意 | 映像 | — | 専用版がないときに使う |
-| [01 Muse Video](https://about.fb.com/news/2026/12/introducing-muse-image-2-muse-video-2-new-ai-features/) | 画像1枚・選択可 | 声＋字幕 | 伴奏 | 囁き・正確な文字は不確実 |
+| [01 Muse Video 2](https://dev.meta.ai/docs/skills/muse-video-2-guide.md) | 画像1枚・画面で選択 | 声＋字幕 | 歌の雰囲気 | 原曲や歌詞の一致は未保証 |
 | [02 Kling 4.0](https://kling.ai/quickstart/kling-4-model-user-guide) | 画像1枚・3～30秒 | 声＋字幕 | 伴奏 | 日本語の台詞と話者を指定 |
-| [03 Runway Gen-4.5](https://help.runwayml.com/hc/en-us/articles/46974685288467-Creating-with-Gen-4-5) | 先頭1枚・2～10秒 | 映像 | — | 動きが一つの短いカット向き |
-| [04 Veo 3.1](https://cloud.google.com/blog/products/ai-machine-learning/ultimate-prompting-guide-for-veo-3-1) | 先頭1枚・最長8秒 | 声＋字幕 | 伴奏 | 短い発話と表記を確認 |
-| [05 Seedance 2.5](https://docs.volcengine.com/docs/ark/seedance-2-5?lang=en) | 画像1枚・最長30秒 | 声＋字幕 | 歌＋伴奏 | 歌う人物と画面外の歌を分離 |
+| [03 Runway Gen-4.5](https://help.runwayml.com/hc/en-us/articles/46974685288467-Creating-with-Gen-4-5) | 先頭1枚・2～10秒 | 映像 | — | 1,000字以内。動きを一つに |
+| [04 Veo 3.1](https://cloud.google.com/blog/products/ai-machine-learning/ultimate-prompting-guide-for-veo-3-1) | 先頭1枚・最長8秒 | 声 | — | 短い台詞と環境音を確認 |
+| [05 Seedance 2.5](https://docs.volcengine.com/docs/ark/seedance-2-5?lang=en) | 画像1枚・最長30秒 | 声 | 歌＋伴奏 | 歌う人物と画面外の歌を分離 |
 | [06 Luma Ray3.14](https://lumalabs.ai/learning-hub/ray3-faq) | 先頭1枚・5秒 | 映像 | — | 画像からの生成では5秒 |
 | [07 Pika / Pikaframes](https://pika.art/apps/pikaframes) | 2～5枚・各1～5秒 | 映像 | — | 時系列順。5枚なら720p |
-| [08 Hailuo 2.3](https://platform.minimax.io/docs/api-reference/video-generation-i2v) | 先頭1枚・6秒 | 映像 | — | 1080pは6秒。最大2000字 |
-| [09 Wan / HappyWan](https://www.alibabacloud.com/help/en/model-studio/happywan-video-generation-prompt-guide) | 画像1枚・最長45秒 | 声＋字幕 | 歌＋伴奏 | 旧Wanと区別。声と効果音を分離 |
+| [08 Hailuo 2.3](https://platform.minimax.io/docs/api-reference/video-generation-i2v) | 先頭1枚・6秒 | 映像 | — | 1080pは6秒。2,000字以内 |
+| [09 Wan / HappyWan](https://www.alibabacloud.com/help/en/model-studio/happywan-video-generation-prompt-guide) | 画像1枚・最長45秒 | 声 | 歌＋伴奏 | 旧Wanと区別。歌声は要確認 |
 | [10 MiniMax H3](https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/docs/VIDEO_PROMPT_WRITING_GUIDE_base_en.md) | 先頭1枚・4～15秒 | 声＋字幕 | 歌＋伴奏 | I2VAで音声出力も有効にする |
-| [11 GPT Director](https://help.openai.com/en/articles/8400551-chatgpt-image-inputs-faq) | 画像と文章 | 設計 | — | チャットに貼り、カットを設計 |
-| [12 Gemini Omni 1.2](https://support.google.com/gemini/answer/16126339?hl=ja) | 1～5枚・3～10秒 | 声＋字幕 | 伴奏 | Flash。AI Ultraは最長15秒 |
-| [13 Grok Imagine 1.5](https://docs.x.ai/developers/model-capabilities/video/generation) | 先頭1枚・最長15秒 | 声＋字幕 | — | 音声を有効に。発話を確認 |
+| [12 Gemini Omni 1.2](https://support.google.com/gemini/answer/16126339?hl=ja) | 1～5枚・3～10秒 | 声 | — | Flash。AI Ultraは最長15秒 |
+| [13 Grok Imagine 1.5](https://docs.x.ai/developers/model-capabilities/video/generation) | 先頭1枚・最長15秒 | 声 | — | 音声を有効に。発話を確認 |
 | [14 Adobe Firefly](https://helpx.adobe.com/firefly/web/firefly-video-editor/generate-videos/generate-video-using-firefly-models.html) | 先頭1枚・標準5秒 | 映像 | — | Firefly Videoモデルを選択 |
-| [15 PixVerse V7](https://docs.platform.pixverse.ai/image-to-video-generation-13016633e0) | 先頭1枚・3～60秒 | 声＋字幕 | 伴奏 | 音声をオン。元画像の縦横比 |
-| [16 Vidu Q3](https://www.vidu.com/vidu-q3) | 先頭1枚・最長16秒 | 声＋字幕 | 伴奏 | 日本語の話者の切替を確認 |
-| [17 LTX-2.3 Fast](https://docs.ltx.io/models/ltx-2-3/) | 先頭1枚・6～20秒 | 声＋字幕 | 伴奏 | 1080p・24fpsなら偶数秒 |
+| [15 PixVerse V7](https://docs.platform.pixverse.ai/image-to-video-generation-13016633e0) | 先頭1枚・3～60秒 | 声 | — | 音声をオン。元画像の縦横比 |
+| [16 Vidu Q3](https://www.vidu.com/vidu-q3) | 先頭1枚・最長16秒 | 声 | 伴奏 | 日本語の話者の切替を確認 |
+| [17 LTX-2.3 Fast](https://docs.ltx.io/models/ltx-2-3/) | 先頭1枚・6～20秒 | 声 | 伴奏 | 1080p・24fpsなら偶数秒 |
 
 ### Geminiに貼るならどれを選ぶか
 
@@ -79,17 +82,17 @@ Geminiアプリの「動画を作成」でGemini Omni 1.2 Flashを使う場合�
 
 [Google Flow](https://support.google.com/flow/answer/16352836?hl=ja)など複数のモデルを選べる画面では、選択中のモデル名を先に確認します。Omni Flash 1.2なら12、Veo 3.1なら04の文章を基に、画面で選べる秒数に合わせます。サービス名が同じでも、モデルによって設定が変わります。
 
-たとえば「待って。」と一人が言う場面なら、話す人だけ口を動かし、発話に合わせて「待って。」を出すよう指定します。語りは画面内の人の口を動かしません。字幕オフの指定は保ちます。短い囁きはMuse用の文から外します。
+たとえばKlingやH3で字幕を有効にし、「待って。」と一人が言う場面なら、話す人だけ口を動かし、発話に合わせて「待って。」を出すよう指定します。語りは画面内の人の口を動かしません。字幕オフの指定は保ちます。短い囁きはMuse用の文から外します。
 
-歌唱を指定する場合は保存済みの歌詞を使い、歌声が聞こえるよう伴奏を控えめにする希望を添えます。画面外の歌に登場人物が口を合わせることは避けます。歌唱を指示しない版では歌詞も歌詞字幕も省きます。伴奏の音量や停止時刻を数値どおりに固定できるとは限りません。原曲や声そのものの再現、音源からの文字起こしは行いません。
+台詞がある区間では声を優先し、伴奏を付けられる場合は小さくするよう頼みます。元の設定が無音なら新しいBGMは指定しません。歌が場面を盛り上げる役割なら、声質や曲調を優先します。歌い手が映る場面や時間指定の歌詞字幕がある作品では、歌唱対応のモードで尺に収まる歌詞を使います。たとえばMuseでは、画像を添付した順に @Image1 から役割を指定します。登場人物が歌わない場面なら「画面外の歌」と書き、歌詞字幕は依頼しません。日本語の歌詞そのものが重要なら、生成された音声を原文と聞き比べてください。歌声が聞こえるよう伴奏を控えめにする希望を添えます。画面外の歌に登場人物が口を合わせることは避けます。歌唱を指示しない版では歌詞も歌詞字幕も省きます。伴奏の音量や停止時刻を数値どおりに固定できるとは限りません。原曲や声そのものの再現、音源からの文字起こしは行いません。
 
-台詞や歌が入る設定でも、文字が欠けたり、題字や作者名が別の字になったりすることがあります。とくにMuseは、編集工程を使わずに生成だけで文字の位置や秒数を正確に合わせるのが難しいため、場面を目印に表示を頼みます。
+台詞や歌が入る設定でも、文字が欠けたり、題字や作者名が別の字になったりすることがあります。題字や台詞字幕を依頼するのは01・02・10です。歌詞字幕は10で歌詞がある場合に限ります。Muse Video 2では、題字を引用符で囲み、表示する場所を指定します。長い作品では冒頭の短い場面から試し、続きは対応する画像とその場面の指示に切り替えます。
 
 ### 実際に貼り付けるときの手順
 
 1. 「00_使い方.txt」で対象モデルを確認します。同じサービスでも世代やモードで条件が変わります。表のモデルがなければ、まず共通版で動きを試してください。
 2. 「画像から動画」を選び、顔、手、衣装が見えるPNGを1枚入れます。先頭画像はそのまま最初の構図になることがあります。元の絵に余分な指や字幕があれば別の画像を選びます。Pikaframesは開始から終了の順に2～5枚を並べます。
-3. 対応するTXTを一つ開き、本文だけをプロンプト欄へ貼ります。ファイル名、使い方、Common、別サービスの文を足す必要はありません。元の映像や音源の添付も不要です。GPT Directorだけは画像と文章をチャットに入れます。
+3. 対応するTXTを一つ開き、本文だけをプロンプト欄へ貼ります。ファイル名、使い方、Common、別サービスの文を足す必要はありません。元の映像や音源の添付も不要です。
 4. 画面で縦横比と秒数を選び、音が必要な場合は音声生成をオンにします。長文を貼った後は最後の一文が残っているか確認してください。上限を超えるときはカットごとに分け、話者、台詞と字幕を一緒に移します。語尾を切って尺を合わせると、口の動きもずれます。
 5. 短い場面で試し、話者、口の動き、字幕の出入り、題字の字形、持ち物の数を見ます。歌が実際に出なかった場合はその歌詞と歌詞字幕の指示を外し、伴奏だけで試します。意図した文字や音が生成される保証はありません。
 
