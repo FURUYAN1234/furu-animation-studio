@@ -8,7 +8,9 @@ By default Studio creates a numbered, per-work folder in the Windows Downloads l
 
 Rebuild the folder with `studio_prompt_kit` using the completed job id, `confirmed: true` and optional `kitBrief` of up to 480 characters. Keep secrets and links out. Retry saving after checking permissions, free space and the revision request. Drafts use saved shot information and timings. Saving does not analyze the video with AI, regenerate the film or send it elsewhere.
 
-All drafts carry available dialogue, speaker and vocal cues, subtitle timing and visible credits. Music created with this version retains its brief, tempo and lyrics locally. Imported audio is not transcribed. Check the words, lip-sync and captions against the new render.
+Use text and images only. Pick the matching model in the README. Paste one TXT body into the image-to-video prompt box. Use one clear opening image, or 2–5 ordered keyframes for Pikaframes. Set duration and aspect ratio, enable audio for sound-capable modes and check the last sentence for truncation. Split long scenes at natural pauses, keeping each line with its speaker and captions. GPT Director is a planning prompt for chat.
+
+Common, Runway, Luma, Pika and Hailuo focus on movement. Muse, Kling and Veo request speech and matching captions when present, with instrumental backing where appropriate. Seedance 2.5, HappyWan and MiniMax H3 also get available lyrics for vocal scenes. The mix, lip movement, captions and title spelling are creative requests. Verify them on playback. No separate audio, live performance, post-production or automatic upload is required. Imported audio is not transcribed.
 
 ## Abstract
 

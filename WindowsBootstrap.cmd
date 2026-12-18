@@ -19,17 +19,19 @@ if /i "%checks%"=="--check" (
   if errorlevel 1 exit /b 1
 ) else (
   "%STUDIO_NODE%" "%~dp0windows-runtime.mjs" ready
-  if errorlevel 1 (
+  if errorlevel 3 exit /b 1
+  if errorlevel 2 (
     "%PS%" -NoProfile -File "%~dp0WindowsSetup.ps1" -Mode Prepare
     if errorlevel 30 exit /b 30
     if errorlevel 1 exit /b 1
-  )
+  ) else if errorlevel 1 exit /b 1
 )
 "%STUDIO_NODE%" "%~dp0windows-runtime.mjs" select >nul
-if errorlevel 1 (
+if errorlevel 2 (
   echo [Studio] No compatible Ubuntu WSL 2 distribution was selected.
   exit /b 1
 )
+if errorlevel 1 exit /b 1
 set "formframe=0"
 if /i "%checks%"=="--check" (
   "%STUDIO_NODE%" "%~dp0formframe-setup.mjs" --check

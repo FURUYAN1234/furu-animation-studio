@@ -12,6 +12,13 @@ const powershell=join(windows,'System32','WindowsPowerShell','v1.0','powershell.
 const wsl=join(windows,'System32','wsl.exe');
 const distributionName=/^[\p{L}\p{N}_. -]{1,72}$/u;
 
+function readInventory(executable,args,label){
+  for(const timeout of [60_000,180_000]){
+    const result=spawnSync(executable,args,{encoding:'utf8',windowsHide:true,timeout});
+    if(result.error?.code!=='ETIMEDOUT')return result;
+  }
+  throw Error(label+'の確認が時間切れになりました。構成は変更していません。もう一度起動してください');
+}
 function inventory(){
   // The signed system shell only reads Windows inventory. Provisioning remains in WindowsSetup.ps1.
   const command=String.raw`[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false);
@@ -19,9 +26,7 @@ function inventory(){
       Get-ItemProperty | Where-Object { $_.DistributionName -and
         ($_.DistributionName -match '^Ubuntu(?:[- .].*)?$' -or $_.PackageFamilyName -match 'Canonical.*Ubuntu') } |
       Select-Object DistributionName,Version) | ConvertTo-Json -Compress`;
-  const result=spawnSync(powershell,['-NoProfile','-NonInteractive','-Command',command],{
-    encoding:'utf8',windowsHide:true,timeout:12_000,
-  });
+  const result=readInventory(powershell,['-NoProfile','-NonInteractive','-Command',command],'Ubuntu登録');
   if(result.status!==0)throw Error('既存のUbuntu登録を読み取れません');
   const raw=result.stdout.trim();
   return (raw?[JSON.parse(raw)].flat():[]).filter(Boolean)
@@ -38,9 +43,9 @@ function selected(distributions) {
 }
 
 function gpu(){
-  const info=spawnSync('nvidia-smi.exe',
+  const info=readInventory('nvidia-smi.exe',
     ['--query-gpu=name,memory.total,driver_version','--format=csv,noheader,nounits'],
-    {encoding:'utf8',windowsHide:true,timeout:7_000});
+    'GPU情報');
   if(info.status!==0)return [];
   return info.stdout.trim().split(/\r?\n/).filter(Boolean).map(line=>{
     const [name,ram,driver]=line.split(',').map(value=>value.trim());

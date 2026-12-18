@@ -42,7 +42,44 @@ Author and ending credits are optional and start off for new projects. Edit each
 
 **保存だけやり直す。** MCPでは完成した作品のIDと承認、任意の変更希望を渡します。既存フォルダーを上書きせず連番で保存します。資料は保存済みの設定に基づく下書きで、利用先の再現性は保証されません。
 
-All drafts carry available dialogue, speaker and vocal cues, subtitle timing and visible credits. Music created with this version retains its brief, tempo and lyrics locally. Imported audio is not transcribed. Check the words, lip-sync and captions against the new render. / 全TXTに、保存されている台詞・話者・発声と字幕の時刻・表示文字を引き継ぎます。この版で作曲した曲の指示・テンポ・歌詞はローカルに保存されます。持ち込み音源の自動文字起こしは行いません。生成先で口の動き、字幕、表記を確認してください。
+Use text and images only. Pick the matching model in the table below. Paste one TXT body into the image-to-video prompt box. Use one clear opening image, or 2–5 ordered keyframes for Pikaframes. Set duration and aspect ratio, enable audio for sound-capable modes and check the last sentence for truncation. Split long scenes at natural pauses, keeping each line with its speaker and captions. GPT Director is a planning prompt for chat.
+
+Common, Runway, Luma, Pika and Hailuo focus on movement. Muse, Kling and Veo request speech and matching captions when present, with instrumental backing where appropriate. Seedance 2.5, HappyWan and MiniMax H3 also get available lyrics for vocal scenes. The mix, lip movement, captions and title spelling are creative requests. Verify them on playback. No separate audio, live performance, post-production or automatic upload is required. Imported audio is not transcribed.
+
+### 文章と画像だけで、どこまで引き継げるか
+
+「同じ場面をもう少し遠くから撮りたい」ときは、まず画像と動きだけで試せます。会話を聞かせたい場合は「声＋字幕」、曲に合わせて人物に歌わせたい場合は「歌＋伴奏」の行を選んでください。
+
+表はStudioがTXTに書き出す内容です。画像の枚数は今回の推奨入力で、各社が受け付ける最大枚数とは限りません。「映像」は構図と動きに絞ります。「—」の欄には音の指示を入れません。追加の音源、演技動画、別工程が必要な機能や、対応を確認できなかった指示も省きます。
+
+| TXTと想定モデル | 画像と尺の目安 | 台詞 | 音楽 | 注意点 |
+| --- | --- | --- | --- | --- |
+| 00 Common | 画像1枚・任意 | 映像 | — | 専用版がないときに使う |
+| [01 Muse Video](https://about.fb.com/news/2026/12/introducing-muse-image-2-muse-video-2-new-ai-features/) | 画像1枚・選択可 | 声＋字幕 | 伴奏 | 囁き・正確な文字は不確実 |
+| [02 Kling 4.0](https://kling.ai/quickstart/kling-4-model-user-guide) | 画像1枚・3～30秒 | 声＋字幕 | 伴奏 | 日本語の台詞と話者を指定 |
+| [03 Runway Gen-4.5](https://help.runwayml.com/hc/en-us/articles/46974685288467-Creating-with-Gen-4-5) | 先頭1枚・2～10秒 | 映像 | — | 動きが一つの短いカット向き |
+| [04 Veo 3.1](https://cloud.google.com/blog/products/ai-machine-learning/ultimate-prompting-guide-for-veo-3-1) | 先頭1枚・最長8秒 | 声＋字幕 | 伴奏 | 短い発話と表記を確認 |
+| [05 Seedance 2.5](https://docs.volcengine.com/docs/ark/seedance-2-5?lang=en) | 画像1枚・最長30秒 | 声＋字幕 | 歌＋伴奏 | 歌う人物と画面外の歌を分離 |
+| [06 Luma Ray3.14](https://lumalabs.ai/learning-hub/ray3-faq) | 先頭1枚・5秒 | 映像 | — | 画像からの生成では5秒 |
+| [07 Pika / Pikaframes](https://pika.art/apps/pikaframes) | 2～5枚・各1～5秒 | 映像 | — | 時系列順。5枚なら720p |
+| [08 Hailuo 2.3](https://platform.minimax.io/docs/api-reference/video-generation-i2v) | 先頭1枚・6秒 | 映像 | — | 1080pは6秒。最大2000字 |
+| [09 Wan / HappyWan](https://www.alibabacloud.com/help/en/model-studio/happywan-video-generation-prompt-guide) | 画像1枚・最長45秒 | 声＋字幕 | 歌＋伴奏 | 旧Wanと区別。声と効果音を分離 |
+| [10 MiniMax H3](https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/docs/VIDEO_PROMPT_WRITING_GUIDE_base_en.md) | 先頭1枚・4～15秒 | 声＋字幕 | 歌＋伴奏 | I2VAで音声出力も有効にする |
+| [11 GPT Director](https://help.openai.com/en/articles/8400551-chatgpt-image-inputs-faq) | 画像と文章 | 設計 | — | チャットに貼り、カットを設計 |
+
+たとえば「待って。」と一人が言う場面なら、話す人だけ口を動かし、発話に合わせて「待って。」を出すよう指定します。語りは画面内の人の口を動かしません。字幕オフの指定は保ちます。短い囁きはMuse用の文から外します。
+
+歌唱を指定する場合は保存済みの歌詞を使い、歌声が聞こえるよう伴奏を控えめにする希望を添えます。画面外の歌に登場人物が口を合わせることは避けます。歌唱を指示しない版では歌詞も歌詞字幕も省きます。伴奏の音量や停止時刻を数値どおりに固定できるとは限りません。原曲や声そのものの再現、音源からの文字起こしは行いません。
+
+台詞や歌が入る設定でも、文字が欠けたり、題字や作者名が別の字になったりすることがあります。とくにMuseは、編集工程を使わずに生成だけで文字の位置や秒数を正確に合わせるのが難しいため、場面を目印に表示を頼みます。
+
+### 実際に貼り付けるときの手順
+
+1. 「00_使い方.txt」で対象モデルを確認します。同じサービスでも世代やモードで条件が変わります。表のモデルがなければ、まず共通版で動きを試してください。
+2. 「画像から動画」を選び、顔、手、衣装が見えるPNGを1枚入れます。先頭画像はそのまま最初の構図になることがあります。元の絵に余分な指や字幕があれば別の画像を選びます。Pikaframesは開始から終了の順に2～5枚を並べます。
+3. 対応するTXTを一つ開き、本文だけをプロンプト欄へ貼ります。ファイル名、使い方、Common、別サービスの文を足す必要はありません。元の映像や音源の添付も不要です。GPT Directorだけは画像と文章をチャットに入れます。
+4. 画面で縦横比と秒数を選び、音が必要な場合は音声生成をオンにします。長文を貼った後は最後の一文が残っているか確認してください。上限を超えるときはカットごとに分け、話者、台詞と字幕を一緒に移します。語尾を切って尺を合わせると、口の動きもずれます。
+5. 短い場面で試し、話者、口の動き、字幕の出入り、題字の字形、持ち物の数を見ます。歌が実際に出なかった場合はその歌詞と歌詞字幕の指示を外し、伴奏だけで試します。意図した文字や音が生成される保証はありません。
 
 ## What changed in v1.3.1 / v1.3.1の変更点
 

@@ -16,11 +16,12 @@ export async function downloadsFolder(){
   const system=process.env.SystemRoot||'C:\\Windows'
   const exe=join(system,'System32','WindowsPowerShell','v1.0','powershell.exe')
   const cmd="[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false); $shell=New-Object -ComObject Shell.Application; $shell.Namespace('shell:Downloads').Self.Path"
-  try {
-   const {stdout}=await promisify(execFile)(exe,['-NoProfile','-NonInteractive','-Command',cmd],{windowsHide:true,timeout:7000})
+  for(const timeout of [60_000,180_000])try {
+   const {stdout}=await promisify(execFile)(exe,['-NoProfile','-NonInteractive','-Command',cmd],{windowsHide:true,timeout})
    const path=stdout.trim()
    if(isAbsolute(path)&&!path.includes('\n'))return path
-  }catch{}
+  }catch(e){if(!e.killed)break}
+  throw Error("Windowsのダウンロード先を確認できません。保存先を確認して再試行してください")
  }
  return join(homedir(),'Downloads')
 }
@@ -31,9 +32,8 @@ export function baseName(title){
 export async function saveOutputs(source,title,items,folder){
  const pending=selection(items)
  if(!pending.length)return {saved:[],failed:[]}
- folder??=await downloadsFolder()
  const saved=[],failed=[]
- try{await mkdir(folder,{recursive:true})}catch{return {saved,failed:pending}}
+ try{folder??=await downloadsFolder();await mkdir(folder,{recursive:true})}catch{return {saved,failed:pending}}
  const stem=baseName(title)
  for(const k of pending){
   const [file,ext]=formats[k],input=join(source,file)

@@ -20,21 +20,55 @@ class Kit(unittest.TestCase):
     for s in ['Bearer credentials','password: test','C:/Users/Example','/home/address','https://example.invalid']:
         self.assertFalse(plain(s))
 
- def test_preserve(self):
-    from prompt_kit import scripts,performance
-    project=dict(title='雨',showTitle=True,showWatermark=True,watermark='Studio ABC',showAuthor=True,author='Aさん',shots=[dict(actor='灯',line='雨だね。',style='静かに',screenText='六月')],_clock=[dict(start=1,voiceStart=.2,voiceLength=2)],lyrics=[dict(text='はしれ',**{'from':.15,'to':.88})],_score=dict(bpm=160,brief='guitar'))
-    result=scripts('雨','1920×1080',5,performance(project,5),'')
-    self.assertEqual(len(result),12)
-    for value in result.values():
-        for word in ['雨','guitar','160 BPM','Aさん','Studio ABC','灯','雨だね。','1.200–3.200s','はしれ','0.150–0.880s','Lip-sync','六月','subtitle','静かに']:self.assertIn(word,value)
-        self.assertNotIn('Leave lettering',value)
-    project.update(showTitle=False,showAuthor=False,showWatermark=False,subtitles=False)
-    body=' '.join(performance(project,5))
-    for word in ('display title','display author','display closing credit','display verbatim subtitle'):self.assertNotIn(word,body)
-    self.assertIn('雨だね。',body)
+ def test_routes(self):
+    from prompt_kit import scripts,PROFILES
+    p=dict(title='雨',showTitle=True,showWatermark=True,watermark='Studio ABC',showAuthor=True,author='Aさん',shots=[dict(actor='灯',speechMode='drive',line='雨だね。',style='静かに',screenText='六月')],_clock=[dict(start=1,voiceStart=.2,voiceLength=2)],lyrics=[dict(text='はしれ',**{'from':.15,'to':.88})],_score=dict(bpm=160,brief='guitar, female vocals, はしれ'))
+    r=scripts(p,5,['庭を走る。'],'雨を強く。歌詞は秘密の歌。')
+    self.assertEqual(len(r),12)
+    for route,value in r.items():
+        code=int(route[:2])
+        for word in ['雨を強く','庭を走る']:self.assertIn(word,value)
+        self.assertNotIn('秘密の歌',value)
+        for word in ['雨だね。','guitar','160 BPM','Aさん','Studio ABC','灯','Lip-sync','六月','subtitle','静かに']:
+            self.assertEqual(word in value,code in (1,2,4,5,9,10),(word,route))
+        for word in ['はしれ','lyric subtitle','female vocals']:
+            self.assertEqual(word in value,code in (5,9,10),(word,route))
+    self.assertIn('1.20–3.20s',r['02-Kling'])
+    self.assertIn('<d>[Japanese] 雨だね。</d>',r['10-MiniMax-H3'])
+    self.assertIn('0.15–0.88s',r['09-Wan'])
+    p.update(showTitle=False,showAuthor=False,showWatermark=False,subtitles=False)
+    for text in scripts(p,5,[]).values():
+        for word in ('display title','display author','display closing credit','subtitle'):self.assertNotIn(word,text)
+
+ def test_offscreen(self):
+    from prompt_kit import scripts
+    p=dict(shots=[dict(actor='母',speechMode='off',line='見て。')])
+    for name,s in scripts(p,5,[]).items():
+        if '見て。' in s:
+            self.assertIn('closed',s)
+            self.assertNotIn('Lip-sync',s)
+    p['shots'][0]['style']='囁き'
+    self.assertNotIn('見て。',scripts(p,5,[])['01-Muse-Video'])
+
+ def test_song(self):
+    from prompt_kit import scripts
+    p=dict(songKind='vocal',captionMode='none',_score=dict(lyrics='[Verse]\n光れ！'))
+    for name,s in scripts(p,8,[]).items():
+        self.assertEqual('光れ！' in s,int(name[:2]) in (5,9,10))
+        self.assertNotIn('subtitle',s)
+    p['songKind']='instrumental'
+    for s in scripts(p,8,[]).values():self.assertNotIn('光れ！',s)
  def test_credit_timing(self):
-    from prompt_kit import performance
+    from prompt_kit import display_cards
     p=dict(titleCues=[dict(start=24,end=48)],title='夏至',durationFrames=96,showWatermark=True,watermark='END')
-    body=' '.join(performance(p,4))
+    body=' '.join(display_cards(p,4))
     self.assertIn('1.000–2.000s display title',body)
     self.assertIn('2.667–4.000s display closing credit',body)
+
+ def test_long_hailuo(self):
+    from prompt_kit import scripts
+    result=scripts({},90,[str(i)+' 朝の空'*85 for i in range(24)])['08-Hailuo']
+    sections=result.split('-----')
+    self.assertTrue(len(sections)>1)
+    self.assertTrue(all(len(part.strip())<=2000 for part in sections))
+    for i in range(24):self.assertIn(str(i)+' 朝の空',result)
