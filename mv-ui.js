@@ -787,6 +787,14 @@ function drawSceneRows(){
     row.append(clear);
    }
   }
+  if(config.mode!=='keep2d'&&!config.actor){
+   const preview=node('button','背景を立体試写');preview.type='button';
+   preview.onclick=()=>void perform(async()=>{
+    const {id,revision,hash}=await saveScene();
+    document.dispatchEvent(new CustomEvent('studio-three',{detail:{id,revision,hash,cutId:config.id}}));
+   });
+   row.append(preview);
+  }
   container.append(row);
  });
 }

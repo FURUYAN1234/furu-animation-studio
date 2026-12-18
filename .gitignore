@@ -38,3 +38,6 @@ node_modules/
 !scene-tools.json
 !assets/
 !assets/formframe-probe.glb
+
+!assets/LICENSE-three.txt
+!assets/three-view.mjs

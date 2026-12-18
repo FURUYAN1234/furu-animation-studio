@@ -82,3 +82,12 @@ Ignore inconsequential variation. For a persistent, conspicuous visual issue the
 ## Saving a finished movie
 
 In the app, review the MP4 and PNG selections above the render button before starting. Both default to the Windows Downloads folder. Clear both for manual saving. Check the reported filenames because existing files are preserved with numbered copies. Retry only failed saves without regenerating. Single-shot tests and repair candidates require manual saving. Save editable JSON separately.
+
+
+### Three.js camera rehearsal
+
+When tools/list includes studio_three_preview, use the real preview images to judge framing, contrast and occlusion before a final draw. Select frames at the start, the most important action, both sides of reveals and cuts, and the end. Use up to eight ascending zero-based frame numbers per call. Refine the camera or staging, re-preview the affected span and keep the approved settings. Avoid paid calls to review a local scene.
+
+- For a saved Studio design, pass id, revision, hash, cutId and frames. The returned frames show the stage camera only. Verify the person, mask, singing and foreground interactions on a real composite with studio_scene_render. Keep the source camera relationship intact.
+- For standalone motion, use a built-in stage or import an authorized self-contained animated GLB and optional WAV with studio_mv_import in MV or short mode. Pass a plan with frames, stage, optional assetId and audioId, and keys from frame 0 to frames-1. Each key uses eye and target in Y-up coordinates, vertical fov in degrees, optional roll, exposure and dawn (0 to 1). Set cut on the first key of a new shot. Plan options include sky, water at Y=0, stars, fog, bloom, clip, vertical and the user's title, author and credit.
+- Only submit studio_three_render with the same plan, returned hash and confirmed=true if authorized. Poll studio_status for that run until busy is false, check error and checks.reviewFrames, inspect those frames and neighboring frames, fix the cause and preview again. A clean brightness check cannot certify motion or identity. Use studio_three_reopen with the run id to restore the plan. Play the actual final MP4 with sound.

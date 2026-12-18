@@ -20,7 +20,11 @@ const directionContext={
  seconds:{type:'number',minimum:6,maximum:300},bpm:{type:'number',minimum:30,maximum:300},
  firstBeat:{type:'number',minimum:0,exclusiveMaximum:300},
 };
+const threePlan={type:'object',description:'24fps. frames 2..1440, stage stage|tunnel|nightPlatform|platform|glb (registered assetId), optional title, author, credit, vertical, audioId (WAV), sky, water, stars, fog, bloom, clip. keys in ascending frame order including 0 and frames-1: {frame,eye:[x,y,z],target:[x,y,z],fov,roll,exposure,dawn:0..1,cut,linear}. Y up.'};
 const sceneOperations={
+ studio_three_reopen:'three-reopen',
+ studio_three_preview:'three-preview',
+ studio_three_render:'three-render',
  studio_scene_save:'scene-save',
  studio_scene_status:'scene-status',
  studio_scene_direction:'scene-plan',
@@ -58,8 +62,8 @@ const tools=[
   shots:storyboardShots,
  },['seconds'])],
  ['studio_mv_direction_read','Read the shot plan currently shared with the selected MV or short editor. Includes manual revisions previously shared by the editor.',empty],
- ['studio_mv_import','Import authorized audio, video or transparent graphics bytes (standard base64, maximum 20 MiB) to get a Studio asset id. No generation.',sceneSchema({
-  kind:{enum:['audio','video','graphic']},base64:{type:'string',maxLength:27962028},confirmed:confirmation,
+ ['studio_mv_import','Import authorized GLB, audio, video or transparent graphics bytes (standard base64, maximum 20 MiB) to get a Studio asset id. No generation.',sceneSchema({
+  kind:{enum:['audio','video','graphic','glb']},base64:{type:'string',maxLength:27962028},confirmed:confirmation,
  },['kind','base64','confirmed'])],
  ['studio_mv_clip','Submit an authorized H3 shot using a still and a 1–8 second duration. For singing, use a registered song and its source start at 24 fps. Returns a job id. Poll studio_status.',sceneSchema({
   width:{type:'integer',minimum:40},height:{type:'integer',minimum:40},
@@ -72,6 +76,9 @@ const tools=[
  ['studio_mv_export','Export an authorized reviewed OP/MV or short timeline using Studio asset ids. Set project.song to the audio asset id or null for a short without a song. Each cut requires asset, from and to (source seconds), and frames (integer output length at 24 fps). Optional fields include layers, graphic, title, lyrics, captionMode and credits.',sceneSchema({
   project:{type:'object'},confirmed:confirmation,
  },['project','confirmed'])],
+ ['studio_three_reopen','Read the editable camera and media plan for a local Three.js run by its id.',sceneSchema({id:identity},['id'])],
+ ['studio_three_preview','Review actual Three.js JPEGs. Supply plan or saved scene id/revision/hash/cutId (background only). Revise and repeat before export.',sceneSchema({plan:threePlan,...project,cutId:identity,frames:{type:'array',maxItems:8,items:{type:'integer'}}},[])],
+ ['studio_three_render','Export a reviewed standalone plan at 1080p24. Poll studio_status. Requires the matching preview hash.',sceneSchema({plan:threePlan,hash:project.hash,confirmed:confirmation},['plan','hash','confirmed'])],
  ['studio_scene_save','Save a 24 fps 3D design using installed assets in the current production mode. Returns project ID, revision and hash.',sceneSchema({id:identity,previous:revision,plan:{type:'object',description:'Studio scene plan v1; use registered audio/video IDs and ordered cuts with camera and source.'}},['plan'])],
  ['studio_scene_status','Read one saved design by id or one rendering run by runId.',sceneSchema({id:identity,runId:identity},[])],
  ['studio_scene_direction','Suggest 2D and 3D direction. Set confirmed only when authorised to use the registered OpenAI API.',sceneSchema({id:identity,revision,brief:{type:'string',maxLength:1200},confirmed:confirmation},['id','revision'])],
@@ -181,7 +188,10 @@ export function serve(app,{call=(name,args)=>{
   else if(req.method==='tools/list')result={tools};
   else if(req.method==='ping')result={};
   else if(req.method==='tools/call'){
-   try{const value=await call(req.params.name,req.params.arguments);result={content:[{type:'text',text:JSON.stringify(value)}]}}
+   try{const value=await call(req.params.name,req.params.arguments);if(req.params.name==='studio_three_preview'){
+    const {images,...info}=value;
+    result={content:[{type:'text',text:JSON.stringify(info)},...images.map(({data})=>({type:'image',data,mimeType:'image/jpeg'}))]};
+   }else result={content:[{type:'text',text:JSON.stringify(value)}]}}
    catch(e){result={isError:true,content:[{type:'text',text:e.message}]}}
   }else return send({...base,error:{code:-32601,message:'Method not found'}});
   send({...base,result})

@@ -1,3 +1,4 @@
+import {prepareThree,previewThree,threeFile,exportThree} from './three-job.mjs';
 import {validateSceneAsset} from './scene-assets.mjs';
 import {createSceneProjects} from './scene-projects.mjs';
 import {createSceneRenderer} from './scene-render.mjs';
@@ -207,6 +208,8 @@ export async function start(api=local(),{stdio=false,port=studioPort()}={}){
    task.stage=done+(hasIssues||task.checks?.partial||task.checks?.failed?' • 内容を確認してください':'');
 
  }
+ const threeContext={projects:sceneProjects,run,data};
+ let sampling=false,lastThreeHash=null;
  async function op(route,p){
    switch(route){
     case 'restore':{
@@ -298,7 +301,12 @@ export async function start(api=local(),{stdio=false,port=studioPort()}={}){
       }
       const bytes=Buffer.from(p.base64,'base64');
       if(bytes.length>20*1024*1024)throw Error('MCPの素材は20 MiBまでです');
-      const prefix=bytes.toString('ascii',0,4);
+        if(p.kind==='glb'){
+          const model=Readable.from([bytes]);
+          model.headers={'x-studio-media':'glb'};
+          return uploadMv(model,true);
+        }
+        const prefix=bytes.toString('ascii',0,4);
       const mp4=bytes.toString('ascii',4,8)==='ftyp';
       const webm=bytes.subarray(0,4).equals(Buffer.from([0x1a,0x45,0xdf,0xa3]));
       const audio=mp4||prefix==='OggS'||prefix==='fLaC'||
@@ -402,6 +410,30 @@ export async function start(api=local(),{stdio=false,port=studioPort()}={}){
        current.stage=modeName+' 書き出し完了'+(current.checks.failed||current.checks.partial||flags?' • 内容を確認してください':'');
       })().catch(e=>current.error=e.message).finally(()=>current.busy=false);
       return task}
+    case 'three-reopen':{
+      if(typeof p?.id!=='string'||!/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(p.id))throw Error('作品番号が不正です');
+      return JSON.parse(await readFile(join(data,p.id,'three.json'),'utf8'));
+    }
+    case 'three-plan':{
+      const {plan,hash}=await prepareThree(p,threeContext);
+      return {plan,hash,url:'/three-model/'+(plan.assetId??plan.stage)};
+    }
+    case 'three-preview':{
+      idle();if(sampling)throw Error('試写中です');
+      sampling=true;try{
+       const result=await previewThree(p,threeContext);
+       lastThreeHash=result.backgroundOnly?null:result.hash;
+       return result;
+      }finally{sampling=false}
+    }
+    case 'three-render':{
+      idle();
+      if(sampling||p.confirmed!==true||api.allowWrite===false)throw Error('試写と書き出しの許可を確認してください');
+      if(!lastThreeHash||lastThreeHash!==p.hash)throw Error('このセッションで最新の設計を試写してください');
+      const job=task={id:randomUUID(),busy:true,kind:'three',start:Date.now(),stage:'設計を照合中'};
+      exportThree(p,threeContext,job).catch(e=>{job.error=e.message;job.stage='書き出し失敗'}).finally(()=>job.busy=false);
+      return {...job};
+    }
     case 'scene-save':{
       if(p?.plan?.mode!==productionMode)throw Error('現在の制作モードで設計を保存してください');
       return sceneProjects.write(p);
@@ -472,7 +504,8 @@ export async function start(api=local(),{stdio=false,port=studioPort()}={}){
     if(route==='/mcp-attach'&&req.method==='POST'){
      if(req.headers.origin||req.headers['sec-fetch-site']||req.headers['content-type']!=='application/json')
       return json({},403);
-     const message=JSON.parse(await body(req,256*1024)),state=nativeMcp(message);
+     const maxBody=attachmentNow()?.approved?28*1024*1024:256*1024;
+     const message=JSON.parse(await body(req,maxBody)),state=nativeMcp(message);
      if(state.forbidden)return json({error:'スタジオ画面でMCPを接続してください'},403);
      if(!state.call)return json(state);
      const {invoke}=await import('./mcp.mjs');
@@ -502,6 +535,15 @@ export async function start(api=local(),{stdio=false,port=studioPort()}={}){
      return res.end(content);
     }
     const types={'/LICENSE-ACE-Music.txt':['LICENSE-ACE-Music.txt','text/plain; charset=utf-8'],'/':['studio.html','text/html; charset=utf-8'],'/ui.css':['ui.css','text/css'],'/ui.js':['ui.js','text/javascript'],'/mv-ui.js':['mv-ui.js','text/javascript'],'/mv-plan.mjs':['mv-plan.mjs','text/javascript'],'/manual.pdf':['manual.pdf','application/pdf']};
+    const model=/^\/three-model\/([a-zA-Z0-9-]+)$/.exec(route);
+    if(req.method==='GET'&&model){
+     const stage=model[1],path=await threeFile(stage.length===36?{stage:'glb',assetId:stage}:{stage},data,run);
+     res.writeHead(200,{'Content-Type':'model/gltf-binary'});return res.end(await readFile(path));
+    }
+    if(route==='/three-view.mjs'||route==='/three-ui.js'){
+     res.writeHead(200,{'Content-Type':'text/javascript'});
+     return res.end(await readFile(join(root,route==='/three-ui.js'?'three-ui.js':'assets/three-view.mjs')));
+    }
     if(route==='/mv-direction.mjs'){
      res.writeHead(200,{'Content-Type':'text/javascript'});
      return res.end(await readFile(join(root,'mv-direction.mjs')));
