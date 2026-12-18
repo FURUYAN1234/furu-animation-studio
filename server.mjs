@@ -6,6 +6,7 @@ import {suggestSceneDirection} from './scene-direction.mjs';
 import {adoptMvIdeas,mvIdeaContext,planMvDirection} from './mv-direction.mjs';
 import {expandMvIdea,suggestMvIdeas} from './mv-concepts.mjs';
 import {formFrameStatus} from './formframe-setup.mjs';
+import {saveKit} from './prompt-kit.mjs';
 import {saveOutputs,selection} from './downloads.mjs'
 import {inspect,inspectMv,retake,improved} from './review.mjs'
 import {normalizeChecks} from './ui.js'
@@ -203,10 +204,20 @@ export async function start(api=local(),{stdio=false,port=studioPort()}={}){
      else task.checks={partial:true,failed:true,rows:[]}
    }
    task.stage='ダウンロードに保存中'
-   await persist(selection(p.downloads))
+   const selected=selection(p.downloads);
+   if(p.downloads===undefined||selected.includes('movie'))await bundle(task,p);
+   await persist(selected.filter(k=>k!=='movie'||!task.kit||task.kit.failed))
    const hasIssues=task.checks?.events?.length||task.checks?.rows?.some(row=>Object.values(row.results).includes('issue'));
    task.stage=done+(hasIssues||task.checks?.partial||task.checks?.failed?' • 内容を確認してください':'');
 
+ }
+ async function bundle(job,p){
+  if(p.kit===false||api.allowWrite===false)return;
+  const stage=job.stage;
+  job.stage='他アプリ用の資料と動画を保存中';
+  try{job.kit=await saveKit({data,run},job.id,p.kitBrief)}
+  catch{job.kit={failed:true}}
+  finally{job.stage=stage}
  }
  const threeContext={projects:sceneProjects,run,data};
  let sampling=false,lastThreeHash=null;
@@ -405,6 +416,7 @@ export async function start(api=local(),{stdio=false,port=studioPort()}={}){
           current.stage=modeName+' • 連続性を確認 '+cut+' / '+total;
         });
        }catch{current.checks={mv:true,failed:true};}
+       await bundle(current,p);
        const flags=current.checks?.events?.length||current.checks.track==='issue'||
         current.checks?.rows?.some(row=>Object.values(row.results).includes('issue'));
        current.stage=modeName+' 書き出し完了'+(current.checks.failed||current.checks.partial||flags?' • 内容を確認してください':'');
@@ -431,7 +443,7 @@ export async function start(api=local(),{stdio=false,port=studioPort()}={}){
       if(sampling||p.confirmed!==true||api.allowWrite===false)throw Error('試写と書き出しの許可を確認してください');
       if(!lastThreeHash||lastThreeHash!==p.hash)throw Error('このセッションで最新の設計を試写してください');
       const job=task={id:randomUUID(),busy:true,kind:'three',start:Date.now(),stage:'設計を照合中'};
-      exportThree(p,threeContext,job).catch(e=>{job.error=e.message;job.stage='書き出し失敗'}).finally(()=>job.busy=false);
+      exportThree(p,threeContext,job).then(()=>bundle(job,p)).catch(e=>{job.error=e.message;job.stage='書き出し失敗'}).finally(()=>job.busy=false);
       return {...job};
     }
     case 'scene-save':{
@@ -461,6 +473,17 @@ export async function start(api=local(),{stdio=false,port=studioPort()}={}){
       });
       if(task.id!==run.id)task={...point,id:run.id,busy:run.status==='running',scene:run};
       return run;
+    }
+    case 'prompt-kit':{
+      idle();
+      if(p.confirmed!==true||saving||api.allowWrite===false)throw Error('資料の保存条件を確認してください');
+      saving=true;
+      try{
+       const result=await saveKit({data,run},p.id,p.kitBrief);
+       if(task.id===p.id)task.kit=result;
+       return result;
+      }catch{throw Error('資料を保存できません。完成動画、変更希望の内容、保存先の空き容量を確認してください。')}
+      finally{saving=false}
     }
     case 'retry-save':{
       if(!task.url||p.id!==task.id||!task.downloads?.failed.length||saving)throw Error('再保存できるファイルがありません')

@@ -1,6 +1,6 @@
 # FURU Animation Studio
 
-[![Download the Windows ZIP and run Start.cmd / Windows版をダウンロードして Start.cmd で起動](assets/guide/studio-windows-zip.png)](https://github.com/FURUYAN1234/furu-animation-studio/releases/download/v1.3.1/FURU-Animation-Studio-v1.3.1.zip)
+[![Download the Windows ZIP and run Start.cmd / Windows版をダウンロードして Start.cmd で起動](assets/guide/studio-windows-zip.png)](https://github.com/FURUYAN1234/furu-animation-studio/releases/download/v1.4.0/FURU-Animation-Studio-v1.4.0.zip)
 
 [![Read the illustrated note guide / noteの操作ガイドを読む](assets/guide/studio-note-guide.png)](https://note.com/happy_duck780/n/nf9a11835069c)
 
@@ -27,6 +27,22 @@ For API charges, check the provider's current rates for the models used in this 
 Music generation / 音楽生成　[ACE Music](https://acemusic.ai) v1 Flash · [Terms of use / 利用規約](LICENSE-ACE-Music.txt)
 
 Author and ending credits are optional and start off for new projects. Edit each label and turn it on when needed. / 作者名と末尾クレジットは新規作品ではオフです。表示の有無と文言はそれぞれ自由に変更できます。
+
+## What changed in v1.4.0 / v1.4.0の変更点
+
+**Rehearse the camera.** Preview a Three.js stage, change the eye, target, field of view and roll, and export a standalone plan at 1080p24. Check movement against the actual composite when matching a performer. [Camera guide](THREE-PREVIEW.md) · [Manual, pages 22–23](manual.pdf)
+
+**カメラを試写する。** Three.jsの舞台で位置・注視点・画角・傾きを調整し、単独の3D映像を1080p・24fpsで書き出せます。人物と重ねるときは実際の合成映像でも確認してください。[撮影ガイド](THREE-PREVIEW.md) ・ [操作マニュアル22～23ページ](manual.pdf)
+
+**Try another video tool.** A finished export now saves a work folder in Windows Downloads by default. Choose a clear frame and paste one draft for Muse Video, Kling, Runway, Veo, Seedance, Luma, Pika, Hailuo, Wan or MiniMax H3. Use 00-Common for another service or GPT Director to plan individual shots. No automatic upload.
+
+**ほかの動画AIで作り直す。** 初期設定でWindowsの「ダウンロード」に作品別フォルダーを作ります。「他アプリで作り直すための資料」で変更希望を入力できます。01_動画に完成MP4、02_プロンプトに共通台本・上記10種・GPT向けカット設計、03_参照画像にPNG候補が入ります。使うサービスのTXTを1本選び、必要な画像とともに使います。専用版がないときは00-Commonを使ってください。外部への自動送信はありません。
+
+**Save again without rendering.** Call `studio_prompt_kit` with the completed job id, `confirmed: true` and optional `kitBrief`. Existing folders are preserved. The drafts use saved settings and do not guarantee identical output.
+
+**保存だけやり直す。** MCPでは完成した作品のIDと承認、任意の変更希望を渡します。既存フォルダーを上書きせず連番で保存します。資料は保存済みの設定に基づく下書きで、利用先の再現性は保証されません。
+
+All drafts carry available dialogue, speaker and vocal cues, subtitle timing and visible credits. Music created with this version retains its brief, tempo and lyrics locally. Imported audio is not transcribed. Check the words, lip-sync and captions against the new render. / 全TXTに、保存されている台詞・話者・発声と字幕の時刻・表示文字を引き継ぎます。この版で作曲した曲の指示・テンポ・歌詞はローカルに保存されます。持ち込み音源の自動文字起こしは行いません。生成先で口の動き、字幕、表記を確認してください。
 
 ## What changed in v1.3.1 / v1.3.1の変更点
 
@@ -109,7 +125,7 @@ External APIs are billed by usage. The app shows image API usage per shot, and i
 
 ## Downloads and saving / ダウンロードと保存
 
-Above Create Video, choose the files to save automatically on completion. The default saves both the MP4 and PNG thumbnail to the Windows Downloads folder. Select either file or clear both to save manually. The app appends a number when a file exists. If saving fails, Retry Saving saves only the failed files and reuses the render. Save single-shot previews and retake candidates manually. / 「動画作成」のすぐ上で、完成時に自動保存するファイルを確認します。初期設定は動画（MP4）とサムネイル（PNG）の両方で、Windowsの「ダウンロード」フォルダーに保存されます。片方だけ選ぶことも、両方外して手動保存にすることもできます。既存ファイルがあれば連番を付けます。保存に失敗したときは「保存だけ再試行」を選ぶと、失敗した分だけを再保存します。動画を作り直す必要はありません。1カットの試作と修正候補は手動保存です。
+Above Create Video, choose the files to save automatically on completion. By default the MP4 goes in the work folder and the PNG thumbnail goes directly in Windows Downloads. Select either file or clear both to save manually. The app appends a number when a file exists. If saving fails, Retry Saving saves only the failed files and reuses the render. Save single-shot previews and retake candidates manually. / 「動画作成」のすぐ上で、完成時に自動保存するファイルを確認します。初期設定では「ダウンロード」の作品別フォルダー内に動画（MP4）、直下にサムネイル（PNG）を保存します。片方だけ選ぶことも、両方外して手動保存にすることもできます。既存ファイルがあれば連番を付けます。保存に失敗したときは「保存だけ再試行」を選ぶと、失敗した分だけを再保存します。動画を作り直す必要はありません。1カットの試作と修正候補は手動保存です。
 
 - See the linked `models.json` for model names, pinned source revisions, sizes, and SHA-256 checksums. Check each provider's terms. The distribution excludes weights, source pages, and API keys. / モデル名、取得元の固定リビジョン、サイズ、SHA-256は [models.json](models.json) を参照してください。利用条件は各配布元で確認してください。重み、原稿、APIキーは同梱しません。
 - H3 is about 40.44 GB, and Flash's size depends on the configuration. ACE-Step for legacy projects is about 10.03 GB. Blender is optional. If it is missing from the WSL `PATH`, the app downloads and extracts it under `data/tools`. First-time setup can install ComfyUI and the custom nodes. Install Windows 11 and the optional local review model separately. Use the Windows driver setup described above if the NVIDIA driver is missing. / H3 約40.44GB、Flash は構成により変動します。旧作専用のACE-Step は約10.03GB。Blender は任意で、WSL側のPATHになければアプリ内の data/tools に取得・展開します。ComfyUI本体と追加ノードは初回導入に対応します。Windows 11 と任意のローカル検査モデルは別途用意します。NVIDIAドライバーがない場合は前述のWindows側の手順を使います。

@@ -1002,7 +1002,8 @@ $('mvRender').onclick=()=>void perform(async()=>{
   throw Error('曲の長さに合わせて、カットの尺を調整してください');
  }
  const job=await request(useScene?'/scene-export':short?'/short-render':'/mv-render',
-  JSON.stringify(useScene?{...project,runId:sceneRun.id,confirmed:true}:project));
+  JSON.stringify({...project,...(useScene?{runId:sceneRun.id,confirmed:true}:{}),
+   kit:$('kitAuto').checked,kitBrief:$('kitBrief').value.trim()}));
  currentJob=job.id;currentJobMode=activeMode;
  studioBusy=true;
 });

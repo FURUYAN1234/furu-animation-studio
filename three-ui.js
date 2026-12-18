@@ -74,7 +74,7 @@ async function load(input){
  const next=await createView(canvas,r.plan,r.url,960);
  try{next.draw(0)}catch(e){next.dispose();throw e}
  view?.dispose();view=next;plan=r.plan;source=input.id?input:null;draft=drag=null;
- el('Movie').hidden=true;el('Edit').hidden=true;
+ el('Kit').hidden=true;el('Movie').hidden=true;el('Edit').hidden=true;
  el('Screen').replaceChildren(canvas);el('Screen').style.aspectRatio=plan.vertical?'9 / 16':'16 / 9';
  bind(canvas,poseAt);sync();draw(0);resetProof();
  info(source?'背景とカメラのみ。人物と遮蔽は本番合成で確認してください。':'ドラッグで回り込み、ホイールで画角を調整できます。');
@@ -135,7 +135,8 @@ el('Proof').onclick=()=>action(async()=>{
  info(source?'背景のみの試写です。合成は元のカットから描画してください。':'構図と遮りを確認してから書き出してください。');
 });
 el('Export').onclick=()=>action(async()=>{
- const {id}=await request('three-render',{plan,hash:proof,confirmed:true});
+ const {id}=await request('three-render',{plan,hash:proof,confirmed:true,
+  kit:document.getElementById('kitAuto').checked,kitBrief:document.getElementById('kitBrief').value.trim()});
  for(;;){
   await new Promise(ok=>setTimeout(ok,1000));
   const {task}=await request('status',{});
@@ -143,6 +144,8 @@ el('Export').onclick=()=>action(async()=>{
   info(task.stage);if(task.busy)continue;
   if(task.error)throw Error(task.error);
   el('Edit').hidden=false;el('Edit').href='#three='+id;
+  kitButton(id);
+  if(task.kit)info(task.stage+'　'+(task.kit.failed?'資料の保存を再試行してください':'ダウンロード ／ '+task.kit.name));
   const a=el('Movie');a.href=task.url;a.hidden=false;
   const video=document.createElement('video');video.controls=true;video.src=task.url;video.playsInline=true;
   view?.dispose();view=null;el('Screen').replaceChildren(video);break;
@@ -151,11 +154,18 @@ el('Export').onclick=()=>action(async()=>{
 document.addEventListener('studio-three',e=>{
  el('Lab').open=true;el('Lab').scrollIntoView({block:'start'});action(()=>load(e.detail));
 });
+function kitButton(id){
+ const b=el('Kit');b.hidden=false;
+ b.onclick=()=>action(async()=>{
+  const r=await request('prompt-kit',{id,confirmed:true,kitBrief:document.getElementById('kitBrief').value.trim()});
+  info('ダウンロード ／ '+r.name+'　動画・TXT '+r.texts+'本・画像 '+r.images+'枚');
+ });
+}
 function reopen(){
  const id=location.hash.match(/^#three=([a-f0-9-]{36})$/)?.[1];
  if(!id)return;
  el('Lab').open=true;el('Lab').scrollIntoView({block:'start'});
- action(async()=>{await load({plan:await request('three-reopen',{id})})});
+ action(async()=>{await load({plan:await request('three-reopen',{id})});kitButton(id)});
 }
 el('Edit').onclick=e=>{
  if(location.hash===el('Edit').hash){e.preventDefault();reopen()}

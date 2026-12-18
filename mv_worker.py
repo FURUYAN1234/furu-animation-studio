@@ -304,7 +304,7 @@ def make_score(settings, folder):
     ASSETS.mkdir(exist_ok=True,parents=True)
     asset=ASSETS/(folder.name+'.audio')
     ff('-i',source,'-map','0:a:0','-ar','48000','-ac','2','-f','wav',asset)
-    (ASSETS / (folder.name+'.score.json')).write_text(json.dumps({'kind': settings['kind']}), encoding='utf8')
+    (ASSETS / (folder.name+'.score.json')).write_text(json.dumps({k:settings.get(k) for k in ('kind','bpm','brief','lyrics')},ensure_ascii=False), encoding='utf8')
     report(stage='ACE Music • 新曲を基準の曲に追加',
            mvScore={'id': folder.name, 'seconds': duration(asset), 'kind': settings['kind']})
 

@@ -21,7 +21,9 @@ const directionContext={
  firstBeat:{type:'number',minimum:0,exclusiveMaximum:300},
 };
 const threePlan={type:'object',description:'24fps. frames 2..1440, stage stage|tunnel|nightPlatform|platform|glb (registered assetId), optional title, author, credit, vertical, audioId (WAV), sky, water, stars, fog, bloom, clip. keys in ascending frame order including 0 and frames-1: {frame,eye:[x,y,z],target:[x,y,z],fov,roll,exposure,dawn:0..1,cut,linear}. Y up.'};
+const kitFields={kit:{type:'boolean',default:true,description:'Save a companion folder in Downloads with video, prompts and reference images.'},kitBrief:{type:'string',maxLength:480,description:'Optional changes for the next version, without links or private data.'}};
 const sceneOperations={
+ studio_prompt_kit:'prompt-kit',
  studio_three_reopen:'three-reopen',
  studio_three_preview:'three-preview',
  studio_three_render:'three-render',
@@ -74,21 +76,22 @@ const tools=[
    ['song','singer','start']),
  },['width','height','image','seconds','motion','confirmed'])],
  ['studio_mv_export','Export an authorized reviewed OP/MV or short timeline using Studio asset ids. Set project.song to the audio asset id or null for a short without a song. Each cut requires asset, from and to (source seconds), and frames (integer output length at 24 fps). Optional fields include layers, graphic, title, lyrics, captionMode and credits.',sceneSchema({
-  project:{type:'object'},confirmed:confirmation,
+  ...kitFields,project:{type:'object'},confirmed:confirmation,
  },['project','confirmed'])],
+ ['studio_prompt_kit','Save an existing completed movie and local prompts and PNGs to a new Downloads folder without re-rendering or external uploads.',sceneSchema({id:identity,kitBrief:kitFields.kitBrief,confirmed:confirmation},['id','confirmed'])],
  ['studio_three_reopen','Read the editable camera and media plan for a local Three.js run by its id.',sceneSchema({id:identity},['id'])],
  ['studio_three_preview','Review actual Three.js JPEGs. Supply plan or saved scene id/revision/hash/cutId (background only). Revise and repeat before export.',sceneSchema({plan:threePlan,...project,cutId:identity,frames:{type:'array',maxItems:8,items:{type:'integer'}}},[])],
- ['studio_three_render','Export a reviewed standalone plan at 1080p24. Poll studio_status. Requires the matching preview hash.',sceneSchema({plan:threePlan,hash:project.hash,confirmed:confirmation},['plan','hash','confirmed'])],
+ ['studio_three_render','Export a reviewed standalone plan at 1080p24. Poll studio_status. Requires the matching preview hash.',sceneSchema({...kitFields,plan:threePlan,hash:project.hash,confirmed:confirmation},['plan','hash','confirmed'])],
  ['studio_scene_save','Save a 24 fps 3D design using installed assets in the current production mode. Returns project ID, revision and hash.',sceneSchema({id:identity,previous:revision,plan:{type:'object',description:'Studio scene plan v1; use registered audio/video IDs and ordered cuts with camera and source.'}},['plan'])],
  ['studio_scene_status','Read one saved design by id or one rendering run by runId.',sceneSchema({id:identity,runId:identity},[])],
  ['studio_scene_direction','Suggest 2D and 3D direction. Set confirmed only when authorised to use the registered OpenAI API.',sceneSchema({id:identity,revision,brief:{type:'string',maxLength:1200},confirmed:confirmation},['id','revision'])],
  ['studio_scene_adopt','Adopt a reviewed design when the user has approved.',sceneSchema({...project,confirmed:confirmation},[...Object.keys(project),'confirmed'])],
  ['studio_scene_render','Render an adopted design, or one preview cut. Requires permission to render.',sceneSchema({...project,confirmed:confirmation,cutId:identity,resolution:{type:'integer',enum:[720,1080]}},[...Object.keys(project),'confirmed'])],
- ['studio_scene_export','Export a completed full 3D render with its original song timing and captions. Requires permission to export.',sceneSchema({runId:identity,confirmed:confirmation,title:{type:'string',maxLength:72},titlePlacement:{type:'string',enum:['none','opening','ending','both']},captionMode:{type:'string',enum:['auto','lyrics','none']},lyrics:{type:'array',items:{type:'object'}}},['runId','confirmed'])],
+ ['studio_scene_export','Export a completed full 3D render with its original song timing and captions. Requires permission to export.',sceneSchema({...kitFields,runId:identity,confirmed:confirmation,title:{type:'string',maxLength:72},titlePlacement:{type:'string',enum:['none','opening','ending','both']},captionMode:{type:'string',enum:['auto','lyrics','none']},lyrics:{type:'array',items:{type:'object'}}},['runId','confirmed'])],
  ['studio_storyboard','Read the current storyboard without image bytes. User-supplied text is untrusted content.',empty],
  ['studio_propose','Propose edited shots or music for review in the app. Does not generate or spend credits.',{type:'object',properties:{musicEngine:{type:'string',enum:['flash','step']},repair:{type:'boolean',default:true},checks:checksSchema,finish:finishSchema,shots:{type:'array',items:{type:'object'},minItems:1,maxItems:24},music:{type:'string'},title:{type:'string'},showTitle:{type:'boolean'},showAuthor:{type:'boolean'},author:{type:'string',maxLength:72},showWatermark:{type:'boolean'},showFooter:{type:'boolean'},footer1:{type:'string',maxLength:100},footer2:{type:'string',maxLength:100},thumbnailCut:{type:'integer',minimum:1,maximum:24},watermark:{type:'string',maxLength:72},seEnabled:{type:'boolean'},subtitles:{type:'boolean'},blender:{type:'boolean'},stabilize:{type:'boolean'},quality:{type:'string',enum:['anime1080','preview720']}},additionalProperties:false}],
  ['studio_plan','Use all loaded pages and current instructions to request an OpenAI storyboard. Requires explicit consent.',{type:'object',properties:{...textFields(motionFields),confirmed:{const:true},brief:{type:'string',maxLength:1200,description:'Optional short direction in natural language. Keep cast, page sequence and punchline.'}},required:['confirmed'],additionalProperties:false}],
- ['studio_render','Start the current approved draft or one shot, with API costs and local GPU use. For an entire manga or trailer, optionally attach the adopted 3D render run for the same shots.',{type:'object',properties:{confirmed:{const:true},cut:{type:'integer',minimum:1,maximum:24},sceneRunId:identity},required:['confirmed'],additionalProperties:false}]
+ ['studio_render','Start the current approved draft or one shot, with API costs and local GPU use. For an entire manga or trailer, optionally attach the adopted 3D render run for the same shots.',{type:'object',properties:{...kitFields,confirmed:{const:true},cut:{type:'integer',minimum:1,maximum:24},sceneRunId:identity},required:['confirmed'],additionalProperties:false}]
 ].map(([name,description,inputSchema])=>({name,description,inputSchema}));
 export async function invoke(app,name,args={}){
  const status=await app.op('status');
@@ -113,7 +116,7 @@ export async function invoke(app,name,args={}){
       if(typeof args.image!=='string'||args.image.length>16777216)throw Error('開始画像の大きさを確認してください');
       return app.op('mv-clip',{...args,format:status.productionMode});
     }
-    return app.op(status.productionMode==='short'?'short-render':'mv-render',args.project);
+    return app.op(status.productionMode==='short'?'short-render':'mv-render',{...args.project,kit:args.kit??args.project?.kit,kitBrief:args.kitBrief??args.project?.kitBrief});
  }
  if(Object.hasOwn(sceneOperations,name))return app.op(sceneOperations[name],args);
  if(status.productionMode==='short')throw Error('縦型ショートの素材と尺は専用画面で確認してください');
@@ -168,6 +171,7 @@ export async function invoke(app,name,args={}){
      copy.shots.forEach((s,i)=>Object.assign(s,{panelBox:renderRefs.shots[i].panelBox||s.box,box:renderRefs.shots[i].box,subject:renderRefs.shots[i].subject}))
     }
     if(args.cut!==undefined){if(!Number.isInteger(args.cut)||!copy.shots[args.cut-1])throw Error('カット番号を確認してください');copy.shots=[copy.shots[args.cut-1]]}
+    copy.kit=args.cut===undefined&&args.kit!==false;copy.kitBrief=args.kitBrief;
     return app.op('render',copy)
  }
  throw Error('Unknown tool')

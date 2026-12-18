@@ -50,20 +50,40 @@ export function sampleFrames(plan,frames){
 }
 function chromium(){
  const list=process.platform==='win32'?[process.env.ProgramFiles+'\\Google\\Chrome\\Application\\chrome.exe',process.env['ProgramFiles(x86)']+'\\Microsoft\\Edge\\Application\\msedge.exe']:['/usr/bin/chromium','/usr/bin/google-chrome'];
- const bin=list.find(x=>existsSync(x));
- if(!bin)throw Error('描画用のChromeまたはEdgeが必要です');
- return bin;
+ const bins=list.filter(x=>existsSync(x));
+ if(!bins.length)throw Error('描画用のChromeまたはEdgeが必要です');
+ return bins;
 }
 // The isolated browser has only this scene, no editor session, file listing or debug port.
+export async function withRenderer(bins,attempt){
+ let failure;
+ for(const bin of bins){
+  try{return await attempt(bin)}
+  catch(e){
+   if(e.code!=='STUDIO_BROWSER_START')throw e;
+   failure=e;
+  }
+ }
+ throw failure||Error('描画用のChromeまたはEdgeが必要です');
+}
 export async function renderThree(source,frames,width,onFrame){
- const {plan,asset}=source,bin=chromium();
+ const bins=chromium();
+ return withRenderer(bins,bin=>renderAttempt(source,frames,width,onFrame,bin,bin===bins.at(-1)?420000:90000));
+}
+async function renderAttempt(source,frames,width,onFrame,bin,startupMs){
+ const {plan,asset}=source;
  const model=await readFile(asset);
  const js=await readFile(new URL('./assets/three-view.mjs',import.meta.url));
  const profile=await mkdtemp(join(tmpdir(),'studio-three-'));
  const path='/'+randomBytes(24).toString('hex')+'/';
  let origin,child,timer,done,fail,index=0,writing=false;
  const complete=new Promise((ok,bad)=>{done=ok;fail=bad});
- const watchdog=()=>{clearTimeout(timer);timer=setTimeout(()=>fail(Error('Three.jsの描画が90秒間応答しません')),90000)};
+ let opened=false;
+ const stopped=()=>fail(opened?Error('描画用ブラウザーが終了しました'):Object.assign(Error('描画用ブラウザーが起動しませんでした'),{code:'STUDIO_BROWSER_START'}));
+ const watchdog=()=>{
+  clearTimeout(timer);
+  timer=setTimeout(()=>opened?fail(Error('Three.jsの描画が90秒間応答しません')):stopped(),opened?90000:startupMs);
+ };
  const client=`import {createView} from './view';
  try {
   const canvas=document.querySelector('canvas');
@@ -82,6 +102,7 @@ export async function renderThree(source,frames,width,onFrame){
    const name=req.url.slice(path.length);
    const send=(type,value)=>{res.writeHead(200,{'Content-Type':type,'Cache-Control':'no-store','Content-Security-Policy':"default-src 'self'; img-src 'self' blob:; object-src 'none'; frame-ancestors 'none'"});res.end(value)};
    if(req.method==='GET'){
+    if(!opened&&name===''){opened=true;watchdog()}
     if(name==='')return send('text/html; charset=utf-8','<!doctype html><canvas></canvas><script type="module" src="./client"></script>');
     if(name==='view')return send('text/javascript',js);
     if(name==='client')return send('text/javascript',client);
@@ -103,7 +124,7 @@ export async function renderThree(source,frames,width,onFrame){
   await new Promise((ok,bad)=>server.once('error',bad).listen(0,'127.0.0.1',ok));
   origin='http://127.0.0.1:'+server.address().port;
   child=spawn(bin,['--headless=new','--no-first-run','--no-default-browser-check','--disable-background-networking','--disable-extensions','--user-data-dir='+profile,origin+path],{windowsHide:true,stdio:'ignore'});
-  child.once('error',fail);child.once('exit',()=>fail(Error('描画用ブラウザーが終了しました')));
+  child.once('error',stopped);child.once('exit',stopped);
   watchdog();await complete;
  }finally{
   clearTimeout(timer);server.close();server.closeAllConnections();child?.kill();

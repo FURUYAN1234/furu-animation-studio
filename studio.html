@@ -34,6 +34,16 @@
     <input type="file" accept="image/png" id="pvLogoFile"><span id="pvLogoStatus" role="status"></span>
   </label>
 </div>
+<details id="kitPanel">
+ <summary>他アプリで作り直すための資料　<span id="kitMode">自動保存オン</span></summary>
+ <label><input id="kitAuto" type="checkbox" checked> 完成動画と資料を「ダウンロード」の作品別フォルダーに保存</label>
+ <p>専用のTXTは1本で使えます。対応先がない場合は共通版（00-Common）を選びます。歌詞・台詞・字幕・クレジットは保存された設定から引き継ぎます。音源だけの素材は「変更希望」に原文や曲調を補ってください。</p>
+ <p>動画、サービス別の生成文、参照画像を分けて保存します。まんが・予告編ではMP4の保存がオンのときに有効です。外部には送信しません。</p>
+ <label>次の映像で変えたいこと（任意・480文字以内）
+  <textarea id="kitBrief" rows="2" maxlength="480" placeholder="例　人物と衣装はそのまま。カメラが途中で逆回転しないようにする。"></textarea></label>
+ <p>変更希望は資料だけに反映します。キーや個人情報は書かないでください。共有前に画像と本文を確認してください。</p>
+ <p>動画用　Muse Video、Kling、Runway、Veo、Seedance、Luma、Pika、Hailuo、Wan、MiniMax H3<br>共通メモとGPT用のカット設計指示も付きます。</p>
+</details>
 <details id="threeLab">
  <summary>Three.js　立体カメラ試写・書き出し</summary>
  <p>カメラを動かして構図を探し、見せ場を試写します。24 fps ／ 最大60秒</p>
@@ -42,6 +52,7 @@
    <div class="three-screen" id="threeScreen"><span>背景を選び「立体表示」を押してください</span></div>
    <div class="row"><button id="threePlay" type="button" disabled>再生</button><input type="range" min="0" max="95" value="0" id="threeTime" aria-label="表示フレーム"><output id="threeFrame">0 / 95</output></div>
    <div id="threeGallery"></div><p id="threeInfo" role="status"></p>
+   <button type="button" hidden id="threeKit">動画と資料を別フォルダーに保存</button>
    <a id="threeEdit" hidden>この設計を開く</a>　<a id="threeMovie" hidden download="Studio-3D.mp4">MP4を保存</a>
   </div>
   <div class="three-controls">
@@ -331,8 +342,9 @@
 <div class="outputTypes"><label><input type="checkbox" id="outMP4" checked> 動画（MP4）</label><label><input type="checkbox" id="outPNG" checked> サムネイル（PNG）</label></div>
 <p id="outHint" aria-live="polite"></p></div><button class="primary full" id="make" aria-describedby="renderCost">動画作成</button><p id="renderCost">押すと原稿・台詞・指示を使用するAPI（OpenAI・Gemini）に送信し、従量課金の生成を開始します。映像とBGMはPCで生成します。</p></div></div>
 </fieldset></article></section>
-<article id="result" hidden><div class="row"><h2 id="step" aria-live="polite"></h2><a id="saveThumb" hidden download="thumbnail.png">サムネイルを保存 ↓</a><a id="save" hidden download="anime.mp4">MP4を保存 ↓</a></div><progress id="busy"></progress><video controls hidden playsinline></video><p id="where"></p><div id="exportStatus" role="status"></div><a href="https://acemusic.ai" target="_blank" rel="noopener noreferrer">ACE Music</a><section id="checkReport" aria-live="polite"></section></article>
-<footer>FURU ANIMATION STUDIO　/　1.3.1 <span>Three.js プレビュー版 · MULTI PAGE　 ·　 1080p / 720p　 ·　 24 fps</span></footer>
+<article id="result" hidden><div class="row"><h2 id="step" aria-live="polite"></h2><a id="saveThumb" hidden download="thumbnail.png">サムネイルを保存 ↓</a><a id="save" hidden download="anime.mp4">MP4を保存 ↓</a></div><progress id="busy"></progress><video controls hidden playsinline></video><p id="where"></p><div id="exportStatus" role="status"></div>
+<div id="kitResult" hidden><p id="kitStatus" role="status"></p><button type="button" id="kitSave">動画と資料を別フォルダーに保存</button></div><a href="https://acemusic.ai" target="_blank" rel="noopener noreferrer">ACE Music</a><section id="checkReport" aria-live="polite"></section></article>
+<footer>FURU ANIMATION STUDIO　/　1.4.0 <span>Three.js · MULTI PAGE　 ·　 1080p / 720p　 ·　 24 fps</span></footer>
 </main>
 <dialog><div class="row"><h2>環境・API設定</h2><button id="close">閉じる</button></div>
 <p id="mode"></p><div id="form"><label>OpenAI API キー<input type="password" id="oa" autocomplete="off"></label><label>Gemini API キー<input type="password" id="gm" autocomplete="off"></label>

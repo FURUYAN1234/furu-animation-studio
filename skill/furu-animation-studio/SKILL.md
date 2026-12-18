@@ -81,8 +81,13 @@ Ignore inconsequential variation. For a persistent, conspicuous visual issue the
 
 ## Saving a finished movie
 
-In the app, review the MP4 and PNG selections above the render button before starting. Both default to the Windows Downloads folder. Clear both for manual saving. Check the reported filenames because existing files are preserved with numbered copies. Retry only failed saves without regenerating. Single-shot tests and repair candidates require manual saving. Save editable JSON separately.
+### Delivering a finished video
 
+Unless the user specifies otherwise, save a folder per work in the user's actual Downloads location. Preserve earlier exports. Include the completed movie, separate reusable prompt texts and suitable reference images in distinct subfolders, with a guide. Use a common storyboard for tools without a dedicated draft. Keep service-specific drafts self-contained. Do not upload assets automatically. Confirm the saved path, compare the delivered movie to the approved export, inspect the text and images and report the actual folder. If saving fails, preserve the render, fix the cause and retry the save before reporting delivery.
+
+Use each TXT on its own. Check every draft against the approved cut list before delivery. Preserve the action, shot timing, camera, character identities and exact visible title, author, closing credit and subtitle choices. Retain all approved spoken lines, speakers, lyrics and cues. Match lip movements to the visible performer and time captions to the voice. Preserve the musical feel, vocal delivery, instrumentation, tempo, effects and ending where known. Do not substitute invented speech, defer requested lettering or assume that imported audio contains a transcript. If necessary, supplement missing source details from the approved script and indicate any unknowns. Do not promise replication of a recording or upload media automatically.
+
+In Studio leave kit enabled and keep MP4 selected for complete manga exports. The PNG thumbnail is a separate choice. Disable kit to use standalone file saving. Single-shot tests and repair candidates use manual saving. Save editable JSON separately. Check studio_status for task.kit.name, texts, images or failed. For a saved film use studio_prompt_kit with id, confirmed=true and optional kitBrief (up to 480 characters, no links, secrets or local paths). Inspect 01_動画, 02_プロンプト (00-Common, ten service drafts and GPT Director), 03_参照画像 and 00_使い方.txt. Choose frames free of defects or overlays. Rebuild the folder after changing the brief. An edit to one TXT does not change another.
 
 ### Three.js camera rehearsal
 

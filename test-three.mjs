@@ -32,3 +32,15 @@ test('writing requires a live preview and consent; malformed GLB is rejected by 
   await assert.rejects(invoke(app,'studio_mv_import',{kind:'glb',base64:'QUFBQQ==',confirmed:true}),/96 MiB/);
  }finally{app.close()}
 });
+test('isolated renderer retries startup once and never duplicates a failed frame',async()=>{
+ const {withRenderer}=await import('./three-job.mjs');
+ const calls=[];
+ const ok=await withRenderer(['a','b'],async bin=>{
+  calls.push(bin);
+  if(bin==='a')throw Object.assign(Error('startup'),{code:'STUDIO_BROWSER_START'});
+  return 'frame';
+ });
+ assert.equal(ok,'frame');assert.deepEqual(calls,['a','b']);
+ await assert.rejects(withRenderer(['a','b'],async bin=>{calls.push(bin);throw Error('render')}),/render/);
+ assert.deepEqual(calls,['a','b','a']);
+});

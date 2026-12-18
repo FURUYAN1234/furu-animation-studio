@@ -1,4 +1,14 @@
-# FURU Animation Studio v1.3.1 — Manga animation, music-led editing and trailers
+# FURU Animation Studio v1.4.0 — Manga animation, music-led editing and trailers
+
+## Rehearsing a camera move and remaking a video
+
+Preview a Three.js stage before export. Move the eye and target for an orbit, adjust field of view for framing and roll for tilt. A standalone render requires a matching preview hash. A background-only rehearsal still requires a check of the performer, occlusion and perspective in the composite.
+
+By default Studio creates a numbered, per-work folder in the Windows Downloads location. Keep MP4 selected for manga. Single-shot tests remain manual. The folder contains the movie, twelve editable text drafts, reference PNGs and a guide with frame times. Paste one service-specific draft or use `00-Common.txt` as the shared storyboard for other tools. Each text file is independent. Choose a clear reference frame and check the target service's input limits. GPT receives shot planning instructions.
+
+Rebuild the folder with `studio_prompt_kit` using the completed job id, `confirmed: true` and optional `kitBrief` of up to 480 characters. Keep secrets and links out. Retry saving after checking permissions, free space and the revision request. Drafts use saved shot information and timings. Saving does not analyze the video with AI, regenerate the film or send it elsewhere.
+
+All drafts carry available dialogue, speaker and vocal cues, subtitle timing and visible credits. Music created with this version retains its brief, tempo and lyrics locally. Imported audio is not transcribed. Check the words, lip-sync and captions against the new render.
 
 ## Abstract
 

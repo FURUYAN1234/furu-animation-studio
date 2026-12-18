@@ -734,7 +734,10 @@ $('recent').onclick=async()=>{
   $('bgm').checked=!!p.music;$('three').checked=!!p.blender;syncCredits();changed()
   if(movie){
    const link=document.createElement('a');link.href=movie;link.textContent='保存済みの動画を見る';link.target='_blank';link.rel='noopener'
-   $('orderInfo').append('　',link)
+   const saveKit=document.createElement('button'),msg=document.createElement('span');
+   saveKit.type='button';saveKit.textContent='この動画と資料を保存';
+   saveKit.onclick=()=>saveKitFor(movie.split('/').pop(),saveKit,msg);
+   $('orderInfo').append('　',link,'　',saveKit,msg)
   }
  }
 }
@@ -973,6 +976,31 @@ function restoreCredits(p){
 for(const k of ['note','music','title',...Object.keys(creditFields),...creditText,'thumbnailCut','subs','bgm','three','quality','stable'])$(k).oninput=()=>{syncCredits();changed()};
 $('change').onclick=()=>{cuts[idx].seed=Math.floor(Math.random()*1e9);changed();say('次回はこのカットを新しく生成します')};
 function connected(){return state.keys.openai&&state.keys.gemini}
+function kitOptions(){
+ return {kit:$('kitAuto').checked,kitBrief:$('kitBrief').value.trim()}
+}
+$('kitAuto').onchange=()=>{$('kitMode').textContent=$('kitAuto').checked?'自動保存オン':'自動保存オフ'};
+function kitLabel(kit){
+ return kit?.failed?'動画は完成しました。資料は未保存です。変更希望と空き容量を確認し、保存だけやり直せます。':
+ kit?'ダウンロード ／ '+kit.name+'　動画・TXT '+kit.texts+'本・画像 '+kit.images+'枚':'変更希望を入力して、完成済みの動画と資料を保存できます。';
+}
+async function saveKitFor(id,btn,report){
+ btn.disabled=true;report.textContent='資料を準備しています…';
+ try{const result=await api('prompt-kit',{id,confirmed:true,kitBrief:kitOptions().kitBrief});report.textContent=kitLabel(result)}
+ catch(e){report.textContent=e.message}
+ finally{btn.disabled=false}
+}
+let shownKit='';
+function showKit(t){
+ const ready=!!t.url&&!t.busy&&!t.error;
+ $('kitResult').hidden=!ready;
+ if(!ready){shownKit='';return}
+ const key=t.id+JSON.stringify(t.kit);
+ if(key===shownKit)return;
+ shownKit=key;$('kitStatus').textContent=kitLabel(t.kit);
+ $('kitSave').textContent=t.kit?.failed?'動画と資料の保存を再試行':'動画と資料を別フォルダーに保存';
+ $('kitSave').onclick=()=>saveKitFor(t.id,$('kitSave'),$('kitStatus'));
+}
 function outputSelection(){
  return [$('outMP4').checked?'movie':null,$('outPNG').checked?'thumbnail':null].filter(Boolean)
 }
@@ -1028,7 +1056,7 @@ async function request(single,auto=false){
  }else{
   if(submitting||state.task.busy||state.setup.busy)return
   submitting=true;showOperation();$('make').disabled=$('try').disabled=true
-  try{await api('render',{...withRefs(p),...(sceneRunId?{sceneRunId}:{}),downloads:single?[]:outputSelection()});await poll();$('result').scrollIntoView({behavior:'smooth'})}
+  try{await api('render',{...withRefs(p),...(sceneRunId?{sceneRunId}:{}),...kitOptions(),downloads:single?[]:outputSelection()});await poll();$('result').scrollIntoView({behavior:'smooth'})}
   finally{submitting=false;showOperation()}
  }
 }
@@ -1241,8 +1269,8 @@ async function poll(){
  $('form').hidden=state.linked;
  if(s.busy&&!dialog.open)$('mode').textContent+='　導入中';
  for(const i of ['try','make','auto'])$(i).disabled=!!(planning||submitting||t.busy||s.busy);
- if(t.id){showDownloads(t);displayReport(t);$('result').hidden=false;$('step').textContent=t.error||t.stage+(t.busy?'　'+clock((Date.now()-t.start)/1000):'');$('busy').hidden=!t.busy;
- $('where').textContent=[t.audit,t.busy&&t.job&&t.phase,t.file||t.job].filter(Boolean).join('　');const v=q('video');$('saveThumb').hidden=!t.thumbnail;if(t.thumbnail)$('saveThumb').href=t.thumbnail;
+ if(t.id){showKit(t);showDownloads(t);displayReport(t);$('result').hidden=false;$('step').textContent=t.error||t.stage+(t.busy?'　'+clock((Date.now()-t.start)/1000):'');$('busy').hidden=!t.busy;
+ $('where').textContent=[t.audit,t.busy&&t.job&&t.phase,t.file||t.job].filter(Boolean).join('　');const v=q('#result > video');$('saveThumb').hidden=!t.thumbnail;if(t.thumbnail)$('saveThumb').href=t.thumbnail;
  v.hidden=$('save').hidden=!t.url;if(t.url&&seen!==t.url){if(t.thumbnail)v.poster=t.thumbnail;else v.removeAttribute('poster');v.src=$('save').href=seen=t.url}}
  if(s.stage||s.error){$('meter').hidden=false;$('stage').textContent=s.error||(s.group==='Required'?'不足分の一括導入':['Start','AutoStart'].includes(s.group)?'ComfyUI':s.group)+'　'+s.stage+(s.busy?'　'+clock((Date.now()-s.start)/1000):'');
  $('pause').hidden=!s.busy||s.group==='AutoStart';$('bar').max=s.size||1;if(s.busy&&!s.size)$('bar').removeAttribute('value');else $('bar').value=s.bytes||0;
