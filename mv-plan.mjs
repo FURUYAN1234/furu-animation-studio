@@ -89,7 +89,14 @@ export function mvProject(input){
  const name=String(input.title??'').trim().replace(/[\r\n]+/gu,' ').slice(0,72);
  // Old projects only used the title for metadata. Keep their hand-lettered cuts intact.
  const titlePlacement=input.titlePlacement??'none';
- const titleCues=mvTitleCues(titlePlacement,durationFrames);
+ const titleStyle=input.titleStyle??'font';
+ const titleEffect=input.titleEffect??'fade';
+ const titleLogo=input.titleLogo??null;
+ if(!['font','ai','upload','none'].includes(titleStyle)||!['assemble','fade','none'].includes(titleEffect))
+  throw Error('作品名の題字と登場方法を確認してください');
+ if(titleLogo!==null&&!validId(titleLogo))throw Error('題字画像の番号を確認してください');
+ const titleCues=mvTitleCues(titlePlacement,titleStyle==='none'?0:durationFrames);
+ if(titleCues.length&&['ai','upload'].includes(titleStyle)&&!titleLogo)throw Error('表示する透過PNGの題字を指定してください');
  if(titleCues.length&&!name.replace(/[\\{}\s]/gu,''))throw Error('画面に表示する作品名を入力してください');
  const title=name||'FURU Animation Studio';
  const credit={};
@@ -107,7 +114,7 @@ export function mvProject(input){
  const captionRaised=input.captionRaised??short;
  if(typeof captionRaised!=='boolean')throw Error('字幕スタイルを確認してください');
  mvCaptionMode(captionMode,lyrics);
- return {song:input.song,cuts,durationFrames,lyrics,title,titlePlacement,titleCues,captionMode,...credit,
+ return {song:input.song,cuts,durationFrames,lyrics,title,titlePlacement,titleStyle,titleLogo,titleEffect,titleCues,captionMode,...credit,
   ...(short?{format:'short',songStart,resolution}:{}),...((short||input.captionRaised!==undefined)?{captionRaised}:{})};
 }
 

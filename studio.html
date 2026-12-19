@@ -273,17 +273,68 @@
     </details>
     <label>歌詞字幕<select id="mvCaptionMode"><option value="auto">歌詞字幕あり（インスト曲は対象外）</option><option value="lyrics">歌詞字幕を入れる</option><option value="none">字幕なし</option></select></label>
     <label>歌詞と時刻（SRT）<textarea id="mvLyrics" rows="3" maxlength="16000" placeholder="開始・終了時刻と歌詞をSRT形式で貼り付け"></textarea></label>
-    <label>作品名<input id="mvTitle" maxlength="72" placeholder="例　夏の帰り道"></label>
-    <label>作品名の表示<select id="mvTitlePlacement" aria-describedby="mvTitleHint">
-      <option value="opening">オープニングのみ</option>
-      <option value="ending">エンディングのみ</option>
-      <option value="both">両方（冒頭と末尾）</option>
-      <option value="none">自動表示なし</option>
-    </select></label>
-    <p id="mvTitleHint" role="status"></p>
+    <fieldset id="mvTitlePanel">
+      <legend>作品名・題字</legend>
+      <label>作品名<input id="mvTitle" maxlength="72" placeholder="例　夏の帰り道"></label>
+      <div class="mv-title-fields">
+        <label>題字の種類<select id="mvTitleStyle">
+          <option value="font">フォント</option>
+          <option value="ai">AIで描き起こす</option>
+          <option value="upload">透過PNGを使う</option>
+          <option value="none">表示しない</option>
+        </select></label>
+        <label id="mvTitlePlacementField">表示位置<select id="mvTitlePlacement" aria-describedby="mvTitleHint">
+          <option value="opening">冒頭</option>
+          <option value="ending">末尾</option>
+          <option value="both">冒頭と末尾</option>
+        </select></label>
+        <label id="mvTitleEffectField">登場演出<select id="mvTitleEffect">
+          <option value="fade">フェード</option>
+          <option value="assemble">文字が集まる</option>
+          <option value="none">演出なし</option>
+        </select></label>
+      </div>
+      <p id="mvTitleHint" role="status"></p>
+      <div id="mvLogoControls" hidden>
+        <label>作品の雰囲気・画風<input id="mvLogoStyle" maxlength="220" placeholder="例　手描きのセルアニメ。夕暮れの海辺"></label>
+        <label>作品の説明・題字への希望（任意）<textarea id="mvLogoBrief" rows="2" maxlength="600" placeholder="例　波の形を文字に取り入れる"></textarea></label>
+        <div class="row">
+          <button type="button" id="mvLogoSuggest">ローカルで提案する</button>
+          <button type="button" id="mvLogoDirect">OpenAIで提案する</button>
+          <button type="button" id="mvLogoGenerate" hidden>画像生成の条件を確認</button>
+        </div>
+        <label id="mvLogoImportField" hidden>題字の透過PNG（8 MiBまで）
+          <input type="file" id="mvLogoImport" accept=".png,image/png">
+        </label>
+        <section id="mvLogoProposal" class="mv-logo-proposal" aria-label="題字デザイン案" hidden>
+          <dl id="mvLogoDesign"></dl>
+          <label>外部AI用プロンプト<textarea id="mvLogoPrompt" rows="5" readonly></textarea></label>
+          <button type="button" id="mvLogoCopy">プロンプトをコピー</button>
+        </section>
+        <section id="mvLogoConsent" class="mv-logo-proposal" aria-label="OpenAI利用の確認" hidden>
+          <p id="mvLogoConsentText"></p>
+          <div class="row">
+            <button type="button" id="mvLogoGenerateConfirmed" class="primary">OpenAIで生成する</button>
+            <button type="button" id="mvLogoCancel">キャンセル</button>
+          </div>
+        </section>
+        <figure id="mvLogoFigure" hidden>
+          <img id="mvLogoPreview" alt="透過PNGの題字プレビュー">
+          <figcaption id="mvLogoCaption"></figcaption>
+        </figure>
+        <div class="row" id="mvLogoReview" hidden>
+          <button type="button" id="mvLogoAdopt" class="primary">この題字を使う</button>
+          <button type="button" id="mvLogoDiscard">候補を取り消す</button>
+        </div>
+        <button type="button" id="mvLogoClear" hidden>採用した題字を外す</button>
+        <p id="mvLogoStatus" role="status"></p>
+        <p id="mvLogoError" role="alert"></p>
+      </div>
+    </fieldset>
     <details><summary>作者名と末尾のクレジット（任意）</summary>
-      <label><input id="mvShowAuthor" type="checkbox"> 冒頭に作者名を表示</label>
+      <label><input id="mvShowAuthor" type="checkbox"> 作者名を表示</label>
       <label>作者名<input id="mvAuthor" maxlength="72" disabled></label>
+      <p>題字を出すときはその下に、題字がないときは冒頭に作者名を表示します。</p>
       <label><input id="mvShowEnding" type="checkbox"> 末尾にクレジットを表示</label>
       <label>末尾の文言<input id="mvEnding" maxlength="72" disabled></label>
     </details>

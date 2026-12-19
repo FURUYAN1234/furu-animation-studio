@@ -5,12 +5,15 @@ import json
 import shutil
 import subprocess
 import sys
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import numpy as np
 
 from PIL import Image, ImageOps
 
 from dialogue import driven
 from frame_audit import scan_movie
+from mv_title import load_logo, overlay_filters
 from mv_visual import compose, title_card
 from shots import CACHE, OUTPUT, ROOT, render, report
 from worker import cmd, duration, ff, subtitle, timestamp
@@ -93,14 +96,14 @@ def prepare_picture(source, start, span, frames, out, caption=None, size=(1920, 
        '17','-pix_fmt','yuv420p',out)
 
 
-def write_mv_title(stream, name, start, end, vertical=False, layer=2):
+def write_mv_title(stream, name, start, end, vertical=False, layer=2, *, work_title=False):
     # Separate from the lower lyric line and per-cut captions. ASS coordinates are 1280 x 720.
     text = name.replace('\\', '').replace('{', '').replace('}', '')
     max_chars = 14 if vertical else 24
     rows = [text[i:i+max_chars] for i in range(0,len(text),max_chars)] if vertical else (
         [text] if len(text)<=24 else [text[:(len(text)+1)//2],text[(len(text)+1)//2:]])
     size = min(62 if vertical else 94, (510 if vertical else 1100) // max(map(len, rows)))
-    x, y = (315,300) if vertical else (640,210)
+    x, y = (315,720 if work_title else 300) if vertical else (640,210)
     fade = min(240, (end-start-1)*1000//(FPS*4))
     style = rf'{{\an5\pos({x},{y})\fs{size}\b1\bord4\shad2\3c&H25243B&\fad({fade},{fade})}}'
     lines = r'\N'.join(rows)
@@ -110,16 +113,16 @@ def write_mv_title(stream, name, start, end, vertical=False, layer=2):
     stream.write(f'Dialogue: {layer},{at(start)},{at(end)},Dialogue,,0,0,0,,{style}{lines}\n')
 
 
-def write_mv_credit(stream, text, frames, *, ending, vertical):
+def write_mv_credit(stream, text, frames, *, ending, vertical, lyric_lines=0):
     if not text:
         return
     span=min(48,max(1,frames//3))
     start,end=(frames-span,frames) if ending else (0,span)
     if vertical:
-        x,y,align=(52,1016,1) if ending else (52,120,7)
+        x,y,align=(52,930 if lyric_lines>1 else 1016,1) if ending else (52,120,7)
         width=505
     else:
-        x,y,align=(1234,675,3) if ending else (46,78,7)
+        x,y,align=(1234,570 if lyric_lines>1 else 675,3) if ending else (46,78,7)
         width=950
     font=max(10,min(32,width//max(1,len(text))))
     override=rf'{{\an{align}\pos({x},{y})\fs{font}\b1\bord3\shad2\3c&H25243B&}}'
@@ -131,6 +134,20 @@ def write_mv_credit(stream, text, frames, *, ending, vertical):
 def export_timeline(project, folder):
     from scene_worker import isolated, content_hash, video_frames, IDENTITY
 
+    style = project.get('titleStyle', 'font')
+    if style not in {'font', 'ai', 'upload', 'none'}:
+        raise ValueError('作品名の表示方式を確認してください。')
+    work_cues = project.get('titleCues', []) if style != 'none' else []
+    effect = project.get('titleEffect', 'fade')
+    if work_cues and effect not in {'assemble', 'fade', 'none'}:
+        raise ValueError('題字の表示演出を確認してください。')
+    author = project.get('author', '') if project.get('showAuthor') else ''
+    logo = None
+    if work_cues and style in {'ai', 'upload'}:
+        identifier = project.get('titleLogo')
+        if not isinstance(identifier, str) or not IDENTITY.fullmatch(identifier):
+            raise ValueError('登録した透過PNGの題字を指定してください。')
+        logo = load_logo(isolated(ASSETS,identifier+'.png'))
     vertical = project.get('format') == 'short'
     height = (project['resolution'] * 16)//9 if vertical else 1080
     width = project['resolution'] if vertical else 1920
@@ -203,24 +220,26 @@ def export_timeline(project, folder):
         parts.append("file '{}'".format(part.name))
     concat = folder / 'mv-parts.txt'
     concat.write_text('\n'.join(parts)+'\n', encoding='utf8')
-    extra = ['-c:v', 'copy']
-    if project['lyrics'] or project.get('titleCues') or cut_titles or project.get('showAuthor') or project.get('showWatermark'):
+    needs_ass=bool(project['lyrics'] or cut_titles or author and not work_cues or project.get('showWatermark'))
+    ass_filter = None
+    if needs_ass:
         ass = folder / 'lyrics.ass'
         subtitle(ass, '', 0, 0, vertical=vertical, raised=project.get('captionRaised',vertical))
         with ass.open('a', encoding='utf8') as stream:
-            for cue in project.get('titleCues', []):
-                write_mv_title(stream, project['title'], cue['start'], cue['end'], vertical)
             for name, begin, end in cut_titles:
-                write_mv_title(stream, name, begin, end, vertical, layer=1)
-            if project.get('showAuthor'):
-                write_mv_credit(stream, project['author'], project['durationFrames'], ending=False, vertical=vertical)
+                overlaps=any(begin<cue['end'] and end>cue['start'] for cue in work_cues)
+                write_mv_title(stream, name, begin, end, vertical, layer=1, work_title=overlaps)
+            if author and not work_cues:
+                write_mv_credit(stream, author, project['durationFrames'], ending=False, vertical=vertical)
             if project.get('showWatermark'):
-                write_mv_credit(stream, project['watermark'], project['durationFrames'], ending=True, vertical=vertical)
+                frames=project['durationFrames']
+                start=(frames-min(48,max(1,frames//3)))/FPS
+                lines=max((cue['text'].count('\n')+1 for cue in project['lyrics'] if cue['to']>start), default=0)
+                write_mv_credit(stream, project['watermark'], frames, ending=True, vertical=vertical, lyric_lines=lines)
             for cue in project['lyrics']:
                 text = cue['text'].replace('\\', '').replace('{', '').replace('}', '').replace('\n', r'\N')
                 stream.write(f'Dialogue: 0,{timestamp(cue["from"])},{timestamp(cue["to"])},Dialogue,,0,0,0,,{text}\n')
-        extra = ['-vf', f'ass={ass.relative_to(ROOT)}', '-c:v', 'libx264',
-                 '-threads', 4, '-preset', 'fast', '-crf', '17']
+        ass_filter=f'ass={ass.relative_to(ROOT)}'
     report(stage='OP／MV • 曲を合わせてMP4を書き出し')
     result = folder / 'anime.mp4'
     audio_input = ['-i', song] if song else []
@@ -230,9 +249,25 @@ def export_timeline(project, folder):
         begin = start_frame*2000
         end = begin+project['durationFrames']*2000
         af = ['-af', f'aresample=48000,atrim=start_sample={begin}:end_sample={end},asetpts=PTS-STARTPTS']
-    ff('-f', 'concat', '-safe', '1', '-i', concat, *audio_input, '-map', '0:v:0', *audio_map,
-       *extra, '-t', length, *af, '-c:a', 'aac', '-b:a', '320k', '-ar', '48000',
-       '-movflags', '+faststart', '-metadata', 'title='+project['title'], result)
+    encode=['-c:v','libx264','-threads',4,'-preset','fast','-crf','17','-pix_fmt','yuv420p']
+    with TemporaryDirectory(prefix='title-',dir=folder) as temporary:
+        title_inputs, filters, video = [], [], '0:v:0'
+        if work_cues:
+            title_inputs, filters, mixed=overlay_filters(Path(temporary), work_cues, (width,height),
+                                                       project['title'],author,logo,effect,1+bool(song))
+            if ass_filter:
+                filters.append(f'[{mixed}]{ass_filter}[output]')
+                mixed='output'
+            video=f'[{mixed}]'
+        if filters:
+            extra=['-filter_complex_threads',2,'-filter_complex',';'.join(filters),*encode]
+        elif ass_filter:
+            extra=['-vf',ass_filter,*encode]
+        else:
+            extra=['-c:v','copy']
+        ff('-f', 'concat', '-safe', '1', '-i', concat, *audio_input, *title_inputs,
+           '-map', video, *audio_map, *extra, '-t', length, *af, '-c:a', 'aac', '-b:a', '320k',
+           '-ar', '48000', '-movflags', '+faststart', '-metadata', 'title='+project['title'], result)
     actual_frames = cmd('ffprobe','-v','error','-select_streams','v:0','-show_entries','stream=nb_frames',
                         '-of','csv=p=0',result).strip()
     if int(actual_frames) != project['durationFrames'] or abs(duration(result)-length) > 1/FPS:

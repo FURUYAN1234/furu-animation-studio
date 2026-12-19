@@ -18,6 +18,7 @@ import {createReadStream,createWriteStream,existsSync} from 'node:fs';
 import {Readable,Transform} from 'node:stream';
 import {pipeline} from 'node:stream/promises';
 import {mvCaptionMode,mvProject,recommendShort} from './mv-plan.mjs';
+import {createLogo,logoId,logoRequestLimit,readLogo,savedLogo} from './mv-logo.mjs';
 import {readFile,writeFile,mkdir,rm,stat,rename} from 'node:fs/promises';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {join,resolve} from 'node:path';
@@ -318,6 +319,13 @@ export async function start(api=local(),{stdio=false,port=studioPort()}={}){
       if(!result)throw Error('この制作モードに読み込める撮影案がありません');
       return result;
     }
+    case 'mv-logo':{
+      if(p?.format!==filmMode({}))throw Error('題字の制作モードを編集画面と合わせてください');
+      const create=()=>createLogo(p,{api,run,directory:mvAssets});
+      if(p.action==='suggest')return create();
+      idle();
+      return ['direct','generate'].includes(p.action)?planWithProvider(create):create();
+    }
     case 'mv-import-agent':{
       if(!['glb','camera'].includes(p?.kind))filmMode({});
       if(p?.confirmed!==true||typeof p.base64!=='string'||p.base64.length>27962028||
@@ -428,6 +436,8 @@ export async function start(api=local(),{stdio=false,port=studioPort()}={}){
       const project=mvProject({...p,...design,format:short?'short':undefined,
         ...(design?{cuts:design.cuts.map((cut,i)=>({...p.cuts?.[i],...cut}))}:{})});
       if(design)project.sceneCuts=design.cuts.map(cut=>cut.scene??null);
+      if(project.titleCues.length&&['ai','upload'].includes(project.titleStyle)&&!(await savedLogo(mvAssets,project.titleLogo)))
+       throw Error('透過PNGの題字を取り込み直してください');
       const modeName=short?'縦型ショート':'OP／MV';
       // Read the generated song's own metadata, so direct clients get the same check as the UI.
       const song=project.song&&await readFile(join(mvAssets,project.song+'.score.json'),'utf8').then(JSON.parse).catch(error=>{
@@ -619,7 +629,7 @@ export async function start(api=local(),{stdio=false,port=studioPort()}={}){
       if(route==='/mv-upload')return json(await uploadMv(req));
       if(route==='/scene-upload')return json(await uploadMv(req,true));
       if(req.headers['content-type']!=='application/json')return json({},403);
-      return json(await op(route.slice(1),JSON.parse(await body(req))));
+      return json(await op(route.slice(1),JSON.parse(await body(req,route==='/mv-logo'?logoRequestLimit:undefined))));
     }
     if(req.method==='GET'&&(route==='/manual-download.pdf'||route==='/skill.zip')){
      const skill=route==='/skill.zip';
@@ -645,6 +655,14 @@ export async function start(api=local(),{stdio=false,port=studioPort()}={}){
     }
     if(Object.hasOwn(types,route)){
      const [f,t]=types[route];const b=await readFile(join(root,f));res.writeHead(200,{'Content-Type':t});return res.end(b)
+    }
+    if(req.method==='GET'&&route.startsWith('/mv-logo/')){
+     const id=route.slice('/mv-logo/'.length);
+     if(!logoId.test(id))return json({},404);
+     const bytes=await readLogo(mvAssets,id);
+     if(!bytes)return json({},404);
+     res.writeHead(200,{'Content-Type':'image/png','Content-Length':bytes.length,'Cache-Control':'no-store'});
+     return res.end(bytes);
     }
     if(/^\/mv-audio\/[a-f0-9-]{36}$/.test(route)){
      const file=join(mvAssets,route.slice(10)+'.audio');

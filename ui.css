@@ -197,3 +197,20 @@ dialog > .row:first-child{position:sticky;top:0;background:#fff;z-index:1;paddin
 .three-tool-list {list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:.65rem}
 .three-tool-list li {padding:.8rem;border:1px solid #d4dbd5;border-radius:.65rem;min-width:0;overflow-wrap:anywhere}
 .three-tool-list p {margin:.4rem 0 .65rem}
+
+#mvTitlePanel{min-inline-size:0;margin:12px 0 16px;padding:12px 14px;border:1px solid #d4dbd5;border-radius:12px}
+#mvTitlePanel legend{padding-inline:6px;font-weight:700}
+.mv-title-fields{display:grid;gap:10px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.mv-title-fields label{min-width:0}
+#mvTitlePanel .row{justify-content:start}
+.mv-logo-proposal{margin-block:12px;padding:12px;background:#f0f5ed;border-radius:9px}
+.mv-logo-proposal dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:5px 10px;margin:0 0 12px;font-size:13px}
+.mv-logo-proposal dt{font-weight:700}
+.mv-logo-proposal dd{margin:0;overflow-wrap:anywhere}
+#mvLogoFigure{margin:12px 0}
+#mvLogoPreview{display:block;max-width:100%;max-height:240px;margin:auto;object-fit:contain;padding:10px;border-radius:9px;
+ background:repeating-conic-gradient(#e5e8e3 0% 25%,#f8faf6 0% 50%) 0 0/18px 18px}
+#mvLogoCaption{font-size:13px;margin-top:6px;color:#61706a}
+#mvLogoError{color:#8b3323}
+#mvLogoError:empty,#mvLogoStatus:empty{display:none}
+@media(max-width:540px){.mv-title-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}

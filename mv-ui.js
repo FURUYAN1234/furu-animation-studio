@@ -6,7 +6,7 @@ let short=false,adviceTimer;
 let assets=[];
 let graphics=[];
 let cuts=[];
-const editingFields=['mvTitle','mvTitlePlacement','mvLyrics','mvCaptionMode','shortSeconds','shortSongStart','shortResolution','mvAuthor','mvEnding','mvSceneStrength','mvSceneBrief'];
+const editingFields=['mvTitle','mvTitleStyle','mvTitlePlacement','mvTitleEffect','mvLogoStyle','mvLogoBrief','mvLyrics','mvCaptionMode','shortSeconds','shortSongStart','shortResolution','mvAuthor','mvEnding','mvSceneStrength','mvSceneBrief'];
 const editingChecks=['mvShowAuthor','mvShowEnding'];
 let activeMode='mv';
 const projects=new Map();
@@ -17,6 +17,10 @@ let filmingPlan,filmingIdeas;
 let appliedCamera='';
 let filmingVocal;
 let defaultFields;
+let titleLogos={}, logoProposal, logoCandidate, logoConsent;
+let logoImageReady=false;
+const logoId=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
+const logoModes=['ai','upload'];
 const framesFor=seconds=>Math.round(seconds*mvFps);
 const seconds=frames=>(frames/mvFps).toFixed(3);
 
@@ -31,6 +35,8 @@ function buttons(){
  const locked=studioBusy||pending;
  $('productionMode').disabled=locked;
  $('mvMovement').disabled=locked;
+ $('mvTitlePanel').disabled=locked;
+ logoControls();
  for(const id of ['mvMixVoice','mvMixDb','mvMixApply','mvSong','mvVideos','mvGraphics','mvScore','mvStill','mvGenerate','mvVocalGuide'])$(id).disabled=locked;
  $('mvAdd').disabled=locked||!assets.length||cuts.length>=120;
  $('mvRender').disabled=locked||(!short&&!song)||!cuts.length;
@@ -40,7 +46,7 @@ function buttons(){
 }
 
 function titleHint(frames){
- const mode=$('mvTitlePlacement').value;
+ const mode=$('mvTitleStyle').value==='none'?'none':$('mvTitlePlacement').value;
  const hint=$('mvTitleHint');
  if(mode==='none'){
   hint.textContent='カットごとに指定した題字と透過ロゴはそのまま表示します。';
@@ -50,9 +56,197 @@ function titleHint(frames){
  try{cues=mvTitleCues(mode,frames)}catch(error){hint.textContent=error.message;return}
  const times=cues.map(c=>seconds(c.start)+'〜'+seconds(c.end)+'秒').join(' ／ ');
  hint.textContent=(times||'曲の冒頭・末尾に最長3秒ずつ表示できます。')+
-  '　作品名が空欄なら表示しません。カットの題字・ロゴとの重なりにご注意ください。';
+  ($('mvTitle').value.trim()?'':'　作品名を入力してください。');
 }
-$('mvTitlePlacement').onchange=updateSchedule;
+function titleInput(){
+ return {title:$('mvTitle').value.trim(),brief:$('mvLogoBrief').value.replace(/[\r\n\t]+/g,' ').trim(),
+  style:$('mvLogoStyle').value.trim(),format:activeMode};
+}
+
+function pickedLogo(){
+ const saved=titleLogos[$('mvTitleStyle').value];
+ return saved?.title===titleInput().title&&logoId.test(saved.id)?saved:null;
+}
+
+function logoControls(){
+ const selected=$('mvTitleStyle').value;
+ const useLogo=logoModes.includes(selected);
+ $('mvTitlePlacementField').hidden=$('mvTitleEffectField').hidden=selected==='none';
+ $('mvLogoControls').hidden=!useLogo;
+ if(!useLogo)return;
+ const input=titleInput();
+ const fresh=JSON.stringify(input)===logoProposal?.input;
+ $('mvLogoImportField').hidden=selected!=='upload';
+ $('mvLogoSuggest').textContent=selected==='upload'?'外部AI用プロンプトを作る':'ローカルで提案する';
+ $('mvLogoSuggest').disabled=$('mvLogoDirect').disabled=!input.title;
+ $('mvLogoImport').disabled=!input.title;
+ $('mvLogoGenerate').hidden=selected!=='ai'||!fresh;
+ $('mvLogoConsent').hidden=!logoConsent||!input.title||(logoConsent==='generate'&&(selected!=='ai'||!fresh));
+ $('mvLogoGenerateConfirmed').textContent=logoConsent==='direct'?'OpenAIで提案する':'OpenAIで画像を生成する';
+ $('mvLogoConsentText').textContent=logoConsent==='direct'
+  ?'作品名、作品の説明、画風の指定をOpenAIに送信して、文字の造形と登場演出の提案を作ります。テキスト生成には利用料金がかかります。'
+  :'作品名、作品の説明、画風の指定、採用するデザイン案をOpenAIに送信します。画像生成には利用料金がかかります。';
+ $('mvLogoProposal').hidden=!fresh;
+ const adopted=pickedLogo();
+ const candidate=logoCandidate?.title===input.title&&logoCandidate.source===selected?logoCandidate:null;
+ const current=candidate||adopted;
+ $('mvLogoCaption').textContent=candidate?'作品名の表記と読みやすさを確認して採用してください。':'書き出しに使う題字';
+ $('mvLogoFigure').hidden=!current;
+ $('mvLogoReview').hidden=!candidate;
+ $('mvLogoClear').hidden=!adopted||!!candidate;
+ const image=$('mvLogoPreview');
+ const src=current?.preview||(current?'/mv-logo/'+current.id:null);
+ if(src!==image.getAttribute('src')){
+  logoImageReady=false;
+  if(src)image.src=src;
+  else image.removeAttribute('src');
+ }
+ $('mvLogoAdopt').disabled=!logoImageReady;
+}
+
+function resetLogoPreparation(){
+ logoCandidate=undefined;
+ logoProposal=undefined;
+ logoConsent=undefined;
+ $('mvLogoStatus').textContent='';
+ $('mvLogoError').textContent='';
+}
+
+function reviseTitle(){
+ const title=titleInput().title;
+ for(const mode of logoModes){
+  if(titleLogos[mode]&&titleLogos[mode].title!==title)delete titleLogos[mode];
+ }
+ resetLogoPreparation();
+ updateSchedule();
+}
+
+async function submitLogo(action,extra={}){
+ const input=titleInput();
+ if(!input.title)throw Error('作品名を入力してください');
+ const source=$('mvTitleStyle').value;
+ const signature=JSON.stringify(input);
+ const reply=await request('/mv-logo',JSON.stringify({action,...input,...extra}));
+ if(signature!==JSON.stringify(titleInput())||source!==$('mvTitleStyle').value)return;
+ if(action==='suggest'||action==='direct'){
+  logoProposal={input:signature,design:reply.design,effect:reply.effect};
+  const rows=[];
+  for(const [field,label] of [['lettering','文字の形'],['palette','配色'],['composition','構図'],['entrance','登場演出']]){
+   if(typeof reply.design?.[field]==='string')rows.push(node('dt',label),node('dd',reply.design[field]));
+  }
+  $('mvLogoDesign').replaceChildren(...rows);
+  $('mvLogoPrompt').value=reply.prompt??'';
+  $('mvLogoStatus').textContent=action==='direct'?'OpenAIが題字と演出を提案しました。':'題字と演出の提案を作りました。';
+ }else{
+  if(!logoId.test(reply.id))throw Error('保存された題字を確認できません');
+  const preview=typeof reply.preview==='string'&&reply.preview.startsWith('data:image/png;base64,')?reply.preview:null;
+  logoCandidate={id:reply.id,title:input.title,source,preview,effect:reply.effect};
+  $('mvLogoStatus').textContent='題字の候補を表示しました。';
+ }
+ logoControls();
+}
+
+$('mvTitle').oninput=reviseTitle;
+$('mvTitleStyle').onchange=()=>{resetLogoPreparation();updateSchedule();};
+$('mvTitlePlacement').onchange=$('mvTitleEffect').onchange=updateSchedule;
+for(const key of ['mvLogoStyle','mvLogoBrief'])$(key).oninput=()=>{
+ logoProposal=undefined;
+ logoConsent=undefined;
+ $('mvLogoStatus').textContent='';
+ updateSchedule();
+};
+$('mvLogoSuggest').onclick=()=>void perform(()=>submitLogo('suggest'),'mvLogoError');
+function openLogoConsent(action){
+ logoConsent=action;
+ logoControls();
+ $('mvLogoConsent').scrollIntoView({block:'nearest'});
+ $('mvLogoGenerateConfirmed').focus();
+}
+$('mvLogoDirect').onclick=()=>openLogoConsent('direct');
+$('mvLogoGenerate').onclick=()=>openLogoConsent('generate');
+$('mvLogoCancel').onclick=()=>{
+ const back=logoConsent==='direct'?'mvLogoDirect':'mvLogoGenerate';
+ logoConsent=undefined;
+ logoControls();
+ $(back).focus();
+};
+$('mvLogoGenerateConfirmed').onclick=()=>void perform(async()=>{
+ const action=logoConsent;
+ if(!['direct','generate'].includes(action))return;
+ if(action==='generate'&&($('mvTitleStyle').value!=='ai'||logoProposal?.input!==JSON.stringify(titleInput())))
+  throw Error('先に現在の作品名と画風で題字の提案を作ってください');
+ logoConsent=undefined;
+ logoControls();
+ $('mvLogoStatus').textContent=action==='direct'?'OpenAIが題字と登場演出を考えています…':'OpenAIで題字を生成しています…';
+ const design=action==='generate'?{design:logoProposal.design,effect:logoProposal.effect}:{};
+ try{await submitLogo(action,{...design,confirmed:true});}
+ catch(error){$('mvLogoStatus').textContent='';throw error;}
+},'mvLogoError');
+$('mvLogoImport').onchange=()=>{
+ const file=$('mvLogoImport').files[0];
+ $('mvLogoImport').value='';
+ if(!file)return;
+ void perform(async()=>{
+  if(!/\.png$/i.test(file.name)||file.size>8*1024*1024)
+   throw Error('8 MiB以内の透過PNGを選んでください');
+  const base64=await new Promise((resolve,reject)=>{
+   const reader=new FileReader();
+   reader.onerror=()=>reject(Error('題字PNGを読み込めません'));
+   reader.onload=()=>resolve(String(reader.result).split(',')[1]);
+   reader.readAsDataURL(file);
+  });
+  await submitLogo('import',{base64,confirmed:true});
+ },'mvLogoError');
+};
+$('mvLogoCopy').onclick=async()=>{
+ try{
+  await navigator.clipboard.writeText($('mvLogoPrompt').value);
+  $('mvLogoStatus').textContent='外部AI用プロンプトをコピーしました。';
+ }catch{
+  $('mvLogoPrompt').select();
+  $('mvLogoStatus').textContent='選択したプロンプトをコピーしてください。';
+ }
+};
+$('mvLogoPreview').addEventListener('load',()=>{logoImageReady=true;logoControls();});
+$('mvLogoPreview').addEventListener('error',()=>{
+ if(!$('mvLogoPreview').getAttribute('src'))return;
+ logoImageReady=false;
+ logoControls();
+ $('mvLogoError').textContent='題字画像を表示できません。PNGを確認してください。';
+});
+$('mvLogoAdopt').onclick=()=>{
+ if(!logoCandidate||!logoImageReady)return;
+ const {id,title,source,effect}=logoCandidate;
+ titleLogos[source]={id,title};
+ logoCandidate=undefined;
+ if(source==='ai'&&['assemble','fade','none'].includes(effect))$('mvTitleEffect').value=effect;
+ $('mvLogoStatus').textContent='この題字を書き出しに使います。';
+ updateSchedule();
+};
+$('mvLogoDiscard').onclick=()=>{
+ logoCandidate=undefined;
+ $('mvLogoStatus').textContent='';
+ $('mvLogoError').textContent='';
+ logoControls();
+};
+$('mvLogoClear').onclick=()=>{
+ delete titleLogos[$('mvTitleStyle').value];
+ $('mvLogoStatus').textContent='';
+ $('mvLogoError').textContent='';
+ updateSchedule();
+};
+
+function titleExport(){
+ const title=titleInput().title;
+ const selected=$('mvTitleStyle').value;
+ const logo=pickedLogo();
+ if(logoModes.includes(selected)&&!title)throw Error('作品名・題字で作品名を入力してください');
+ if(logoModes.includes(selected)&&!logo)
+  throw Error('作品名・題字でプレビューを確認し、書き出しに使う題字を選んでください');
+ const titleStyle=title?selected:'none';
+ return {title,titleStyle,titlePlacement:titleStyle==='none'?'none':$('mvTitlePlacement').value,
+  titleEffect:titleStyle==='none'?'none':$('mvTitleEffect').value,...(logo?{titleLogo:logo.id}:{})};
+}
 
 function updateSchedule(){
  $('mvAuthor').disabled=!$('mvShowAuthor').checked;
@@ -1022,12 +1216,12 @@ async function load(file,kind){
  return {id,name:file.name,duration};
 }
 
-async function perform(operation){
+async function perform(operation,errorField='mvError'){
  if(pending||studioBusy)return;
  pending=true;
- $('mvError').textContent='';
+ $(errorField).textContent='';
  buttons();
- try{await operation()}catch(error){$('mvError').textContent=error.message}
+ try{await operation()}catch(error){$(errorField).textContent=error.message}
  finally{pending=false;buttons()}
 }
 
@@ -1118,8 +1312,7 @@ $('mvRender').onclick=()=>void perform(async()=>{
   captionRaised:true,
   showAuthor:$('mvShowAuthor').checked,author:$('mvAuthor').value,
   showWatermark:$('mvShowEnding').checked,watermark:$('mvEnding').value,
-  title:$('mvTitle').value,
-  titlePlacement:$('mvTitle').value.trim()?$('mvTitlePlacement').value:'none',
+  ...titleExport(),
   song:song?.id??null,
   cuts:cuts.map(({asset,from,to,length,layout,layers,title,graphic,reviewNote,focus})=>({asset:asset.id,from,to,frames:framesFor(length),
    label:asset.name,layout,layers,title,graphic,reviewNote,focus})),
@@ -1233,7 +1426,7 @@ function saveWorkspace(){
  if(!defaultFields)return;
  const fields=Object.fromEntries(editingFields.map(id=>[id,$(id).value]));
  const checked=Object.fromEntries(editingChecks.map(id=>[id,$(id).checked]));
- const snapshot={assets,graphics,cuts,song,fields,checked,filmingVocal,appliedCamera,filmingPlan,filmingIdeas};
+ const snapshot={assets,graphics,cuts,song,fields,checked,filmingVocal,appliedCamera,filmingPlan,filmingIdeas,titleLogos};
  projects.set(activeMode,snapshot);
  try{sessionStorage.setItem('studio.media.'+activeMode,JSON.stringify(snapshot));}catch{}
 }
@@ -1250,7 +1443,17 @@ function restoreWorkspace(mode){
  $('mvMixDb').value=song?.duckDb??8;
  filmingVocal=previous?.filmingVocal;
  appliedCamera=previous?.appliedCamera??'';
- for(const id of editingFields)$(id).value=previous?.fields?.[id]??(mode==='short'&&id==='mvTitlePlacement'?'none':defaultFields[id]);
+ for(const id of editingFields)$(id).value=previous?.fields?.[id]??defaultFields[id];
+ const priorPlacement=previous?.fields?.mvTitlePlacement;
+ if(priorPlacement==='none')$('mvTitlePlacement').value='opening';
+ if(!previous?.fields?.mvTitleStyle&&(priorPlacement==='none'||mode==='short'&&!priorPlacement))
+  $('mvTitleStyle').value='none';
+ titleLogos={};
+ for(const style of logoModes){
+  const saved=previous?.titleLogos?.[style];
+  if(saved&&logoId.test(saved.id)&&saved.title===titleInput().title)titleLogos[style]={id:saved.id,title:saved.title};
+ }
+ resetLogoPreparation();
  syncCameraControls();
  for(const id of editingChecks)$(id).checked=previous?.checked?.[id]===true;
  filmingPlan=undefined;
@@ -1289,7 +1492,7 @@ document.addEventListener('studio-production-mode',({detail})=>{
  $('mvRender').textContent=short?'縦型ショートを書き出す':'OP／MVを書き出す';
  draw();
 });
-for(const id of ['shortSeconds','shortSongStart','shortResolution','mvTitle','mvLyrics','mvCaptionMode','mvAuthor','mvEnding',...editingChecks]) $(id).oninput=updateSchedule;
+for(const id of ['shortSeconds','shortSongStart','shortResolution','mvLyrics','mvCaptionMode','mvAuthor','mvEnding',...editingChecks]) $(id).oninput=updateSchedule;
 $('shortApply').onclick=()=>{
  const input=$('shortSeconds');
  const songSpan=song?Math.max(0,song.duration-($('shortSongStart').valueAsNumber||0)):null;
