@@ -195,3 +195,14 @@ test('short editor timing advice is shared through the production MCP',async()=>
   await assert.rejects(invoke(app,'studio_render',{confirmed:true}),/専用画面/);
  }finally{app.close()}
 });
+
+test('MV speech requires a line and accepts only known sync modes before launching H3',async t=>{
+ const app=await start();t.after(()=>app.close());
+ await invoke(app,'studio_production_mode',{value:'mv',confirmed:true});
+ const initial=structuredClone((await app.op("status")).task);
+ const clip=singing=>invoke(app,'studio_mv_clip',{...board,motion:'move',seconds:2,confirmed:true,singing});
+ await assert.rejects(clip({delivery:'speech',lyrics:'  '}),/台詞/);
+ await assert.rejects(clip({delivery:'wrong'}),/口の動き/);
+ for(const delivery of ['singing',undefined,'speech'])await assert.rejects(clip({delivery,lyrics:'はい'}),/歌手/);
+ assert.deepEqual((await app.op('status')).task,initial);
+});

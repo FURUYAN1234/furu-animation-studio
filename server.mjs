@@ -337,6 +337,8 @@ export async function start(api=local(),{stdio=false,port=studioPort()}={}){
       const vertical=p.format==='short';
       const singing=p.singing;
       if(singing!=null){
+       if(singing.delivery!==undefined&&!['singing','speech'].includes(singing.delivery))throw Error('口の動きは歌唱または台詞を選んでください');
+       if(singing.delivery==='speech'&&(typeof singing.lyrics!=='string'||!singing.lyrics.trim()))throw Error('口パクに使う台詞を入力してください');
        if(!mediaId.test(singing.song)||!Number.isInteger(singing.start)||singing.start<0||singing.start>3600*24||
           typeof singing.singer!=='string'||!singing.singer.trim()||singing.singer.length>280||
           (singing.guide!=null&&!mediaId.test(singing.guide))||!Number.isInteger(singing.offset??0)||Math.abs(singing.offset??0)>480000||

@@ -71,11 +71,11 @@ const tools=[
  ['studio_mv_import','Import authorized GLB, audio, video or transparent graphics bytes (standard base64, maximum 20 MiB) to get a Studio asset id. No generation.',sceneSchema({
   kind:{enum:['audio','video','graphic','glb']},base64:{type:'string',maxLength:27962028},confirmed:confirmation,
  },['kind','base64','confirmed'])],
- ['studio_mv_clip','Submit an authorized H3 shot using a still and a 1–8 second duration. For singing, use a registered song and its source start at 24 fps. Returns a job id. Poll studio_status.',sceneSchema({
+ ['studio_mv_clip','Submit an authorized H3 shot using a still and a 1–8 second duration. For vocal sync, use a registered audio track and source start at 24 fps. For speech set singing.delivery to speech, singer to the speaker, lyrics to the line and guide to the aligned isolated voice track. Returns a job id. Poll studio_status.',sceneSchema({
   width:{type:'integer',minimum:40},height:{type:'integer',minimum:40},
   image:{type:'string',maxLength:16777216},seconds:{type:'number',minimum:1,maximum:8},
   motion:{type:'string',maxLength:1200},confirmed:confirmation,
-  singing:sceneSchema({song:identity,singer:{type:'string',maxLength:280},
+  singing:sceneSchema({delivery:{enum:['singing','speech']},song:identity,singer:{type:'string',maxLength:280},
    start:{type:'integer',minimum:0},guide:identity,offset:{type:'integer'},lyrics:{type:'string',maxLength:280}},
    ['song','singer','start']),
  },['width','height','image','seconds','motion','confirmed'])],

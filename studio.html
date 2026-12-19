@@ -111,14 +111,15 @@
         <label>尺（秒）<input id="mvNewSeconds" type="number" min="1" max="8" step="any" value="4"></label>
       </div>
       <label>動かす内容<textarea id="mvMotion" rows="2" maxlength="1200" placeholder="どの人物や物が、どこからどこへ動くか"></textarea></label>
-      <details id="mvSinging"><summary>このカットで歌わせる</summary>
+      <details id="mvSinging"><summary>声に合わせて口を動かす（歌唱・台詞）</summary>
         <div class="fields">
-          <label>歌う人<input id="mvSinger" maxlength="280" placeholder="この原画で歌う人物の名前・特徴"></label>
+          <label>声の種類<select id="mvDelivery"><option value="singing">歌唱</option><option value="speech">台詞</option></select></label>
+          <label>声を出す人物<input id="mvSinger" maxlength="280" placeholder="この原画で声を出す人物の名前・特徴"></label>
           <label>元曲の開始時刻（秒）<input id="mvSingStart" type="number" min="0" step="any"></label>
-          <label>同じ時刻にそろえた歌声トラック（任意）<input id="mvVocalGuide" type="file" accept="audio/*,.wav,.mp3,.m4a,.flac"></label>
+          <label>同じ時刻にそろえた声のトラック（任意）<input id="mvVocalGuide" type="file" accept="audio/*,.wav,.mp3,.m4a,.flac"></label>
         </div>
-        <label>歌詞の一節（任意）<input id="mvSingLine" maxlength="280"></label>
-        <p>歌う人と開始時刻を入れた時だけ、原画を音声に合わせて動かします。歌声トラックが空欄の場合は元曲を使います。</p>
+        <label>台詞（歌唱なら歌詞の一節・任意）<input id="mvSingLine" maxlength="280"></label>
+        <p>台詞は人物・開始時刻・発話文を指定します。BGMの入っていない声を同じ位置にそろえると、口の動きを声だけに合わせられます。声のトラックを省略すると基準の曲を使います。</p>
       </details>
       <details id="mvShotDirection">
         <summary>撮影案とカットの設定</summary>

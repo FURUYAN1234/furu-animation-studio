@@ -277,7 +277,7 @@ def make_clip(settings, folder):
         samples=audio(guide)
         if len(samples)<frames*8000/FPS-8 or np.max(np.abs(samples))<.001:
             raise ValueError('歌唱ガイドが無音か、指定した範囲に足りません。')
-        shot.update(singing=True, subject=sync['singer'],line=sync.get('lyrics',''),
+        shot.update(singing=sync.get('delivery')!='speech', subject=sync['singer'],line=sync.get('lyrics',''),
                     audio=hashlib.sha256(guide.read_bytes()).hexdigest())
     report(stage='OP／MV • H3でカットを生成')
     move = render(*driven(shot,guide,frames,0))

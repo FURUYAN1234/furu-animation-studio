@@ -124,7 +124,7 @@ const readMotion=()=>Object.fromEntries(Object.entries(motionInputs).map(([key,i
 const studyFields={performance:'mvPerformance',lens:'mvLens',finish:'mvFinish',motif:'mvMotif'};
 const filmingFields=[...Object.values(studyFields),...Object.values(motionInputs),'mvDirectionSeconds','mvDirectionBpm','mvDirectionFirstBeat','mvDirectionBrief','mvDirectionKeep','mvDirectionImageNotes',
  'mvManualLabel',...Object.values(manualNotes),
- 'mvMotion','mvNewSeconds','mvSinger','mvSingStart','mvSingLine',...Object.values(manualFields)];
+ 'mvMotion','mvNewSeconds','mvDelivery','mvSinger','mvSingStart','mvSingLine',...Object.values(manualFields)];
 editingFields.push(...filmingFields);
 editingChecks.push('mvManualVocal','mvInsert');
 for(const id of [...filmingFields,'mvManualVocal','mvInsert'])$(id).addEventListener('input',saveWorkspace);
@@ -141,7 +141,7 @@ function readFilmingSettings(vocal){
 }
 
 function applyCameraPrompt(vocal){
- const prompt=cameraPrompt(readFilmingSettings(vocal));
+ const prompt=cameraPrompt(readFilmingSettings(vocal&&$('mvDelivery').value!=='speech'));
  let current=$('mvMotion').value.trim();
  if(current.includes(prompt))return;
  if(appliedCamera&&current.endsWith(appliedCamera))current=current.slice(0,-appliedCamera.length).trim();
@@ -303,7 +303,7 @@ function applySelectedShot(){
  for(const [key,id] of Object.entries(manualNotes))$(id).value=shot.notes?.[key]??'';
  $('mvManualLabel').value=shot.label;
  $('mvNewSeconds').value=shot.frames/mvFps;
- if(song&&shot.settings.vocal){
+ if(song&&(shot.settings.vocal||$('mvDelivery').value==='speech')){
   const offset=short?framesFor($('shortSongStart').valueAsNumber||0):0;
   $('mvSingStart').value=seconds(offset+shot.startFrame);
  }
@@ -374,7 +374,7 @@ $('mvManualToH3').onclick=()=>void perform(async()=>{
  filmingVocal=vocal;
  saveWorkspace();
 });
-for(const id of ['mvSinger','mvSingStart','mvVocalGuide']){
+for(const id of ['mvDelivery','mvSinger','mvSingStart','mvVocalGuide','mvSingLine']){
  $(id).addEventListener('change',()=>{
   filmingVocal=undefined;
   $('mvManualVocal').checked=Boolean($('mvSinger').value.trim());
@@ -511,7 +511,7 @@ function draw(){
   }
   if(cut.asset.singing){
    const sync=cut.asset.singing;
-   row.append(node('p','歌唱カット　元曲 '+seconds(sync.start)+'秒から。元の速さで使用します。'));
+   row.append(node('p',(sync.delivery==='speech'?'台詞':'歌唱')+'カット　元曲 '+seconds(sync.start)+'秒から。元の速さで使用します。'));
   }
   if(short){
    const label=node('label','縦型の切り抜き位置（左 ← → 右）');
@@ -1059,10 +1059,13 @@ $('mvGenerate').onclick=()=>void perform(async()=>{
  const start=$('mvSingStart').valueAsNumber;
  const guideFile=$('mvVocalGuide').files[0];
  let singing;
- if(filmingVocal??Boolean(singer||Number.isFinite(start)||guideFile)){
-  if(!singer||!song||!Number.isFinite(start)||start<0)throw Error('基準の曲、歌手、元曲の歌い出しの時刻を指定してください。');
+ const delivery=$('mvDelivery').value;
+ if(delivery==='speech'||(filmingVocal??Boolean(singer||Number.isFinite(start)||guideFile))){
+  if(delivery==='speech'&&motion.includes('歌う人物を一人に保ち、口元を見せる。'))throw Error('台詞に合わせるには「動かす内容」から歌唱の指示を外してください');
+  if(delivery==='speech'&&!$('mvSingLine').value.trim())throw Error('口パクに使う台詞を入力してください');
+  if(!singer||!song||!Number.isFinite(start)||start<0)throw Error('基準の曲、声を出す人物、カット開始時刻を指定してください。');
   const guide=guideFile?(await load(guideFile,'audio')).id:null;
-  singing={song:song.id,singer,start:framesFor(start),guide,lyrics:$('mvSingLine').value.trim()};
+  singing={delivery,song:song.id,singer,start:framesFor(start),guide,lyrics:$('mvSingLine').value.trim()};
  }
  const job=await request('/mv-clip',JSON.stringify({...await readImage(file),seconds:length,motion,format:short?'short':'mv',singing}));
  currentJob=job.id;currentJobMode=activeMode;
@@ -1175,7 +1178,7 @@ $('shortApply').onclick=()=>{
  const songSpan=song?Math.max(0,song.duration-($('shortSongStart').valueAsNumber||0)):null;
  const pick=recommendShort(cuts.map(c=>c.to-c.from),songSpan);
  if(cuts.some(c=>c.asset.singing)){
-  $('mvError').textContent='歌唱カットの尺は固定です。他のカットを手動で調整してください。';
+  $('mvError').textContent='音声同期カットの尺は固定です。他のカットを手動で調整してください。';
   return;
  }
  const frames=Number.isFinite(input.valueAsNumber)?framesFor(input.valueAsNumber):pick?.frames;

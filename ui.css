@@ -175,3 +175,7 @@
 #mvShotPreview{white-space:pre-wrap;overflow-wrap:anywhere;background:#f0f5ed}
 #mvShotPreview>div+div{margin-top:5px}
 @media(max-width:600px){#mvStudy .fields{grid-template-columns:minmax(0,1fr)}}
+
+#mvSinging>.fields{grid-template-columns:repeat(2,minmax(0,1fr));align-items:end}
+#mvSinging .fields label{min-width:0}
+@media(max-width:580px){#mvSinging>.fields{grid-template-columns:1fr}}
