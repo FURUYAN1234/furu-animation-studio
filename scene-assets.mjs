@@ -1,4 +1,5 @@
 import {open,readFile,stat} from 'node:fs/promises';
+import {sceneAssetId} from './scene-plan.mjs';
 
 const maximum = 96 * 1024 * 1024;
 const supported = new Set(['KHR_materials_unlit','KHR_materials_emissive_strength','KHR_texture_transform']);
@@ -10,6 +11,24 @@ function checked(condition, message){
 export async function validateSceneAsset(file,kind){
   const {size}=await stat(file);
   checked(size>8&&size<=maximum,'3D素材とマスクは96 MiB以内です');
+  if(kind==='camera'){
+    checked(size<=256*1024,'カメラ解析のJSONは256 KiB以内です');
+    let bundle;
+    try{bundle=JSON.parse(await readFile(file,'utf8'));}
+    catch{throw Error('カメラ解析のJSONを読み取れません');}
+    const {schemaVersion,sourceAssetId,fps,frameMap,scene}=bundle??{};
+    const object=value=>value&&typeof value==='object'&&!Array.isArray(value);
+    checked(object(bundle)&&Object.keys(bundle).length===5&&schemaVersion===1&&fps===24&&sceneAssetId(sourceAssetId)&&
+      object(frameMap)&&object(scene),'カメラ解析の形式と24 fpsを確認してください');
+    const frameEntries=Object.entries(frameMap);
+    checked(frameEntries.length>=2&&frameEntries.length<=40&&frameEntries.every(([key,frame],i)=>
+      /^[1-9][0-9]{0,4}$/.test(key)&&Number.isInteger(frame)&&frame>=0&&frame<=86400&&
+      (!i||frame>frameEntries[i-1][1])),'元動画と対応する順序の解析フレームを2〜40件指定してください');
+    checked(Object.keys(scene).every(key=>['image_size','extract_fps','focal_guess','scale_hint','room','surfaces',
+      'points','grids','relations','cameras'].includes(key))&&(!scene.points||Object.keys(scene.points).length<=160),
+      '対応するBlender Anythingの解析マークを指定してください');
+    return {sourceAssetId,frames:frameEntries.map(([,frame])=>frame)};
+  }
   if(kind==='mask'){
     const handle=await open(file,'r');
     try{

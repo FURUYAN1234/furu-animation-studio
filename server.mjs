@@ -1,5 +1,6 @@
 import {prepareThree,previewThree,threeFile,exportThree} from './three-job.mjs';
 import {validateSceneAsset} from './scene-assets.mjs';
+import {extendedStages} from './scene-plan.mjs';
 import {createSceneProjects} from './scene-projects.mjs';
 import {createSceneRenderer} from './scene-render.mjs';
 import {suggestSceneDirection} from './scene-direction.mjs';
@@ -39,10 +40,11 @@ const mvAssets=join(data,'mv-assets'), sceneAssets=join(data,'scene-assets');
 const sceneProjects=createSceneProjects({directory:join(data,'scene-projects'),mediaDirectory:mvAssets,sceneMediaDirectory:sceneAssets});
 const sceneRenderer=createSceneRenderer({data,projects:sceneProjects,run});
 const mediaId=/^[a-f0-9-]{36}$/;
+const optionalThreeTools=['blender','3d-world-building','cinematic-city','blender-anything','physika'];
 async function uploadMv(req,scene=false){
  const role=req.headers['x-studio-media'];
- const allowed=scene?['mask','glb']:['audio','video','graphic'];
- if(!allowed.includes(role))throw Error(scene?'人物マスクまたはGLBを指定してください':'曲または映像クリップを指定してください');
+ const allowed=scene?['mask','glb','camera']:['audio','video','graphic'];
+ if(!allowed.includes(role))throw Error(scene?'人物マスク、GLBまたはカメラ解析用JSONを指定してください':'曲または映像クリップを指定してください');
  const destination=scene?sceneAssets:mvAssets;
  await mkdir(destination,{recursive:true});
  const id=randomUUID(),temp=join(destination,id+'.part');
@@ -50,7 +52,8 @@ async function uploadMv(req,scene=false){
  let bytes=0;
  const limit=new Transform({transform(chunk,_enc,done){
   bytes+=chunk.length;
-  done(bytes>160*1024*1024?Error('素材は1ファイル160MB以内です'):null,chunk);
+  const limit=role==='camera'?256*1024:160*1024*1024;
+  done(bytes>limit?Error(role==='camera'?'カメラ解析のJSONは256 KiB以内です':'素材は1ファイル160MB以内です'):null,chunk);
  }});
  try{
   await pipeline(req,limit,createWriteStream(temp,{flags:'wx'}));
@@ -120,10 +123,10 @@ export async function start(api=local(),{stdio=false,port=studioPort()}={}){
  }
  function ready(){if(!auth().gemini||!auth().openai)throw Error('OpenAI と Gemini の両方を接続してください')}
  function idle(){if(task.busy||setup.busy)throw Error('実行中の処理が完了してからお試しください')}
- function beginSetup(group,license=false){
-  setup={busy:true,stage:'準備中',group,start:Date.now()};
+ function beginSetup(group,options={license:false}){
+  setup={busy:true,stage:'準備中',group,id:options.id,start:Date.now()};
   const prepare=group==='AutoStart'?Promise.resolve():rm(join(data,'pause'),{force:true});
-  prepare.then(()=>run(['installer.py',group],{license},x=>Object.assign(setup,x,{updated:Date.now()})))
+  prepare.then(()=>run(['installer.py',group],options,x=>Object.assign(setup,x,{updated:Date.now()})))
     .catch(e=>setup.error=e.message).finally(()=>setup.busy=false);
   return setup;
  }
@@ -255,10 +258,20 @@ export async function start(api=local(),{stdio=false,port=studioPort()}={}){
     case 'clear':idle();api.clear?.();return auth();
     case 'sample':return {...JSON.parse(await readFile(join(root,'sample.json'),'utf8')),image:'data:image/png;base64,'+(await readFile(join(root,'sample.png'))).toString('base64')};
     case 'inspect':return {...await run(['installer.py','inspect']),formframe:await formFrameStatus()};
+    case '3d-tools-status':
+      if(p?.id!==undefined&&!optionalThreeTools.includes(p.id))throw Error('検証する3Dツールを確認してください');
+      return run(['installer.py','ThreeToolsInspect'],{id:p?.id});
+    case '3d-tools-install':{
+      idle();
+      const group={install:'ThreeTools',update:'ThreeToolsUpdate',repair:'ThreeToolsRepair'}[p?.action];
+      if(typeof group!=='string'||p.confirmed!==true||p.id!==undefined&&!optionalThreeTools.includes(p.id))
+        throw Error('導入・更新・修復の対象と許可を確認してください');
+      return beginSetup(group,{id:p.id});
+    }
     case 'pause':if(setup.busy&&setup.group!=='AutoStart')await writeFile(join(data,'pause'),'');return {};
     case 'install':{
       idle();if(p.group?.includes('Flash')&&p.license!==true)throw Error('Flash利用規約の確認が必要です');if(!['Flash','FlashUpdate','StudioFlash','RequiredFlash','Visual','Studio','Runtime','Music','Start','Required','H3','ACE','Blender','AnimeSharpV2'].includes(p.group)||p.confirm!==true)throw Error('取得するモデルを確認してください');
-      return beginSetup(p.group,p.license===true)}
+      return beginSetup(p.group,{license:p.license===true})}
     case 'plan':{
      idle();ready();image(p);
      task.busy=true;
@@ -306,16 +319,16 @@ export async function start(api=local(),{stdio=false,port=studioPort()}={}){
       return result;
     }
     case 'mv-import-agent':{
-      filmMode({});
+      if(!['glb','camera'].includes(p?.kind))filmMode({});
       if(p?.confirmed!==true||typeof p.base64!=='string'||p.base64.length>27962028||
          p.base64.length%4!==0||!/^[A-Za-z0-9+/]+={0,2}$/.test(p.base64)){
         throw Error('20 MiB以内の取り込み素材をBase64で指定してください');
       }
       const bytes=Buffer.from(p.base64,'base64');
       if(bytes.length>20*1024*1024)throw Error('MCPの素材は20 MiBまでです');
-        if(p.kind==='glb'){
+        if(['glb','camera'].includes(p.kind)){
           const model=Readable.from([bytes]);
-          model.headers={'x-studio-media':'glb'};
+          model.headers={'x-studio-media':p.kind};
           return uploadMv(model,true);
         }
         const prefix=bytes.toString('ascii',0,4);
@@ -385,6 +398,19 @@ export async function start(api=local(),{stdio=false,port=studioPort()}={}){
       run(['mv_worker.py','score',id],{brief,seconds,bpm,kind,lyrics},x=>Object.assign(current,x))
         .catch(e=>current.error=e.message).finally(()=>current.busy=false);
       return task}
+    case 'background-import':{
+      idle();filmMode({});
+      if(p.confirmed!==true)throw Error('映像の取り込みを確認してください');
+      const media=await sceneRenderer.reusable(p.runId,p.cutId);
+      const id=randomUUID();
+      await mkdir(mvAssets,{recursive:true});
+      const draft=join(mvAssets,id+'.part');
+      try{
+        await copyFile(media.file,draft);
+        await rename(draft,join(mvAssets,id+'.video'));
+      }finally{await rm(draft,{force:true});}
+      return {id,duration:media.frames/24};
+    }
     case 'scene-export':
     case 'short-render':
     case 'mv-render':{
@@ -477,12 +503,29 @@ export async function start(api=local(),{stdio=false,port=studioPort()}={}){
       if(project.design.mode!==productionMode||p.revision!==project.revision)throw Error('提案する作品と版を再確認してください');
       return suggestSceneDirection(api,project,p,sceneProjects.reserveDirection);
     }
+    case 'background-create':
     case 'scene-render':{
       if(setup.busy||task.busy&&task.kind!=='scene')idle();
-      const project=await sceneProjects.status(p.id);
-      if(project.design.mode!==productionMode)throw Error('現在の制作モードで描画してください');
+      let request=p;
+      if(route==='background-create'){
+        idle();
+        if(p?.confirmed!==true||api.allowWrite===false||!extendedStages.includes(p.cut?.sceneId)||
+           typeof p.vertical!=='boolean'||typeof p.preview!=='boolean')
+          throw Error('試写する背景と描画の許可を確認してください');
+        const cutId=randomUUID();
+        const project=await sceneProjects.write({plan:{schemaVersion:1,mode:p.vertical?'short':'manga',fps:24,
+          strength:'active',budget:{seconds:1800},cuts:[{...p.cut,cutId,startFrame:0,mode:'scene3d',
+          source:{kind:'scene'},engine:'blender'}]}});
+        const {id,revision,hash}=project;
+        request={id,revision,hash,confirmed:true,resolution:p.preview?720:p.resolution??1080,...(p.preview?{cutId}:{})};
+        await sceneProjects.adopt(request);
+        idle();
+      }else{
+        const project=await sceneProjects.status(p.id);
+        if(project.design.mode!==productionMode)throw Error('現在の制作モードで描画してください');
+      }
       const point={kind:'scene',busy:true,stage:'3Dカットを準備中',start:Date.now()};
-      const run=await sceneRenderer.begin(p,{
+      const run=await sceneRenderer.begin(request,{
         onUpdate(ledger){if(task.id===ledger.id){task.stage='3Dカットの描画';task.scene=ledger}},
         onComplete(ledger){if(task.id===ledger.id){task.busy=false;task.stage=ledger.status==='complete'?'3Dカットの描画完了':'3Dカットに要確認項目があります';task.scene=ledger}},
       });
@@ -509,7 +552,20 @@ export async function start(api=local(),{stdio=false,port=studioPort()}={}){
       if(saving)throw Error('保存中です')
       idle();image(p);validate(p);
       delete p.sceneCuts;
-      if(p.sceneRunId){
+      if(p.background&&p.sceneRunId)throw Error('カットへの背景指定と本番3D描画IDは一方だけ指定してください');
+      if(p.background){
+        if(!['manga','trailer'].includes(productionMode)||p.productionMode!==productionMode)
+          throw Error('漫画または予告の制作モードと台本を合わせてください');
+        const {runId,cutId,shot}=p.background;
+        const source=await sceneRenderer.reusable(runId,cutId);
+        const target=Number.isInteger(shot)?p.shots[shot-1]:null;
+        if(!target||target.pvCard||source.vertical||source.resolution!==(p.quality==='anime1080'?1080:720)||
+           source.frames!==Math.ceil(target.seconds*24))
+          throw Error('対象のカットと3D背景の尺・画質を合わせてください');
+        p.sceneCuts=p.shots.map((_,i)=>i===shot-1?{runId:source.runId,cutId,frames:source.frames,sha256:source.sha256}:null);
+        if(p.sceneCuts.some((cut,i)=>!cut&&!p.shots[i].pvCard))ready();
+        else if(p.shots.some(item=>item.line.trim())&&!api.hasKey('gemini'))throw Error('台詞の音声生成にGeminiを接続してください');
+      }else if(p.sceneRunId){
         if(!['manga','trailer'].includes(productionMode)||p.productionMode!==productionMode)
           throw Error('漫画または予告の制作モードと台本を合わせてください');
         const linked=await sceneRenderer.exportSource(p.sceneRunId,productionMode);
@@ -523,6 +579,7 @@ export async function start(api=local(),{stdio=false,port=studioPort()}={}){
         else if(p.shots.some(shot=>shot.line.trim())&&!api.hasKey('gemini'))
           throw Error('台詞の音声生成にGeminiを接続してください');
       }else ready();
+      idle();
       p.checks=normalizeChecks(p.checks)
       if(p.repair!==undefined&&typeof p.repair!=='boolean')throw Error('自動修正の指定を確認してください')
       if(p.shots.some(s=>s.line.trim()&&s.voiceGroup==='unknown'))throw Error('声の区分を選択してください');
@@ -572,7 +629,7 @@ export async function start(api=local(),{stdio=false,port=studioPort()}={}){
        'Content-Disposition':'attachment; filename="'+name+'"','Content-Length':content.length});
      return res.end(content);
     }
-    const types={'/LICENSE-ACE-Music.txt':['LICENSE-ACE-Music.txt','text/plain; charset=utf-8'],'/':['studio.html','text/html; charset=utf-8'],'/ui.css':['ui.css','text/css'],'/ui.js':['ui.js','text/javascript'],'/mv-ui.js':['mv-ui.js','text/javascript'],'/mv-plan.mjs':['mv-plan.mjs','text/javascript'],'/manual.pdf':['manual.pdf','application/pdf']};
+    const types={'/LICENSE-ACE-Music.txt':['LICENSE-ACE-Music.txt','text/plain; charset=utf-8'],'/':['studio.html','text/html; charset=utf-8'],'/ui.css':['ui.css','text/css'],'/ui.js':['ui.js','text/javascript'],'/mv-ui.js':['mv-ui.js','text/javascript'],'/mv-plan.mjs':['mv-plan.mjs','text/javascript'],'/background-ui.js':['background-ui.js','text/javascript'],'/manual.pdf':['manual.pdf','application/pdf']};
     const model=/^\/three-model\/([a-zA-Z0-9-]+)$/.exec(route);
     if(req.method==='GET'&&model){
      const stage=model[1],path=await threeFile(stage.length===36?{stage:'glb',assetId:stage}:{stage},data,run);

@@ -21,7 +21,9 @@ def build(tag):
                      'scene-plan.mjs','scene-projects.mjs','scene-assets.mjs','scene-direction.mjs','scene-render.mjs',
                      'scene_geometry.py','scene_worker.py','scene_matte.py','blender_scene.py','formframe-setup.mjs','scene-tools.json','mv-direction.mjs','mv-concepts.mjs',
                      'assets/formframe-probe.glb','assets/three-view.mjs','assets/LICENSE-three.txt',
-                     'prompt-kit.mjs','prompt_kit.py','three-job.mjs','three-plan.mjs','three-ui.js','three-view.js','three_stage.py','three_audit.py'):
+                     'prompt-kit.mjs','prompt_kit.py','three-job.mjs','three-plan.mjs','three-ui.js','three-view.js','three_stage.py','three_audit.py',
+                     'three_tools.py','three_tools_lock.py','background-ui.js',
+                     'blender_city.py','city_camera.py','blender_physics.py','scene_camera.py'):
         if not files.get(required):raise ValueError('Missing '+required)
     files['SHA256SUMS.json']=(json.dumps({k:digest(v) for k,v in files.items()},sort_keys=True,indent=2)+'\n').encode()
     dest=out/f'FURU-Animation-Studio-v{version}.zip'

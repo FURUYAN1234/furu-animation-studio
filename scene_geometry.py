@@ -140,10 +140,13 @@ def stage_glb(path, name, *, foreground="together"):
                      struct.pack("<I4s", len(payload), b"BIN\x00") + payload)
 
 
-def matched_camera(frames, points, ratio):
+def matched_camera(frames, points, ratio, anchor=None):
     """Interpolate source-video measurements as one camera in the stage's Y-up space."""
     segment=0
-    pivot=(0,1.55,0)
+    base=(0,1.55,0)
+    if anchor is not None:
+        from city_camera import y_up
+        base=tuple(a+b for a,b in zip(base,y_up(anchor)))
     result=[]
     for frame in range(frames):
         while segment+1<len(points)-1 and frame>points[segment+1]["frame"]:
@@ -152,6 +155,11 @@ def matched_camera(frames, points, ratio):
         phase=(frame-left["frame"])/(right["frame"]-left["frame"])
         def numeric(key):
             return left[key]+phase*(right[key]-left[key])
+        pivot=base
+        if "offset" in left or "offset" in right:
+            from city_camera import y_up
+            vector=tuple(a+phase*(b-a) for a,b in zip(left.get("offset",(0,0,0)),right.get("offset",(0,0,0))))
+            pivot=tuple(a+b for a,b in zip(base,y_up(vector)))
         yaw,pitch=math.radians(numeric("yaw")),math.radians(numeric("pitch"))
         radius,fov=numeric("radius"),numeric("fov")
         cy,sy,cp,sp=math.cos(yaw),math.sin(yaw),math.cos(pitch),math.sin(pitch)
@@ -165,9 +173,9 @@ def matched_camera(frames, points, ratio):
     return result
 
 
-def camera_frames(frames, move, travel, fov, *, vertical=False, track=None, ratio=16/9):
+def camera_frames(frames, move, travel, fov, *, vertical=False, track=None, ratio=16/9, anchor=None):
     if move=="match":
-        return matched_camera(frames,track,ratio)
+        return matched_camera(frames,track,ratio,anchor)
     base_eye = (0, 1.9, 7.1 if vertical else 6.3)
     base_aim = (0, 1.3, -6)
     track = []
@@ -188,13 +196,27 @@ def camera_frames(frames, move, travel, fov, *, vertical=False, track=None, rati
     return track
 
 
-def write_scene(directory, *, stage, frames, width, height, move, travel, fov, foreground, renderer, track=None):
+def write_scene(directory, *, stage, frames, width, height, move, travel, fov, foreground, renderer,
+                track=None, solved=None, city=None, environment=None, physika=None, preview=False, anchor=None):
     directory.mkdir(parents=True, exist_ok=True)
-    stage_glb(directory/"stage.glb", stage, foreground=foreground)
-    camera = camera_frames(frames, move, travel, fov, vertical=height > width, track=track,ratio=width/height)
-    request = {"stage": "stage.glb", "camera": camera, "fps": FPS, "frames": frames,
+    modern = stage in {"ruinedCity","customGlb"}
+    if not modern:
+        stage_glb(directory/"stage.glb", stage, foreground=foreground)
+    if solved is not None:
+        camera=solved
+    elif stage=="ruinedCity" and move!="match":
+        from city_camera import city_camera
+        camera=city_camera(frames,move,travel,fov)
+    else:
+        camera=camera_frames(frames,move,travel,fov,vertical=height>width,track=track,ratio=width/height,anchor=anchor)
+    request = {"stage":stage if modern else "stage.glb", "camera": camera, "fps": FPS, "frames": frames,
                "width": width, "height": height, "transparent": foreground == "only"}
-    (directory/"blender.json").write_text(json.dumps(request), encoding="utf-8")
+    if modern:
+        request.update(city=city, environment=environment, foreground=foreground, physika=physika,
+                       preview=preview, solved=solved is not None)
+    (directory/"blender.json").write_text(json.dumps(request,allow_nan=False), encoding="utf-8")
+    if modern:
+        return
     keys = [{"frame": row["frame"], "pos": row["eye"], "target": row["target"],
              "fov_deg": row["verticalFovDeg"]} for row in camera]
     formframe = {"op": "shot", "model": "stage.glb", "format": "png_seq", "output": "formframe",

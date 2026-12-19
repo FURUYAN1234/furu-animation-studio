@@ -1010,11 +1010,35 @@ function updateDownloadHint(){
 }
 $('outMP4').onchange=$('outPNG').onchange=updateDownloadHint
 updateDownloadHint()
+let storyBackground;
+function syncStoryBackground(){
+ const number=storyBackground?cuts.indexOf(storyBackground.target)+1:0;
+ if(!number)storyBackground=null;
+ $('storyBackgroundStatus').hidden=$('storyBackgroundClear').hidden=!number;
+ if(number)$('storyBackgroundStatus').textContent='カット '+number+' の映像を描画済み3D背景に差し替えます';
+}
+$('storyBackgroundClear').onclick=()=>{storyBackground=null;syncStoryBackground()};
+document.addEventListener('studio-background-shot',({detail})=>{
+ const target=cuts[idx];
+ if(!target||target.pvCard)return say('漫画または予告の台本で背景に置き換えるカットを選択してください');
+ if(detail.vertical||Math.ceil(target.seconds*24)!==detail.frames||
+    detail.resolution!==($('quality').value==='anime1080'?1080:720))
+   return say('選んだカットと同じ長さ・画質の横型背景を描画してください');
+ if(!confirm('カット '+(idx+1)+' の映像を3D背景に差し替えますか？ 音声と字幕は台本に従います。'))return;
+ storyBackground={detail,target};
+ $('storySceneRun').value='';
+ syncStoryBackground();
+ $('storyBackgroundStatus').scrollIntoView({block:'center'});
+});
 async function request(single,auto=false){
+ syncStoryBackground();
  const sceneRunId=single||auto?'':$('storySceneRun').value.trim();
+ const background=!single&&!auto&&storyBackground?
+  {runId:storyBackground.detail.runId,cutId:storyBackground.detail.cutId,shot:cuts.indexOf(storyBackground.target)+1}:null;
+ if(sceneRunId&&background)return say('描画IDかカットへの背景指定の一方を選んでください');
  if(!img.naturalWidth||loading||planning)return say('原稿の読み込みを確認してください');
  if(state.generationAllowed===false)return say('現在の接続では生成が許可されていません。');
- if(!connected()&&!sceneRunId)return settings();
+ if(!connected()&&!sceneRunId&&!background)return settings();
  if(!auto&&$('finishFields').querySelector(':invalid')){$('fine').open=true;q('#finishFields :invalid').reportValidity();return}
  if(!auto&&$('editor').disabled)return say('シナリオを確認してください');
  if(!auto&&$('showTitle').checked&&$('three').checked&&!$('title').value.trim())return say('立体タイトルを入力してください');
@@ -1028,7 +1052,7 @@ async function request(single,auto=false){
  if(single){p.shots=[cuts[idx]];p.thumbnailCut=1}
  if(!auto&&p.shots.some(s=>s.line&&s.voiceGroup==='unknown'))return say('声の区分を選択してください');
  if(!auto&&!single&&!previewDraft&&pages.some((_,i)=>!cuts.some(s=>scenePage(s)===i))&&!confirm('カットがないページがあります。対象外として続けますか？'))return;
- if(!auto&&(sceneRunId||single||!automaticReady||$('method').value!=='auto')&&p.shots.length&&!confirm([single?'選択カットを生成':'シナリオを確認して生成開始',p.showTitle?p.title:'題名なし',p.showAuthor?p.author:'作者表示なし',p.showWatermark?p.watermark:'透かしなし',...(sceneRunId?['使う3D描画 '+sceneRunId]:[]),...p.shots.map((s,i)=>(i+1)+'　'+s.actor+'　'+(s.line||s.screenText||'無言')),'使用するAPIに原稿・指示・台詞を送信します。生成を開始しますか？'].join('\n')))return;
+ if(!auto&&(sceneRunId||background||single||!automaticReady||$('method').value!=='auto')&&p.shots.length&&!confirm([single?'選択カットを生成':'シナリオを確認して生成開始',p.showTitle?p.title:'題名なし',p.showAuthor?p.author:'作者表示なし',p.showWatermark?p.watermark:'透かしなし',...(sceneRunId?['使う3D描画 '+sceneRunId]:[]),...(background?['カット '+background.shot+' の映像を背景に差し替え']:[]),...p.shots.map((s,i)=>(i+1)+'　'+s.actor+'　'+(s.line||s.screenText||'無言')),'使用するAPIに原稿・指示・台詞を送信します。生成を開始しますか？'].join('\n')))return;
  if(!auto&&!p.shots.length)return say('先にカットを作成してください');
  if(auto){
   if(cuts.length&&!confirm('解析結果で現在のカットを置き換えますか？'))return;
@@ -1056,7 +1080,7 @@ async function request(single,auto=false){
  }else{
   if(submitting||state.task.busy||state.setup.busy)return
   submitting=true;showOperation();$('make').disabled=$('try').disabled=true
-  try{await api('render',{...withRefs(p),...(sceneRunId?{sceneRunId}:{}),...kitOptions(),downloads:single?[]:outputSelection()});await poll();$('result').scrollIntoView({behavior:'smooth'})}
+  try{await api('render',{...withRefs(p),...(sceneRunId?{sceneRunId}:{}),...(background?{background}:{}),...kitOptions(),downloads:single?[]:outputSelection()});await poll();$('result').scrollIntoView({behavior:'smooth'})}
   finally{submitting=false;showOperation()}
  }
 }
@@ -1072,9 +1096,96 @@ async function installGroup(group){
  await poll();
  if(dialog.open)$('meter').scrollIntoView({block:'center'})
 }
+function display3dTools(info){
+ const box=$('threeTools');
+ box.replaceChildren();
+ const heading=document.createElement('h3');
+ heading.textContent='3D制作ツール（任意）';
+ const status=document.createElement('p');
+ status.setAttribute('role','status');
+ status.textContent=info?.supported?'Blenderと拡張ツールの導入状況':'この環境では3D制作ツールを管理できません';
+ box.append(heading,status);
+ if(!info?.supported)return;
+ const rows=[info.blender,...(info.sources??[])].filter(Boolean);
+ const busy=state.setup.busy||state.task.busy;
+ const targets=rows.filter(tool=>tool.available!==false);
+ const showSize=items=>{
+  const bytes=items.reduce((sum,tool)=>sum+(Number.isFinite(tool.size)?tool.size:0),0);
+  const unknown=items.some(tool=>!Number.isFinite(tool.size));
+  return (bytes?fmt(bytes):'')+(unknown?(bytes?' ＋ サイズ未取得の項目':'サイズ未取得'):'');
+ };
+ function actions(container,items,target){
+  for(const [action,label] of [['install','導入'],['update','更新'],['repair','修復']]){
+   const button=document.createElement('button');
+   button.type='button';
+   button.textContent=target?label:'利用可能なツールを一括'+label;
+   button.dataset.blocked=String(!items.length||action==='install'&&items.every(tool=>tool.ready));
+   button.disabled=busy||button.dataset.blocked==='true';
+   button.onclick=async()=>{
+    const names=items.map(tool=>tool.name||tool.id).join('、');
+    const estimate=showSize(items);
+    if(!confirm(names+' を'+label+'します。'+(estimate?' 配布ファイル '+estimate+'。':'')+' 保存先 '+(info.root??'Studio専用領域')+'。続けますか？'))return;
+    button.disabled=true;
+    try{
+      await api('3d-tools-install',{action,id:target?.id,confirmed:true});
+      refresh=true;
+      await poll();
+      $('meter').scrollIntoView({block:'nearest'});
+    }catch(error){say(error.message);button.disabled=false;}
+   };
+   container.append(button);
+  }
+ }
+ function checkButton(tool){
+  const inspect=document.createElement('button');
+  inspect.type='button';
+  inspect.textContent=tool?'検証':'すべての導入状況を確認';
+  inspect.setAttribute('aria-label',tool?tool.name+'の導入を検証':inspect.textContent);
+  inspect.dataset.blocked=String(tool?.available===false);
+  inspect.disabled=busy||tool?.available===false;
+  inspect.onclick=async()=>{
+   inspect.disabled=true;
+   status.textContent=(tool?.name??'3Dツール')+'の導入ファイルを確認しています…';
+   try{display3dTools(await api('3d-tools-status',{id:tool?.id}));}
+   catch(error){status.textContent=error.message;inspect.disabled=false;}
+  };
+  return inspect;
+ }
+ const group=document.createElement('div');
+ group.className='row';
+ group.append(checkButton());
+ actions(group,targets);
+ box.append(group);
+ const list=document.createElement('ul');
+ list.className='three-tool-list';
+ for(const tool of rows){
+  const row=document.createElement('li');
+  const title=document.createElement('b');
+  title.textContent=tool.name||tool.id;
+  const detail=document.createElement('p');
+  const states={installed:'導入済み',ready:'導入済み',missing:'未導入',unavailable:'取得不可',manual:'提供元で入手'};
+  detail.textContent=[states[tool.status]??tool.status??(tool.ready?'導入済み':'未導入'),tool.version??tool.revision?.slice(0,12),
+    showSize([tool]),tool.reason].filter(Boolean).join(' ／ ');
+  const controls=document.createElement('div');
+  controls.className='row';
+  controls.append(checkButton(tool));
+  if(tool.available!==false)actions(controls,[tool],tool);
+  row.append(title,detail,controls);
+  list.append(row);
+ }
+ box.append(list);
+}
 async function settings(){
  if(!dialog.open)dialog.showModal();$('error').textContent='';$('local').textContent='PCの構成を確認しています…';$('list').replaceChildren();
- const a=await api('inspect');machine(a.hardware);$('local').textContent=(a.online?(a.missing.length?'不足ノード '+a.missing.join(', '):'ComfyUI 接続済み'):'ComfyUI 未接続')+'　'+a.folder+'　空き '+fmt(a.free)+(a.tools.length?'　不足 '+a.tools.join(', '):'');
+ let a;
+ try{a=await api('inspect');}
+ catch(error){
+  $('local').textContent='ローカル環境を確認できません。'+error.message;
+  try{display3dTools(await api('3d-tools-status'));}
+  catch(threeError){$('threeTools').textContent='3Dツールの導入状況を確認できません。'+threeError.message;}
+  return;
+ }
+ display3dTools(a.threeTools);machine(a.hardware);$('local').textContent=(a.online?(a.missing.length?'不足ノード '+a.missing.join(', '):'ComfyUI 接続済み'):'ComfyUI 未接続')+'　'+a.folder+'　空き '+fmt(a.free)+(a.tools.length?'　不足 '+a.tools.join(', '):'');
  const flashBox=document.createElement('div');flashBox.className='model'
  const credit=document.createElement('a');credit.href='https://acemusic.ai';credit.textContent='ACE Music';credit.target='_blank';credit.rel='noopener noreferrer'
  const terms=document.createElement('a');terms.href='/LICENSE-ACE-Music.txt';terms.target='_blank';terms.rel='noopener';terms.textContent='利用規約と用途制限'
@@ -1251,6 +1362,7 @@ $('mcpToggle').onclick=async()=>{
 };
 async function poll(){
  state=await api('status');const {task:t,setup:s,keys:k}=state;
+ syncStoryBackground();
  mcpControl=state.mcp;
  const toggle=$('mcpToggle');
  toggle.textContent=mcpControl.connected?'MCP 切断':'MCP 接続';
@@ -1272,12 +1384,12 @@ async function poll(){
  if(t.id){showKit(t);showDownloads(t);displayReport(t);$('result').hidden=false;$('step').textContent=t.error||t.stage+(t.busy?'　'+clock((Date.now()-t.start)/1000):'');$('busy').hidden=!t.busy;
  $('where').textContent=[t.audit,t.busy&&t.job&&t.phase,t.file||t.job].filter(Boolean).join('　');const v=q('#result > video');$('saveThumb').hidden=!t.thumbnail;if(t.thumbnail)$('saveThumb').href=t.thumbnail;
  v.hidden=$('save').hidden=!t.url;if(t.url&&seen!==t.url){if(t.thumbnail)v.poster=t.thumbnail;else v.removeAttribute('poster');v.src=$('save').href=seen=t.url}}
- if(s.stage||s.error){$('meter').hidden=false;$('stage').textContent=s.error||(s.group==='Required'?'不足分の一括導入':['Start','AutoStart'].includes(s.group)?'ComfyUI':s.group)+'　'+s.stage+(s.busy?'　'+clock((Date.now()-s.start)/1000):'');
+ if(s.stage||s.error){$('meter').hidden=false;$('stage').textContent=s.error||(s.group==='Required'?'不足分の一括導入':['Start','AutoStart'].includes(s.group)?'ComfyUI':( {ThreeTools:'3Dツールの導入',ThreeToolsUpdate:'3Dツールの更新',ThreeToolsRepair:'3Dツールの修復'}[s.group]??s.group))+'　'+s.stage+(s.busy?'　'+clock((Date.now()-s.start)/1000):'');
  $('pause').hidden=!s.busy||s.group==='AutoStart';$('bar').max=s.size||1;if(s.busy&&!s.size)$('bar').removeAttribute('value');else $('bar').value=s.bytes||0;
  $('stats').textContent=s.size?[s.index+'/'+s.count,Math.floor(100*s.bytes/s.size)+'%',fmt(s.bytes)+' / '+fmt(s.size),s.speed?fmt(s.speed)+'/秒　このファイル 残り約'+clock(s.eta):'',s.busy&&Date.now()-s.updated>10000?'応答待ち':'',s.name].join('　'):'';
  const prev=document.getElementById('overall');if(prev)prev.remove();
  if(s.count>1&&s.total){const info=document.createElement('p');info.id='overall';const cumulative=Math.min(s.total,s.done+(s.bytes||0));info.textContent='全体 '+Math.floor(100*cumulative/s.total)+'%　'+s.index+' / '+s.count+' ファイル　処理済み '+fmt(cumulative)+' / '+fmt(s.total)+'　処理残り '+fmt(Math.max(0,s.total-cumulative));$('bar').before(info)}
- for(const el of document.querySelectorAll('.model button'))el.disabled=!!(s.busy||t.busy||el.dataset.blocked==='true');
+ for(const el of document.querySelectorAll('.model button, #threeTools button[data-blocked]'))el.disabled=!!(s.busy||t.busy||el.dataset.blocked==='true');
  if(s.busy)refresh=true;else if(refresh){refresh=false;if(dialog.open)await settings()}}
 }
 $('accept').onclick=async()=>{const p=state.review.proposal;restoreStoryMotion(p);automaticReady=false;$('method').value='manual';mode();pageOrder=p.pageOrder||pageOrder;$('seEnabled').checked=p.seEnabled!==false;seState();cuts=p.shots;idx=0;$('music').value=p.music;$('bgm').checked=!!p.music;$('stable').checked=p.stabilize!==false;$('quality').value=p.quality||'preview720';$('subs').checked=p.subtitles!==false;$('three').checked=!!p.blender;restoreCredits(p);$('title').value=p.title||'';edit();clearTimeout(timer);await syncDraft();await api('reviewed');await poll()};

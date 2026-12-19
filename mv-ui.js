@@ -12,7 +12,7 @@ let activeMode='mv';
 const projects=new Map();
 let song, audioUrl, currentJob, lastClip, lastScore, pending=false, studioBusy=false;
 let currentJobMode;
-let sceneRun;
+let sceneRun, previewRun;
 let filmingPlan,filmingIdeas;
 let appliedCamera='';
 let filmingVocal;
@@ -717,6 +717,7 @@ function drawSceneRows(){
  cuts.forEach((cut,index)=>{
   cut.scene??={id:crypto.randomUUID(),mode:'keep2d',stage:'platform',engine:'auto'};
   const config=cut.scene;
+  const extended=['ruinedCity','customGlb'].includes(config.stage);
   const row=node('div');
   row.className='fields';
   const add=(field,title,choices)=>{
@@ -726,7 +727,15 @@ function drawSceneRows(){
    input.value=config[field];
    input.onchange=()=>{
     config[field]=input.value;
-    if(field==='mode'||field==='sceneMove'||field==='matteKind')drawSceneRows();
+    if(field==='stage'&&['ruinedCity','customGlb'].includes(config.stage)){
+     config.engine='blender';
+     if(config.stage==='customGlb'&&config.sceneTravel>12)config.sceneTravel=12;
+     if(config.stage==='customGlb'&&!['hold','truck','dolly','orbit','solve'].includes(config.sceneMove))config.sceneMove='orbit';
+    }else if(field==='stage'){
+     if(!['hold','truck','dolly','orbit'].includes(config.sceneMove))config.sceneMove='orbit';
+     if(config.cameraMode==='solve')config.cameraMode='match';
+    }
+    if(['mode','stage','sceneMove','matteKind'].includes(field))drawSceneRows();
     updateSchedule();
    };
    label.append(input);
@@ -734,8 +743,45 @@ function drawSceneRows(){
   };
   add('mode','カット '+(index+1),[['keep2d','元の映像'],['hybrid','人物＋3D背景'],['scene3d','3D背景のみ']]);
   if(config.mode!=='keep2d'){
-   add('stage','舞台',[['platform','駅のホーム'],['nightPlatform','夜の駅ホーム'],['stage','ステージ'],['tunnel','トンネル']]);
-   add('engine','レンダラー',config.actor?[['auto','自動（Blender）'],['blender','Blender']]:
+   add('stage','舞台',[['platform','駅のホーム'],['nightPlatform','夜の駅ホーム'],['stage','ステージ'],['tunnel','トンネル'],
+    ['ruinedCity','街並み'],['customGlb','登録したGLB']]);
+   if(extended){
+    config.lighting??='sunset';
+    config.weather??='clear';
+    add('lighting','時間帯',[['sunset','夕暮れ'],['day','昼'],['night','夜']]);
+    add('weather','天候',[['clear','晴れ'],['haze','もや'],['rain','雨']]);
+   }
+   if(config.stage==='ruinedCity'){
+    const label=node('label','街の配置番号');
+    const seed=node('input');
+    Object.assign(seed,{type:'number',min:0,max:4294967295,value:config.sceneSeed??47});
+    seed.oninput=()=>{config.sceneSeed=seed.valueAsNumber;updateSchedule()};
+    label.append(seed);
+    const collapse=node('label','壁の崩落を使う');
+    const check=node('input');
+    Object.assign(check,{type:'checkbox',checked:config.collapse===true});
+    check.onchange=()=>{config.collapse=check.checked;updateSchedule()};
+    collapse.prepend(check);
+    row.append(label,collapse);
+   }
+   if(config.stage==='customGlb'){
+    const label=node('label',config.stageModel?.name??'背景のGLB');
+    const file=node('input');
+    Object.assign(file,{type:'file',accept:'.glb,model/gltf-binary'});
+    file.onchange=()=>{
+     const selected=file.files[0];
+     if(selected)void perform(async()=>{
+      if(selected.size>96*1024*1024)throw Error('GLBは96 MiB以内で指定してください。');
+      const {id}=await request('/scene-upload',selected,{'Content-Type':'application/octet-stream','X-Studio-Media':'glb'});
+      config.stageModel={id,name:selected.name};
+      drawSceneRows();
+      updateSchedule();
+     });
+    };
+    label.append(file);
+    row.append(label);
+   }
+   add('engine','レンダラー',extended?[['blender','Blender']]:config.actor?[['auto','自動（Blender）'],['blender','Blender']]:
     [['auto','自動'],['formframe','FormFrame'],['blender','Blender']]);
   }
   if(config.mode==='hybrid'){
@@ -743,7 +789,8 @@ function drawSceneRows(){
    add('matteKind','人物の切り抜き',[['chroma','緑背景'],['tracked','人物を指定して追跡']]);
    const label=node('label','人物映像と背景のカメラ');
    const select=node('select');
-   options(select,[['hold','人物の撮影カメラは固定'],['match','人物の撮影に背景を合わせる']]);
+   options(select,[['hold','人物の撮影カメラは固定'],['match','人物の撮影に背景を合わせる'],
+     ...(extended?[['solve','Blender Anythingで背景のカメラを解析']]:[])]);
    select.value=config.cameraMode??'match';
    select.onchange=()=>{config.cameraMode=select.value;drawSceneRows();updateSchedule()};
    label.append(select);
@@ -766,9 +813,13 @@ function drawSceneRows(){
     return label;
    };
    config.sceneMove??='orbit';
-   add('sceneMove','3Dカメラの動き',[['hold','固定'],['truck','横移動'],['dolly','前へドリー'],['orbit','回り込み']]);
+   const moves=[['hold','固定'],['truck','横移動'],['dolly','前へドリー'],['orbit','回り込み']];
+   if(config.stage==='ruinedCity')moves.push(['aerial','上空を移動'],['dive','街へ急降下'],['chase','路地を追走'],
+     ['jump','屋上を飛び越える'],['vista','都市を見渡す'],['collapse','崩落を追う']);
+   if(extended)moves.push(['solve','Blender Anythingで背景のカメラを解析']);
+   add('sceneMove','3Dカメラの動き',moves);
    number(config,'sceneFov','縦画角（度）',42,18,75,.1);
-   const travel=config.sceneMove==='hold'?null:number(config,'sceneTravel','カメラ移動の距離（m）',5,.1,12,.1);
+   const travel=['hold','solve'].includes(config.sceneMove)?null:number(config,'sceneTravel','カメラ移動の距離（m）',5,.1,config.stage==='ruinedCity'?120:12,.1);
    const label=node('label',config.actor?.name??'リグ付き3D人物（GLB）');
    const file=node('input');
    Object.assign(file,{type:'file',accept:'.glb,model/gltf-binary'});
@@ -814,11 +865,37 @@ function drawSceneRows(){
     row.append(clear);
    }
   }
-  if(config.mode!=='keep2d'&&!config.actor){
-   const preview=node('button','背景を立体試写');preview.type='button';
+  const solving=extended&&(config.mode==='hybrid'&&config.cameraMode==='solve'||config.mode==='scene3d'&&config.sceneMove==='solve');
+  if(solving){
+   const label=node('label',config.solve?.name??'対象動画の解析マーク（JSON）');
+   const file=node('input');
+   Object.assign(file,{type:'file',accept:'.json,application/json'});
+   file.onchange=()=>{
+    const selected=file.files[0];
+    if(selected)void perform(async()=>{
+     if(selected.size>256*1024)throw Error('解析マークは256 KiB以内で指定してください。');
+     const result=await request('/scene-upload',selected,{'Content-Type':'application/octet-stream','X-Studio-Media':'camera'});
+     if(result.sourceAssetId!==cut.asset.id)throw Error('解析マークの元動画とカット素材を合わせてください。');
+     config.solve={id:result.id,name:selected.name,sourceAssetId:result.sourceAssetId};
+     drawSceneRows();
+     updateSchedule();
+    });
+   };
+   label.append(file);
+   row.append(label);
+  }
+  if(config.mode!=='keep2d'&&(extended||!config.actor)){
+   const preview=node('button',extended?'Blenderで軽量試写':'背景を立体試写');preview.type='button';
    preview.onclick=()=>void perform(async()=>{
     const {id,revision,hash}=await saveScene();
-    document.dispatchEvent(new CustomEvent('studio-three',{detail:{id,revision,hash,cutId:config.id}}));
+    if(!extended){
+     document.dispatchEvent(new CustomEvent('studio-three',{detail:{id,revision,hash,cutId:config.id}}));
+     return;
+    }
+    await request('/scene-adopt',JSON.stringify({id,revision,hash,confirmed:true}));
+    const run=await request('/scene-render',JSON.stringify({id,revision,hash,resolution:720,cutId:config.id,confirmed:true}));
+    previewRun={id:run.id,mode:activeMode};
+    $('mvSceneStatus').textContent='Blenderで試写しています。';
    });
    row.append(preview);
   }
@@ -842,7 +919,12 @@ function sceneDraft(){
    const hybrid=config.mode==='hybrid';
    const hold=frames===1||hybrid&&config.cameraMode==='hold';
    let camera;
-   if(hybrid&&!hold){
+   const solving=!hold&&(hybrid?config.cameraMode:config.sceneMove)==='solve';
+   if(solving){
+    if(config.solve?.sourceAssetId!==cut.asset.id)throw Error('元動画と一致する解析マークのJSONを登録してください。');
+    camera={move:'solve',travelM:0,verticalFovDeg:config.sceneFov??42,keys:[0,frames-1],
+      sourceAssetId:cut.asset.id,solveAssetId:config.solve.id};
+   }else if(hybrid&&!hold){
     let points;
     try{points=JSON.parse(config.cameraTrack);}catch{throw Error('カットの実映像を確認し、カメラの照合点を指定してください。');}
     if(!Array.isArray(points))throw Error('カメラの照合点を配列で指定してください。');
@@ -853,8 +935,12 @@ function sceneDraft(){
     camera={move,travelM:move==='hold'?0:actorOrbit===undefined?config.sceneTravel??5:5,verticalFovDeg:config.sceneFov??42,
      keys:frames===1?[0]:[0,frames-1],...(actorOrbit!==undefined?{orbitDegrees:actorOrbit}:{})};
    }
-   return {...base,source:hybrid?footage:{kind:'scene'},sceneId:config.stage,engine:config.engine,
+   const extended=['ruinedCity','customGlb'].includes(config.stage);
+   return {...base,source:hybrid?footage:{kind:'scene'},sceneId:config.stage,engine:extended?'blender':config.engine,
     camera,
+    ...(extended?{environment:{lighting:config.lighting??'sunset',weather:config.weather??'clear'}}:{}),
+    ...(config.stage==='ruinedCity'?{city:{seed:config.sceneSeed??47,collapse:config.collapse===true||camera.move==='collapse'}}:{}),
+    ...(config.stage==='customGlb'?{stageAssetId:config.stageModel?.id}:{}),
     ...(hybrid?{matte:{kind:config.matteKind??'chroma',...(config.matteKind==='tracked'?
      {anchors:config.subjectAnchors??[]}:{} )},protected:['face','mouth']}:{ }),
     ...(!hybrid&&config.actor?{actor:{actorId:config.actor.name.slice(0,64),rigId:config.actor.id,clipId:config.actor.clip,
@@ -1093,9 +1179,11 @@ $('mvGenerate').onclick=()=>void perform(async()=>{
 
 document.addEventListener('studio-task',({detail:{task,setup}})=>{
  studioBusy=Boolean(task.busy||setup.busy);
- if(sceneRun&&task.scene?.id===sceneRun.id&&currentJobMode===activeMode){
+ const full=sceneRun&&task.scene?.id===sceneRun.id&&currentJobMode===activeMode;
+ const preview=previewRun&&task.scene?.id===previewRun.id&&previewRun.mode===activeMode;
+ if(full||preview){
   const ledger=task.scene;
-  sceneRun.status=ledger.status;
+  if(full)sceneRun.status=ledger.status;
   const ready=ledger.cuts.filter(cut=>cut.state==='complete');
   const failure=ledger.cuts.find(cut=>cut.state==='held');
   $('mvSceneStatus').textContent=failure?failure.error:
@@ -1132,6 +1220,14 @@ document.addEventListener('studio-task',({detail:{task,setup}})=>{
   }
  }
  buttons();
+});
+document.addEventListener('studio-background-video',({detail})=>{
+ if(assets.length>=120||cuts.length>=120){$('mvError').textContent='映像素材とカットは120件までです。';return;}
+ const asset={...detail,name:'3D背景'};
+ assets.push(asset);
+ cuts.push(defaultCut(asset));
+ draw();
+ $('mvRows').scrollIntoView({block:'nearest'});
 });
 function saveWorkspace(){
  if(!defaultFields)return;

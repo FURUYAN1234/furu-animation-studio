@@ -5,14 +5,27 @@ export COMFY_HOME="${COMFY_HOME:-$HOME/ComfyUI}"
 check=false
 update=false
 windows=false
+with_3d=false
 for arg in "$@"; do
   case "$arg" in
     --check) check=true;;
     --update) update=true;;
     --from-windows) windows=true;;
+    --with-3d) with_3d=true;;
+    --3d-only) exec /usr/bin/python3 -u three_tools.py install;;
+    --3d-update) exec /usr/bin/python3 -u three_tools.py update;;
+    --3d-check) exec /usr/bin/python3 -u three_tools.py check;;
+    --3d-repair) exec /usr/bin/python3 -u three_tools.py repair;;
     *) echo "Unknown setup option: $arg"; exit 2;;
   esac
 done
+if "$with_3d"; then
+  action=install
+  if "$check"; then action=check; elif "$update"; then action=update; fi
+  /usr/bin/python3 -u three_tools.py "$action"
+elif [ -t 1 ]; then
+  echo 'Optional 3D tools: use Setup.cmd --3d-only or ./setup.sh --3d-only to install separately.'
+fi
 echo '[1/3] Python / FFmpeg'
 dependencies_ok() {
   for tool in /usr/bin/python3 ffmpeg ffprobe fc-match; do command -v "$tool" >/dev/null || return 1; done

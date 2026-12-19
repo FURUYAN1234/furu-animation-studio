@@ -1,5 +1,6 @@
 import hashlib,unittest,tempfile
 from unittest.mock import patch
+from types import SimpleNamespace
 from pathlib import Path
 import installer as m
 
@@ -64,4 +65,16 @@ class Verify(unittest.TestCase):
         with patch.object(m.shutil,'disk_usage') as mock:
             mock.return_value.free=0
             with self.assertRaisesRegex(ValueError,'空き容量'):m.run('ACE')
+    def test_old_python_delegates_only_3d_mutations(self):
+        with patch.object(m,'tarfile',SimpleNamespace()), patch.object(
+            m.os,'execv',side_effect=SystemExit(42)
+        ) as launch, patch.object(m.three_tools,'ensure') as ensure:
+            with self.assertRaisesRegex(SystemExit,'42'):
+                m.install_three('ThreeToolsRepair','{"id":"blender-anything"}')
+            launch.assert_called_once_with(
+                '/usr/bin/python3',['/usr/bin/python3','-E','-B','-u',str(m.ROOT/'three_tools.py'),
+                                    'repair','blender-anything','--from-studio'],
+            )
+            ensure.assert_not_called()
+
 if __name__=='__main__':unittest.main()

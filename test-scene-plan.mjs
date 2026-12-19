@@ -94,3 +94,25 @@ test('a disabled plan does not issue provider calls and a hybrid suggestion prot
   assert.equal(disabled.rows[0].selection,'keep');
   assert.equal(called,false);
 });
+
+test('city and custom stages bind physical settings and registered materials',()=>{
+ const input=plan();
+ const city={cutId,startFrame:0,frames:96,mode:'scene3d',source:{kind:'scene'},sceneId:'ruinedCity',
+  environment:{lighting:'night',weather:'rain'},city:{seed:0,collapse:true},
+  camera:{move:'dive',travelM:40,verticalFovDeg:42,keys:[0,95]}};
+ input.cuts=[city];
+ const normalized=validateScenePlan(input,assets).cuts[0];
+ assert.deepEqual(normalized.city,{seed:0,collapse:true,quality:'production'});
+ assert.equal(normalized.camera.travelM,40);
+ assert.throws(()=>validateScenePlan({...input,cuts:[{...city,engine:'formframe'}]},assets),/描画方式/);
+ assert.throws(()=>validateScenePlan({...input,cuts:[{...city,city:{seed:-1}}]},assets),/配置番号/);
+ const glb='00000000-0000-4000-8000-000000000004';
+ const marks='00000000-0000-4000-8000-000000000005';
+ const hybrid={...plan().cuts[0],stageAssetId:glb,sceneId:'customGlb',environment:{lighting:'day'},
+  camera:{move:'solve',keys:[0,95],verticalFovDeg:42,sourceAssetId:video,solveAssetId:marks}};
+ input.cuts=[hybrid];
+ assert.throws(()=>validateScenePlan(input,assets),/camera素材/);
+ const registry=new Map([...assets,[glb,'glb'],[marks,'camera']]);
+ assert.equal(validateScenePlan(input,registry).cuts[0].stageAssetId,glb);
+ assert.throws(()=>validateScenePlan({...input,cuts:[{...hybrid,stageAssetId:video}]},registry),/glb素材/);
+});

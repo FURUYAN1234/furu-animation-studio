@@ -129,7 +129,8 @@ test('stdio initialization, tool discovery and live status',async()=>{
  assert.equal((await rpc(1,'initialize',{protocolVersion:'2025-06-18'})).protocolVersion,'2025-06-18');
  await rpc(undefined,'notifications/initialized',{});
  assert.deepEqual((await rpc(2,'tools/list',{})).tools.map(t=>t.name).sort(),[
-  'studio_environment','studio_mv_clip','studio_mv_direction','studio_mv_direction_read','studio_mv_export','studio_mv_ideas','studio_mv_import','studio_mv_mix',
+  'studio_3d_tools_setup','studio_3d_tools_status','studio_background_create','studio_background_import',
+  'studio_environment','studio_mv_clip','studio_mv_direction','studio_mv_direction_read','studio_mv_export','studio_mv_ideas','studio_mv_import','studio_mv_mix','studio_mv_score',
   'studio_plan','studio_production_mode','studio_prompt_kit','studio_propose','studio_render','studio_scene_adopt','studio_scene_direction',
   'studio_scene_export','studio_scene_render','studio_scene_save','studio_scene_status',
   'studio_short_advice','studio_status','studio_storyboard','studio_three_preview','studio_three_render','studio_three_reopen'
@@ -205,4 +206,26 @@ test('MV speech requires a line and accepts only known sync modes before launchi
  await assert.rejects(clip({delivery:'wrong'}),/口の動き/);
  for(const delivery of ['singing',undefined,'speech'])await assert.rejects(clip({delivery,lyrics:'はい'}),/歌手/);
  assert.deepEqual((await app.op('status')).task,initial);
+});
+
+test('3D background and installer reject changes without the corresponding permission',async t=>{
+ const app=await start(undefined,{port:0});
+ t.after(()=>app.close());
+ await assert.rejects(invoke(app,'studio_3d_tools_setup',{action:'install',id:'blender'}),/許可/);
+ await assert.rejects(invoke(app,'studio_3d_tools_setup',{action:'repair',id:'../blender',confirmed:true}),/対象/);
+ await assert.rejects(invoke(app,'studio_background_create',{vertical:false,preview:true}),/許可/);
+ await assert.rejects(invoke(app,'studio_background_create',{vertical:false,preview:true,confirmed:true,
+  cut:{sceneId:'customGlb',frames:24,camera:{move:'hold',verticalFovDeg:42,keys:[0,23]}}}),/glb素材/);
+ await assert.rejects(invoke(app,'studio_background_import',{confirmed:true}),/OP／MVまたは縦型ショート/);
+ assert.equal(Boolean((await app.op('status')).setup.busy),false);
+});
+
+test('MCP score uses the existing music validation and requires explicit approval',async t=>{
+ const app=await start(undefined,{port:0});
+ t.after(()=>app.close());
+ const options={brief:'simple song',seconds:12,bpm:105,kind:'vocal'};
+ await assert.rejects(invoke(app,'studio_mv_score',options),/承認/);
+ await app.op('production-mode',{value:'mv'});
+ await assert.rejects(invoke(app,'studio_mv_score',{...options,confirmed:true}),/歌詞/);
+ assert.equal(Boolean((await app.op('status')).task.busy),false);
 });

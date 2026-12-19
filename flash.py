@@ -1,5 +1,6 @@
 """Isolated local ACE Music v1 Flash. ACE Music https://acemusic.ai"""
-import hashlib,os,sys,re,json,subprocess,tempfile,fcntl,tarfile,time,signal,shutil,selectors
+import hashlib,os,sys,re,json,subprocess,tempfile,fcntl,tarfile,time,signal,shutil,selectors,socket
+from contextlib import contextmanager
 from pathlib import Path
 import requests
 ROOT=Path.home()/'.local/share/furu-animation-studio/flash'
@@ -27,11 +28,31 @@ def status():
         return dict(ready=True,version=v,folder=str(base))
     except (ValueError,TypeError,OSError,KeyError,AttributeError):
         return dict(ready=False,version=VERSION,folder=str(ROOT))
-def cli(base,args,emit,check,timeout=3600):
+def cli_env(base):
     env={k:v for k,v in os.environ.items() if k in ['PATH','LANG','HOME','LD_LIBRARY_PATH','CUDA_VISIBLE_DEVICES','USER','TMPDIR']}
     env.update(XDG_CACHE_HOME=str(base/'.cache'),XDG_CONFIG_HOME=str(base/'.config'),XDG_DATA_HOME=str(base/'.local/share'),UV_CACHE_DIR=str(base/'.cache/uv'),HF_HOME=str(base/'.cache/huggingface'),ACEMUSIC_HOST=f'http://127.0.0.1:{PORT}',HF_HUB_DISABLE_IMPLICIT_TOKEN='1')
     uv=Path(os.environ.get('COMFY_HOME',str(Path.home()/'ComfyUI')))/'.venv/bin/uv'
     if not shutil.which('uv') and uv.exists():env['PATH']+=os.pathsep+str(uv.parent)
+    return env
+
+def stop_child(proc):
+    if proc.poll() is not None:
+        return
+    try:
+        os.killpg(proc.pid,signal.SIGTERM)
+    except ProcessLookupError:
+        pass
+    try:
+        proc.wait(8)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(proc.pid,signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        proc.wait()
+
+def cli(base,args,emit,check,timeout=3600):
+    env=cli_env(base)
     begin=time.monotonic();last=0
     proc=subprocess.Popen([base/'acemusic',*args],env=env,stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,start_new_session=True)
     try:
@@ -48,10 +69,7 @@ def cli(base,args,emit,check,timeout=3600):
                     last=time.monotonic()
         if proc.returncode:raise RuntimeError(f'Flash {args[0]} 失敗 ({proc.returncode})。空き容量・GPU・通信・uvを確認してください。')
     finally:
-        if proc.poll() is None:
-            os.killpg(proc.pid,signal.SIGTERM)
-            try:proc.wait(8)
-            except subprocess.TimeoutExpired:os.killpg(proc.pid,signal.SIGKILL);proc.wait()
+        stop_child(proc)
         proc.stdout.close()
 def release(update):
     if not update:return VERSION,ARCHIVE
@@ -103,8 +121,68 @@ def install(emit,check,update=False,accepted=False):
         Path(f.name).replace(ROOT/'active.json')
         emit(stage='Flash 導入・確認完了 '+v)
 
+def wait_for_service(proc,models,emit,timeout):
+    begin=time.monotonic()
+    last=begin
+    with requests.Session() as session:
+        session.trust_env=False
+        while time.monotonic()-begin < timeout:
+            if proc.poll() is not None:
+                raise RuntimeError(f'Flashサービスの起動が終了しました ({proc.returncode})')
+            info=None
+            try:
+                response=session.get(f'http://127.0.0.1:{PORT}/api/startup',timeout=(1,2),
+                                     allow_redirects=False)
+                if response.status_code==200:
+                    info=response.json()
+            except (requests.RequestException,ValueError):
+                pass
+            if isinstance(info,dict):
+                root=info.get('models_root')
+                readiness=info.get('readiness')
+                if root and root!=str(models):
+                    raise RuntimeError('応答したFlashサービスのモデル配置先が一致しません')
+                if readiness=='failed':
+                    raise RuntimeError('Flashサービスがモデルの読み込みに失敗しました')
+                if root==str(models) and readiness=='ready':
+                    if proc.poll() is not None:
+                        raise RuntimeError('Flashサービスが準備確認中に終了しました')
+                    return
+            now=time.monotonic()
+            if now-last>=5:
+                emit(stage=f'ACE Music v1 Flash • モデル準備中 {int(now-begin)}秒')
+                last=now
+            time.sleep(.5)
+    raise TimeoutError('Flashサービスのモデル準備が時間切れです')
+
+@contextmanager
+def flash_service(base,emit,timeout=600):
+    with socket.socket() as probe:
+        probe.settimeout(1)
+        if probe.connect_ex(('127.0.0.1',PORT))==0:
+            raise ValueError(f'Flashのポート{PORT}は使用中です。既存サービスは停止しません')
+    models=(base/'models').resolve()
+    # The official foreground entry point ties shutdown to this launch's process group.
+    args=[base/'acemusic','serve','--port',str(PORT),'--models',str(models)]
+    with tempfile.TemporaryFile() as service_log:
+        proc=subprocess.Popen(args,env=cli_env(base),stdin=subprocess.DEVNULL,
+                              stdout=service_log,stderr=subprocess.STDOUT,start_new_session=True)
+        try:
+            try:
+                wait_for_service(proc,models,emit,timeout)
+            except (RuntimeError,TimeoutError) as error:
+                service_log.seek(0,os.SEEK_END)
+                service_log.seek(max(0,service_log.tell()-4096))
+                lines=service_log.read().decode(errors='replace').strip().splitlines()
+                if lines:
+                    detail=' '.join(lines[-1].split())[:160]
+                    raise type(error)(f'{error}。{detail}') from None
+                raise
+            yield
+        finally:
+            stop_child(proc)
+
 def score(cache,music,o,scale,emit):
-    import socket
     cfg=status()
     if not cfg['ready']:raise ValueError('環境・API設定から ACE Music v1 Flash を導入してください')
     base=Path(cfg['folder'])
@@ -130,12 +208,8 @@ def score(cache,music,o,scale,emit):
     with (ROOT/'lock').open('a') as lock:
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         if good(out):return out
-        with socket.socket() as s:
-            if not s.connect_ex(('127.0.0.1',PORT)):raise ValueError('Flashのポート23847は使用中です。既存サービスは停止しません')
         emit(stage='ACE Music v1 Flash • BGM')
-        args=['service','start','--port',str(PORT),'--models',str(base/'models')]
-        cli(base,args,emit,lambda:None,600)
-        try:
+        with flash_service(base,emit):
             with tempfile.TemporaryDirectory(dir=cache) as tmp:
                 f=Path(tmp)/'music.wav'
                 args=['run','--duration',str(length),'--seed',str(o['musicSeed']),'--format','wav','-o',str(f)]
@@ -143,6 +217,5 @@ def score(cache,music,o,scale,emit):
                 cli(base,[*args,'--',prompt],emit,lambda:None,1800)
                 if not good(f):raise ValueError('Flashの音源の長さを確認してください')
                 f.replace(out)
-        finally:
-            cli(base,['service','stop'],emit,lambda:None,90)
+
     return out

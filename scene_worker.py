@@ -2,6 +2,9 @@
 
 import hashlib
 import base64
+import io
+import os
+import struct
 import json
 import re
 import shutil
@@ -11,7 +14,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from installer import ROOT, blender, emit
+from installer import HOME, ROOT, blender, emit
 from scene_geometry import write_scene
 from worker import cmd, duration, ff
 
@@ -38,6 +41,27 @@ def content_hash(path):
     return digest.hexdigest()
 
 
+def render_size(options):
+    if options.get("preview") and options["cut"]["sceneId"] in {"ruinedCity","customGlb"}:
+        return (270,480) if options["mode"]=="short" else (480,270)
+    return SIZES[(options["mode"],options["resolution"])]
+
+
+def proxy_step(count):
+    return min(12,max(1,count//3))
+
+
+def expand_proxy(root, count, step):
+    folder=isolated(root,"blender")
+    expected={f"frame_{i:04}.png" for i in range(1,count+1,step)}
+    if {path.name for path in folder.glob("*.png")}!=expected:
+        raise ValueError("3D試写の描画フレームが設計と一致しません")
+    for i in range(1,count+1):
+        first=i-((i-1)%step)
+        if i!=first:
+            isolated(folder,f"frame_{i:04}.png").hardlink_to(isolated(folder,f"frame_{first:04}.png"))
+
+
 def directory(options):
     run_id, cut_id = options["runId"], options["cut"]["cutId"]
     if not IDENTITY.fullmatch(run_id) or not IDENTITY.fullmatch(cut_id):
@@ -45,14 +69,71 @@ def directory(options):
     return isolated(DATA, f"scene-runs/{run_id}/{cut_id}")
 
 
+def guard_glb(path):
+    """Check the binary payload before the Blender process decodes textures."""
+    with path.open("rb") as source:
+        magic, version, total, json_size, json_type=struct.unpack("<4sIIII",source.read(20))
+        if (magic!=b"glTF" or version!=2 or total!=path.stat().st_size or json_type!=0x4e4f534a
+                or not 0<json_size<=4*1024*1024):
+            raise ValueError("3D舞台には内蔵素材のみのGLB 2.0を指定してください")
+        document=json.loads(source.read(json_size))
+        bin_size, bin_type=struct.unpack("<II",source.read(8))
+        if (bin_type!=0x004e4942 or source.tell()+bin_size!=total or len(document.get("buffers",[]))!=1
+                or "uri" in document["buffers"][0] or len(document.get("images",[]))>12):
+            raise ValueError("3D舞台の素材はすべてGLBに埋め込んでください")
+        start=source.tell()
+        decoded=0
+        for image in document.get("images",[]):
+            if "uri" in image or "bufferView" not in image:
+                raise ValueError("3D舞台に外部画像は使えません")
+            span=document["bufferViews"][image["bufferView"]]
+            offset, length=span.get("byteOffset",0),span["byteLength"]
+            if span["buffer"]!=0 or not 0<=offset<offset+length<=bin_size or length>16*1024*1024:
+                raise ValueError("3D舞台の画像範囲が不正です")
+            source.seek(start+offset)
+            with Image.open(io.BytesIO(source.read(length))) as texture:
+                decoded+=texture.width*texture.height
+                if texture.format not in ("PNG","JPEG") or max(texture.size)>4096 or decoded>32*1024*1024:
+                    raise ValueError("3D舞台のテクスチャは一辺4096px、合計32メガピクセル以下です")
+
+
 def stage(options, location):
     cut = options["cut"]
-    width, height = SIZES[(options["mode"], options["resolution"])]
+    width, height = render_size(options)
     foreground = "separate" if "pillar" in cut["foregroundIds"] else "together"
     settings = {"stage":cut["sceneId"], "frames":cut["frames"], "width":width, "height":height,
                 "move":cut["camera"]["move"], "travel":cut["camera"]["travelM"],
                 "fov":cut["camera"]["verticalFovDeg"], "renderer":"auto",
                 "track":cut["camera"].get("track")}
+    stage_id=cut["sceneId"]
+    if stage_id in {"ruinedCity","customGlb"}:
+        from three_tools import source_path
+        location.mkdir(parents=True,exist_ok=True)
+        city={"seed":42,"collapse":False,"quality":"production",**cut.get("city",{})}
+        environment={"lighting":"sunset","weather":"haze",**cut.get("environment",{})}
+        if stage_id=="customGlb":
+            if foreground!="together":
+                raise ValueError("外部GLBの手前レイヤーには対応していません")
+            source=require_asset(options["assets"],cut["stageAssetId"],"glb")
+            guard_glb(source)
+            shutil.copyfile(source,isolated(location,"stage.glb"))
+        physika=source_path("physika") if stage_id=="ruinedCity" and city["collapse"] else None
+        if city["collapse"] and not physika:
+            raise ValueError("環境・API設定でPhysikaを導入してください")
+        settings.update(city=city if stage_id=="ruinedCity" else None,environment=environment,physika=physika,
+                        preview=bool(options.get("preview")),anchor=cut["camera"].get("stageAnchor"))
+        if settings["move"]=="solve":
+            from scene_camera import solve
+            identifier=cut["camera"]["sourceAssetId"]
+            movie=local_video(require_asset(options["assets"],identifier,"video"))
+            measure=require_asset(options["assets"],cut["camera"]["solveAssetId"],"camera")
+            size=source_dimensions(movie)
+            if abs(size[0]/size[1]-width/height)>.008:
+                raise ValueError("映像と3D書き出しの縦横比が一致しません")
+            start=cut["source"].get("inFrame",0) if cut["mode"]=="hybrid" else 0
+            settings["solved"]=solve(measure,identifier,size,source_frame_range(movie),start,cut["frames"],
+                                     location,source_path("blender-anything"),options.get("budget",120))
+            emit(stage="Blender Anything • 実測カメラを照合しました")
     write_scene(location, **settings, foreground=foreground)
     if cut.get("actor"):
         actor=cut["actor"]
@@ -70,11 +151,18 @@ def stage(options, location):
 
 
 def render_blender(location, timeout):
-    command = blender()
+    job=json.loads(isolated(location,"blender.json").read_text(encoding="utf-8"))
+    modern=job["stage"] in {"ruinedCity","customGlb"}
+    if modern:
+        from three_tools import blender as current_blender
+        command=current_blender()
+    else:
+        command=blender()
     if not command:
         raise ValueError("環境・API設定でBlenderを導入してください")
     base = [command, "--background", "--factory-startup", "--disable-autoexec",
             "--python-exit-code", "3", "--python", str(ROOT/"blender_scene.py"), "--"]
+    renderer="cycles-cpu"
     for root in (location, isolated(location,"foreground")):
         if not (root/"blender.json").is_file():
             continue
@@ -84,7 +172,12 @@ def render_blender(location, timeout):
             status = subprocess.run([*base, str(root/"blender.json")], stdout=out, stderr=subprocess.STDOUT, timeout=timeout)
         if status.returncode:
             raise ValueError("Blenderの描画に失敗しました。カットは保留です")
-    emit(stage="Blenderの描画完了", renderer="cycles-cpu", engine="blender")
+        if modern and job.get("preview"):
+            expand_proxy(root,job["frames"],proxy_step(job["frames"]))
+        report=root/"renderer.json"
+        if report.is_file():
+            renderer=json.loads(report.read_text(encoding="utf-8"))["renderer"]
+    emit(stage="Blenderの描画完了", renderer=renderer, engine="blender")
 
 
 def frames_of(root, engine, size, count, *, alpha=False):
@@ -124,6 +217,22 @@ def video_frames(path):
     if not info.isdigit():
         raise ValueError("遠隔または破損した動画は使用できません")
     return int(info)
+
+def source_frame_range(path):
+    """The solve uses 24 fps timestamps, regardless of source codec rate."""
+    result=subprocess.check_output([
+        "ffprobe","-v","error","-protocol_whitelist","file,pipe","-select_streams","v:0",
+        "-show_entries","stream=duration:format=duration","-of","json",str(path)
+    ],timeout=15)
+    metadata=json.loads(result)
+    rows=metadata.get("streams",[])
+    seconds=rows[0].get("duration") if rows else None
+    if not seconds or seconds=="N/A":
+        seconds=metadata.get("format",{}).get("duration")
+    if not seconds or seconds=="N/A":
+        raise ValueError("元動画の長さを確認できません")
+    return round(float(seconds)*24)
+
 
 def source_dimensions(path):
     dimensions = cmd("ffprobe","-v","error","-select_streams","v:0",
@@ -209,6 +318,25 @@ def inspect_subject_matte(pixels, count):
 
 
 
+def upscale_subject(clip, enhanced, budget):
+    comfy_python = HOME / ".venv/bin/python"
+    python = comfy_python if comfy_python.is_file() and os.access(comfy_python, os.X_OK) else sys.executable
+    emit(stage="AnimeSharpV2 • 3D合成用の人物を準備中")
+    try:
+        result = subprocess.run(
+            [str(python), "-u", str(ROOT / "upscale.py"), str(clip), str(enhanced), "3D合成用の人物"],
+            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, text=True, timeout=max(1, budget),
+        )
+    except subprocess.TimeoutExpired as error:
+        raise ValueError("3D合成用の人物の超解像が処理時間の上限に達しました") from error
+    if result.returncode:
+        try:
+            detail = json.loads(result.stdout.splitlines()[-1]).get("error")
+        except (ValueError, IndexError, AttributeError):
+            detail = None
+        raise ValueError(detail or "AnimeSharpV2 の処理に失敗しました。ComfyUIの実行環境を確認してください")
+
+
 def prepare_subject(source, cut, assets, size, location, options):
     local_video(source)
     start = cut["source"]["inFrame"]/24
@@ -254,14 +382,14 @@ def prepare_subject(source, cut, assets, size, location, options):
     if kind in ("chroma","tracked"):
         original_size = source_dimensions(source)
         if any(original < output for original,output in zip(original_size,size)):
-            from upscale import enhance, weights
-            clip = location/"subject-original.mp4"
-            enhanced = location/"subject-enhanced.mp4"
+            from upscale import weights
+            clip = isolated(location,"subject-original.mp4")
+            enhanced = isolated(location,"subject-enhanced.mp4")
             ff(*tokens,"-an","-vf","fps=24,setsar=1","-frames:v",count,
                "-c:v","libx264","-threads",3,"-crf",12,clip)
             if video_frames(clip) != count:
                 raise ValueError("超解像する人物素材の枚数が一致しません")
-            enhance(clip,enhanced,"3D合成用の人物")
+            upscale_subject(clip,enhanced,options.get("budget",300))
             if video_frames(enhanced) != count:
                 raise ValueError("超解像後の人物素材の枚数が一致しません")
             evidence={"model":"AnimeSharpV2","modelSha256":content_hash(weights()),"frames":count,
@@ -288,7 +416,7 @@ def prepare_subject(source, cut, assets, size, location, options):
 
 def finish(options, location):
     cut = options["cut"]
-    size = SIZES[(options["mode"], options["resolution"])]
+    size = render_size(options)
     count = cut["frames"]
     engine = options["engine"]
     sequence,start,changes = frames_of(location,engine,size,count)
@@ -336,6 +464,6 @@ if __name__ == "__main__":
             finish(opts, directory(opts))
         else:
             raise ValueError("3D操作を確認してください")
-    except (KeyError, ValueError, OSError, subprocess.SubprocessError) as error:
+    except (IndexError, KeyError, TypeError, ValueError, OSError, struct.error, Image.DecompressionBombError, subprocess.SubprocessError) as error:
         emit(error=str(error)[:220])
         sys.exit(1)

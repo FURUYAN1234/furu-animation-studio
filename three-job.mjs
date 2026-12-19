@@ -7,7 +7,7 @@ import {spawn} from 'node:child_process';
 import {createServer} from 'node:http';
 import {validateThree} from './three-plan.mjs';
 import {validateSceneAsset} from './scene-assets.mjs';
-import {sceneStages} from './scene-plan.mjs';
+import {extendedStages,sceneStages} from './scene-plan.mjs';
 
 export async function prepareThree(input,{projects,run,data}){
  let p=input.plan;
@@ -15,6 +15,7 @@ export async function prepareThree(input,{projects,run,data}){
   const saved=await projects.status(input.id);
   if(input.hash!==saved.hash||input.revision!==saved.revision)throw Error('最新の設計を読み直してください');
   const c=saved.design.cuts.find(c=>c.cutId===input.cutId);
+  if(extendedStages.includes(c?.sceneId))throw Error('この背景はBlenderで試写してください');
   if(!c||c.frames<2||c.mode==='keep2d'||c.actor||c.frames>1440)throw Error('2〜1440フレームの背景または合成カットを選んでください');
   const spec={stage:c.sceneId,frames:c.frames,vertical:saved.design.mode==='short',camera:c.camera};
   const {keys}=await run(['three_stage.py'],spec);

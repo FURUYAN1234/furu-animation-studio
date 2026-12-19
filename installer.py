@@ -1,5 +1,5 @@
 """Verified, resumable model installation into a local ComfyUI."""
-import os,time,hashlib,json,sys,shutil,fcntl
+import os,time,hashlib,json,sys,shutil,fcntl,tarfile
 from pathlib import Path
 from urllib.parse import urlparse,urljoin
 import requests
@@ -26,7 +26,7 @@ def inspect(m):
     status='配置済み' if f.is_file() and f.stat().st_size==m['size'] else 'サイズ不一致' if f.exists() else '未導入'
     if m['group']=='Blender' and blender():status='配置済み'
     return dict(m,status=status,partial=part.stat().st_size if part.exists() else 0)
-import studio_runtime as rt, flash
+import studio_runtime as rt, flash, three_tools
 from graphs import score
 def ace_nodes():
     return {x['class_type'] for x in score('','').values()}
@@ -43,6 +43,7 @@ def inventory():
     runtime=rt.status(HOME,nodes)
     music=flash.status()
     return dict(flash=music,items=items,folder=str(BASE),free=free,online=bool(nodes),
+                threeTools=three_tools.status(),
                 hardware=hardware.report(items,free,runtime,music),
                 missing=sorted(req-nodes),live=sorted((req|ace_nodes())&nodes),runtime=runtime,
                 tools=[x for x in ['ffmpeg','ffprobe'] if not shutil.which(x)])
@@ -175,9 +176,32 @@ def models(group):
                 if BLENDER.parent.exists():raise ValueError('既存のBlenderフォルダーを確認してください')
                 folder.rename(BLENDER.parent)
         emit(stage='導入完了',done=done,total=total,speed=0,eta=None)
+def install_three(group, request):
+    data=json.loads(request or '{}')
+    if not isinstance(data, dict) or set(data) - {'id'}:
+        raise ValueError('3Dツールの指定を確認してください')
+    tool_id=data.get('id')
+    if tool_id is not None and (not isinstance(tool_id, str) or not three_tools.active_tool(tool_id)):
+        raise ValueError('指定された3Dツールが見つかりません')
+    if group == 'ThreeToolsInspect':
+        ids={tool.id for tool in three_tools.selected(tool_id)}
+        emit(**three_tools.status(deep=True,ids=ids))
+        return
+    action={'ThreeTools':'install','ThreeToolsUpdate':'update','ThreeToolsRepair':'repair'}[group]
+    if not hasattr(tarfile,'data_filter'):
+        # Older ComfyUI environments lack the safe tar extraction API.
+        python='/usr/bin/python3'
+        args=[python,'-E','-B','-u',str(ROOT/'three_tools.py'),action]
+        if tool_id:
+            args.append(tool_id)
+        os.execv(python,[*args,'--from-studio'])
+    three_tools.ensure(action,tool_id,progress=emit,pause=check)
+
 if __name__=='__main__':
     try:
         if sys.argv[1]=='inspect':emit(**inventory())
+        elif sys.argv[1] in ('ThreeTools','ThreeToolsUpdate','ThreeToolsRepair','ThreeToolsInspect'):
+            install_three(sys.argv[1],sys.stdin.read(1024).strip())
         else:run(sys.argv[1],sys.stdin.read(1024).strip()=='{"license":true}' if 'Flash' in sys.argv[1] else False)
     except InterruptedError as e:emit(stage=str(e),paused=True)
     except Exception as e:emit(error=str(e)[:220]);sys.exit(1)

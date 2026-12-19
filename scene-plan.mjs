@@ -4,6 +4,8 @@ export const sceneModes = ['keep2d', 'hybrid', 'scene3d'];
 export const sceneStrengths = ['off', 'restrained', 'active', 'all'];
 export const sceneEngines = ['auto', 'blender', 'formframe'];
 export const sceneStages = ['platform', 'stage', 'tunnel', 'nightPlatform'];
+export const extendedStages = ['ruinedCity', 'customGlb'];
+export const cityMotions = ['aerial', 'dive', 'chase', 'jump', 'vista', 'collapse'];
 const formats = ['mv', 'short', 'manga', 'trailer'];
 const motions = ['hold', 'truck', 'dolly', 'orbit', 'match'];
 const priorities = ['face', 'mouth'];
@@ -89,15 +91,17 @@ function source(input, mode, assets) {
   };
 }
 
-function validateCamera(input, frames, mode, protectedAreas, actor) {
-  fields(input, ['move', 'travelM', 'verticalFovDeg', 'keys', 'orbitDegrees', 'track'], 'カメラ');
-  const move = choice(input.move, motions, 'カメラ移動');
-  const travelM = decimal(input.travelM ?? 0, 0, mode === 'hybrid' ? 1.2 : 12, '移動距離');
-  if ((['hold','match'].includes(move)) !== (travelM === 0)) fail('移動種別と距離を合わせてください');
+function validateCamera(input, frames, mode, protectedAreas, actor, stage, clip, assets) {
+  fields(input, ['move', 'travelM', 'verticalFovDeg', 'keys', 'orbitDegrees', 'track', 'sourceAssetId', 'solveAssetId', 'stageAnchor'], 'カメラ');
+  const extended=extendedStages.includes(stage);
+  const move = choice(input.move, [...motions,...(stage==='ruinedCity'&&mode==='scene3d'?cityMotions:[]),
+    ...(extended?['solve']:[])], 'カメラ移動');
+  const travelM = decimal(input.travelM ?? 0, 0, mode === 'hybrid' ? 1.2 : stage==='ruinedCity' ? 120 : 12, '移動距離');
+  if ((['hold','match','solve'].includes(move)) !== (travelM === 0)) fail('移動種別と距離を合わせてください');
   if (mode === 'hybrid' && (move === 'orbit' || (protectedAreas.length && move === 'dolly'))) {
     fail('顔や口元を守る2D人物カットでは指定のカメラ移動を使えません');
   }
-  if(mode==='hybrid'&&!['hold','match'].includes(move)){
+  if(mode==='hybrid'&&!['hold','match','solve'].includes(move)){
     fail('2D人物に合わせて3D背景を動かすカットでは、人物映像を測ったカメラ軌道を指定してください');
   }
   if(input.orbitDegrees!==undefined&&(!actor||move!=='orbit')){
@@ -107,20 +111,44 @@ function validateCamera(input, frames, mode, protectedAreas, actor) {
     fail('H3映像から読み合わせたカメラは人物と3D背景の合成で使います');
   }
   const keys=orderedFrames(input.keys,frames-1,'カメラ境界',true);
+  let solve;
+  if(move==='solve'){
+    const sourceAssetId=asset(input.sourceAssetId,'video',assets);
+    if(mode==='hybrid'&&sourceAssetId!==clip.assetId)fail('解析に使う動画と人物映像を合わせてください');
+    solve={sourceAssetId,solveAssetId:asset(input.solveAssetId,'camera',assets)};
+  }else if(input.sourceAssetId!==undefined||input.solveAssetId!==undefined){
+    fail('カメラ解析の素材は解析したカメラを使うときに指定してください');
+  }
   let track;
   if(move==='match'){
     track=list(input.track,96,'カメラ照合点').map((point,index)=>{
-      fields(point,['frame','yaw','pitch','radius','fov','shiftX','shiftY'],'カメラ照合点');
+      fields(point,['frame','yaw','pitch','radius','fov','shiftX','shiftY','offset'],'カメラ照合点');
+      let offset;
+      if(point.offset!==undefined){
+        if(stage!=='ruinedCity'||!Array.isArray(point.offset)||point.offset.length!==3)
+          fail('背景内の移動量は街並みのカメラ照合点で指定してください');
+        const [x,y,z]=point.offset;
+        offset=[decimal(x,-50,50,'背景の横移動'),decimal(y,-120,120,'背景の前後移動'),
+          decimal(z,-5,40,'背景の高低移動')];
+      }
       if(point.frame!==keys[index])fail('撮影時刻とカメラ照合点を合わせてください');
       return {frame:point.frame,yaw:decimal(point.yaw,-135,135,'左右の回り込み'),
         pitch:decimal(point.pitch,-50,55,'上下の撮影角度'),radius:decimal(point.radius,2.5,22,'人物との距離'),
         fov:decimal(point.fov,10,75,'撮影画角'),shiftX:decimal(point.shiftX??0,-.4,.4,'人物の横位置'),
-        shiftY:decimal(point.shiftY??0,-.4,.4,'人物の縦位置')};
+        shiftY:decimal(point.shiftY??0,-.4,.4,'人物の縦位置'),...(offset?{offset}:{})};
     });
     if(track.length!==keys.length||track.length<2)fail('最初と最後のカメラ照合点を記録してください');
   }
+  let stageAnchor;
+  if(input.stageAnchor!==undefined){
+    if(stage!=='ruinedCity'||move!=='match'||!Array.isArray(input.stageAnchor)||input.stageAnchor.length!==3)
+      fail('背景内の注視位置は街並みで人物とカメラを合わせるときに指定してください');
+    const [x,y,z]=input.stageAnchor;
+    stageAnchor=[decimal(x,-50,50,'背景内の左右位置'),decimal(y,-100,220,'背景内の前後位置'),
+      decimal(z,-5,40,'背景内の高さ')];
+  }
   return {
-    move, travelM,
+    move, travelM, ...solve, ...(stageAnchor?{stageAnchor}:{}),
     ...(track?{track}:{}),
     ...(input.orbitDegrees===undefined?{}:{orbitDegrees:decimal(input.orbitDegrees,15,360,'人物を中心に回る角度')}),
     verticalFovDeg: decimal(input.verticalFovDeg, 18, 75, '縦画角'),
@@ -181,7 +209,7 @@ export function validateScenePlan(input, assets) {
   let cursor = 0;
   const result = cuts.map(cut => {
     fields(cut, ['cutId', 'startFrame', 'frames', 'mode', 'source', 'intent', 'locked', 'sceneId', 'engine',
-      'camera', 'matte', 'actor', 'foregroundIds', 'protected', 'onFailure'], 'カット');
+      'camera', 'matte', 'actor', 'foregroundIds', 'protected', 'onFailure', 'city', 'environment', 'stageAssetId'], 'カット');
     if (!sceneAssetId(cut.cutId) || ids.has(cut.cutId)) fail('カット識別子が重複または無効です');
     ids.add(cut.cutId);
     const kind = choice(cut.mode, sceneModes, 'カットの演出');
@@ -200,7 +228,8 @@ export function validateScenePlan(input, assets) {
     if (kind === 'keep2d') {
       if (cut.sceneId !== undefined || cut.camera !== undefined || cut.matte !== undefined ||
           cut.actor !== undefined || cut.engine !== undefined || cut.foregroundIds !== undefined ||
-          cut.protected !== undefined || cut.onFailure !== undefined) {
+          cut.protected !== undefined || cut.onFailure !== undefined || cut.city !== undefined ||
+          cut.environment !== undefined || cut.stageAssetId !== undefined) {
         fail('2Dカットに3D描画の設定が含まれています');
       }
       return common;
@@ -213,15 +242,30 @@ export function validateScenePlan(input, assets) {
     if (kind === 'hybrid' && cut.actor !== undefined || kind === 'scene3d' && cut.matte !== undefined) {
       fail('演出に合ったマスクまたは3D人物を指定してください');
     }
+    const sceneId=choice(cut.sceneId,[...sceneStages,...extendedStages],'舞台');
+    const extended=extendedStages.includes(sceneId);
+    if(!extended&&cut.environment!==undefined||sceneId!=='ruinedCity'&&cut.city!==undefined||
+       sceneId!=='customGlb'&&cut.stageAssetId!==undefined)fail('舞台に合った背景設定を指定してください');
+    const engine=choice(cut.engine??'auto',extended?['auto','blender']:sceneEngines,'描画方式');
     const scene = {
-      ...common,
-      sceneId: choice(cut.sceneId, sceneStages, '舞台'),
-      engine: choice(cut.engine ?? 'auto', sceneEngines, '描画方式'),
-      camera: validateCamera(cut.camera, frames, kind, protectedAreas, cut.actor),
+      ...common, sceneId, engine,
+      camera: validateCamera(cut.camera, frames, kind, protectedAreas, cut.actor, sceneId, clip, assets),
       protected: protectedAreas,
       foregroundIds,
       onFailure: choice(cut.onFailure ?? 'hold', ['hold'], '描画に失敗した場合の扱い'),
     };
+    if(extended){
+      const environment=fields(cut.environment??{},['lighting','weather'],'背景の光と天候');
+      scene.environment={lighting:choice(environment.lighting??'sunset',['day','sunset','night'],'時間帯'),
+        weather:choice(environment.weather??'clear',['clear','haze','rain'],'天候')};
+    }
+    if(sceneId==='ruinedCity'){
+      const city=fields(cut.city??{},['seed','collapse','quality'],'街の設定');
+      if(city.collapse!==undefined&&typeof city.collapse!=='boolean')fail('崩落の設定を確認してください');
+      scene.city={seed:integer(city.seed??47,0,4294967295,'街の配置番号'),
+        collapse:city.collapse??false,quality:choice(city.quality??'production',['preview','production'],'街の品質')};
+    }
+    if(sceneId==='customGlb')scene.stageAssetId=asset(cut.stageAssetId,'glb',assets);
     if (kind === 'hybrid') scene.matte = validateMatte(cut.matte, assets, frames);
     if (cut.actor !== undefined) scene.actor = validateActor(cut.actor, frames, assets);
     return scene;

@@ -8,6 +8,7 @@ const empty={type:'object',properties:{},additionalProperties:false};
 const identity={type:'string',pattern:'^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$'};
 const revision={type:'integer',minimum:1};
 const confirmation={const:true};
+const optionalTool={enum:['blender','3d-world-building','cinematic-city','blender-anything','physika']};
 const project={id:identity,revision,hash:{type:'string',pattern:'^[a-f0-9]{64}$'}};
 const sceneSchema=(properties,required)=>({type:'object',properties,required,additionalProperties:false});
 const textFields=limits=>Object.fromEntries(Object.entries(limits).map(([field,maxLength])=>[field,{type:'string',maxLength}]));
@@ -24,6 +25,10 @@ const threePlan={type:'object',description:'24fps. frames 2..1440, stage stage|t
 const kitFields={kit:{type:'boolean',default:true,description:'Save a companion folder in Downloads with video, prompts and reference images.'},kitBrief:{type:'string',maxLength:480,description:'Optional changes for the next version, without links or private data.'}};
 const sceneOperations={
  studio_prompt_kit:'prompt-kit',
+ studio_3d_tools_status:'3d-tools-status',
+ studio_3d_tools_setup:'3d-tools-install',
+ studio_background_create:'background-create',
+ studio_background_import:'background-import',
  studio_three_reopen:'three-reopen',
  studio_three_preview:'three-preview',
  studio_three_render:'three-render',
@@ -52,6 +57,17 @@ const tools=[
  ['studio_status','Read the app URL, readiness, render and installation progress. No API secrets. ACE Music https://acemusic.ai',empty],
  ['studio_short_advice','Read the vertical short editor’s selected clip lengths, requested duration, and suggested duration. Check after material import. Does not generate.',empty],
  ['studio_environment','Inspect the local ComfyUI, models, Blender and FFmpeg. Never install automatically.',empty],
+ ['studio_3d_tools_status','Inspect availability, installation and size of Blender 5.3.1 and optional 3D tools. Supply id to verify one tool or omit it to verify all.',sceneSchema({id:optionalTool},[])],
+ ['studio_3d_tools_setup','Install, update or repair an explicitly authorized component. Omit id to act on all installable components. Poll studio_status for progress.',sceneSchema({
+   action:{enum:['install','update','repair']},id:optionalTool,confirmed:confirmation,
+ },['action','confirmed'])],
+ ['studio_background_create','Render a standalone animated background. Use preview:true for a low-resolution review with sampled camera positions or preview:false for a reusable MP4. Poll studio_scene_status(runId), then use its cutId.',sceneSchema({
+   cut:{type:'object',description:'24 fps cut with frames, sceneId ruinedCity or customGlb, camera and optional environment {lighting:day|sunset|night, weather:clear|haze|rain}. ruinedCity accepts city {seed,collapse,quality}. customGlb requires stageAssetId from studio_mv_import. Camera: {move,travelM,verticalFovDeg,keys} with keys [0,frames-1]. City moves also include aerial, dive, chase, jump, vista and collapse. For Blender Anything solve, use move:solve, travelM:0, sourceAssetId (registered video) and solveAssetId (registered camera JSON).'},
+   vertical:{type:'boolean'},preview:{type:'boolean'},resolution:{type:'integer',enum:[720,1080]},confirmed:confirmation,
+ },['cut','vertical','preview','confirmed'])],
+ ['studio_background_import','Import a completed full 3D background cut into the current MV or short mode. Returns the video asset id and duration for studio_mv_export.',sceneSchema({
+  runId:identity,cutId:identity,confirmed:confirmation,
+ },['runId','cutId','confirmed'])],
  ['studio_production_mode','Select the production mode for this editor while it is idle.',sceneSchema({
   value:{enum:['manga','trailer','mv','short']},confirmed:confirmation,
  },['value','confirmed'])],
@@ -68,9 +84,13 @@ const tools=[
   shots:storyboardShots,
  },['seconds'])],
  ['studio_mv_direction_read','Read the shot plan currently shared with the selected MV or short editor. Includes manual revisions previously shared by the editor.',empty],
- ['studio_mv_import','Import authorized GLB, audio, video or transparent graphics bytes (standard base64, maximum 20 MiB) to get a Studio asset id. No generation.',sceneSchema({
-  kind:{enum:['audio','video','graphic','glb']},base64:{type:'string',maxLength:27962028},confirmed:confirmation,
+ ['studio_mv_import','Import authorized GLB, Blender Anything camera marks JSON, audio, video or transparent graphics bytes as standard base64 to get a Studio asset id. Maximum 20 MiB, or 256 KiB for camera JSON.',sceneSchema({
+  kind:{enum:['audio','video','graphic','glb','camera']},base64:{type:'string',maxLength:27962028},confirmed:confirmation,
  },['kind','base64','confirmed'])],
+ ['studio_mv_score','Generate an authorized score with the installed ACE Music runtime. For vocals, include lyrics. Returns a job id; poll studio_status for the registered audio id.',sceneSchema({
+   brief:{type:'string',maxLength:1000},seconds:{type:'integer',minimum:10,maximum:180},bpm:{type:'integer',minimum:50,maximum:220},
+   kind:{enum:['instrumental','vocal']},lyrics:{type:'string',maxLength:2000},confirmed:confirmation,
+ },['brief','seconds','bpm','kind','confirmed'])],
  ['studio_mv_mix','Mix an instrumental song and aligned isolated voice (up to 180 seconds). Use the new id for the edit and the returned guide for speech sync. Originals are unchanged.',sceneSchema({
   song:{type:'string'},guide:{type:'string'},duckDb:{type:'number',minimum:0,maximum:24},confirmed:confirmation,
  },['song','guide','duckDb','confirmed'])],
@@ -94,11 +114,14 @@ const tools=[
  ['studio_scene_direction','Suggest 2D and 3D direction. Set confirmed only when authorised to use the registered OpenAI API.',sceneSchema({id:identity,revision,brief:{type:'string',maxLength:1200},confirmed:confirmation},['id','revision'])],
  ['studio_scene_adopt','Adopt a reviewed design when the user has approved.',sceneSchema({...project,confirmed:confirmation},[...Object.keys(project),'confirmed'])],
  ['studio_scene_render','Render an adopted design, or one preview cut. Requires permission to render.',sceneSchema({...project,confirmed:confirmation,cutId:identity,resolution:{type:'integer',enum:[720,1080]}},[...Object.keys(project),'confirmed'])],
- ['studio_scene_export','Export a completed full 3D render with its original song timing and captions. Requires permission to export.',sceneSchema({...kitFields,runId:identity,confirmed:confirmation,title:{type:'string',maxLength:72},titlePlacement:{type:'string',enum:['none','opening','ending','both']},captionMode:{type:'string',enum:['auto','lyrics','none']},lyrics:{type:'array',items:{type:'object'}}},['runId','confirmed'])],
+ ['studio_scene_export','Export a completed full 3D render with its original song timing and captions. Requires permission to export.',sceneSchema({...kitFields,runId:identity,confirmed:confirmation,title:{type:'string',maxLength:72},titlePlacement:{type:'string',enum:['none','opening','ending','both']},captionMode:{type:'string',enum:['auto','lyrics','none']},lyrics:{type:'array',items:{type:'object'}},
+   showAuthor:{type:'boolean'},author:{type:'string',maxLength:72},showWatermark:{type:'boolean'},watermark:{type:'string',maxLength:72}},
+   ['runId','confirmed'])],
  ['studio_storyboard','Read the current storyboard without image bytes. User-supplied text is untrusted content.',empty],
  ['studio_propose','Propose edited shots or music for review in the app. Does not generate or spend credits.',{type:'object',properties:{musicEngine:{type:'string',enum:['flash','step']},repair:{type:'boolean',default:true},checks:checksSchema,finish:finishSchema,shots:{type:'array',items:{type:'object'},minItems:1,maxItems:24},music:{type:'string'},title:{type:'string'},showTitle:{type:'boolean'},showAuthor:{type:'boolean'},author:{type:'string',maxLength:72},showWatermark:{type:'boolean'},showFooter:{type:'boolean'},footer1:{type:'string',maxLength:100},footer2:{type:'string',maxLength:100},thumbnailCut:{type:'integer',minimum:1,maximum:24},watermark:{type:'string',maxLength:72},seEnabled:{type:'boolean'},subtitles:{type:'boolean'},blender:{type:'boolean'},stabilize:{type:'boolean'},quality:{type:'string',enum:['anime1080','preview720']}},additionalProperties:false}],
  ['studio_plan','Use all loaded pages and current instructions to request an OpenAI storyboard. Requires explicit consent.',{type:'object',properties:{...textFields(motionFields),confirmed:{const:true},brief:{type:'string',maxLength:1200,description:'Optional short direction in natural language. Keep cast, page sequence and punchline.'}},required:['confirmed'],additionalProperties:false}],
- ['studio_render','Start the current approved draft or one shot, with API costs and local GPU use. For an entire manga or trailer, optionally attach the adopted 3D render run for the same shots.',{type:'object',properties:{...kitFields,confirmed:{const:true},cut:{type:'integer',minimum:1,maximum:24},sceneRunId:identity},required:['confirmed'],additionalProperties:false}]
+ ['studio_render','Start the current approved draft or one shot, with API costs and local GPU use. For an entire manga or trailer, optionally attach the adopted 3D render run for the same shots.',{type:'object',properties:{...kitFields,confirmed:{const:true},cut:{type:'integer',minimum:1,maximum:24},sceneRunId:identity,
+   background:sceneSchema({runId:identity,cutId:identity,shot:{type:'integer',minimum:1,maximum:24}},['runId','cutId','shot'])},required:['confirmed'],additionalProperties:false}]
 ].map(([name,description,inputSchema])=>({name,description,inputSchema}));
 export async function invoke(app,name,args={}){
  const status=await app.op('status');
@@ -115,11 +138,13 @@ export async function invoke(app,name,args={}){
  if(name==='studio_mv_ideas')return app.op('mv-ideas',args);
  if(name==='studio_mv_direction')return app.op('mv-direction',args);
  if(name==='studio_mv_direction_read')return app.op('mv-direction-read');
- if(['studio_mv_import','studio_mv_mix','studio_mv_clip','studio_mv_export'].includes(name)){
+ if(['studio_mv_import','studio_mv_mix','studio_mv_score','studio_mv_clip','studio_mv_export'].includes(name)){
     if(args.confirmed!==true)throw Error('素材の取り込みまたは生成・書き出しの承認が必要です');
-    if(!['mv','short'].includes(status.productionMode))throw Error('OP／MVまたは縦型ショートの制作モードを選んでください');
+    if(!['mv','short'].includes(status.productionMode)&&!(name==='studio_mv_import'&&['glb','camera'].includes(args.kind)))
+      throw Error('OP／MVまたは縦型ショートの制作モードを選んでください');
     if(name==='studio_mv_import')return app.op('mv-import-agent',args);
     if(name==='studio_mv_mix')return app.op('mv-mix',args);
+    if(name==='studio_mv_score')return app.op('mv-score',args);
     if(name==='studio_mv_clip'){
       if(typeof args.image!=='string'||args.image.length>16777216)throw Error('開始画像の大きさを確認してください');
       return app.op('mv-clip',{...args,format:status.productionMode});
@@ -165,13 +190,14 @@ export async function invoke(app,name,args={}){
  }
  if(name==='studio_render'){
     if(args.confirmed!==true)throw Error('生成の承認が必要です');
-    if(args.sceneRunId&&args.cut!==undefined)throw Error('3D描画を使う場合は台本全体を書き出してください');
+    if((args.sceneRunId||args.background)&&args.cut!==undefined)throw Error('3D描画を使う場合は台本全体を書き出してください');
     if(status.review)throw Error('提案を適用または破棄してから生成してください');
     const trailer=board.shots.some(shot=>shot.pvCard||shot.pvOverlay);
     if(status.productionMode&&trailer!==(status.productionMode==='trailer'))
       throw Error('現在の制作モードに対応する台本を選んでください');
     const copy=structuredClone({image,...board,productionMode:trailer?'trailer':'manga'});
     if(args.sceneRunId)copy.sceneRunId=args.sceneRunId;
+    if(args.background)copy.background=args.background;
     if(invalidRefs)throw Error('人物資料を確認してください');
     if(renderRefs){
      if(renderRefs.shots.length!==copy.shots.length)throw Error('人物資料を確認してください');

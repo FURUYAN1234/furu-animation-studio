@@ -4,19 +4,27 @@ import {createReadStream} from 'node:fs';
 import {mkdir,mkdtemp,readFile,rename,writeFile,copyFile,rm} from 'node:fs/promises';
 import {join} from 'node:path';
 import {promisify} from 'node:util';
+import {setTimeout as delay} from 'node:timers/promises';
 import {formFrameExecutable,formFrameResponse,formFrameStatus} from './formframe-setup.mjs';
-import {sceneAssetId} from './scene-plan.mjs';
+import {extendedStages,sceneAssetId} from './scene-plan.mjs';
 
 const execute = promisify(execFile);
 const previewSeconds = 90;
 const resolutionChoices = [720,1080];
 
-async function replaceJson(path,value){
-  const draft = path+'.'+randomUUID()+'.part';
-  try {
+export async function replaceJson(path,value,{renameFile=rename,platform=process.platform}={}){
+  const draft=path+'.'+randomUUID()+'.part';
+  const retryDelays=[25,50,100,200,400,800];
+  try{
     await writeFile(draft,JSON.stringify(value)+'\n',{flag:'wx'});
-    await rename(draft,path);
-  } finally {await rm(draft,{force:true});}
+    for(let attempt=0;;attempt++){
+      try{await renameFile(draft,path);break;}
+      catch(error){
+        if(platform!=='win32'||!['EPERM','EACCES','EBUSY'].includes(error.code)||attempt>=retryDelays.length)throw error;
+        await delay(retryDelays[attempt]);
+      }
+    }
+  }finally{await rm(draft,{force:true});}
 }
 
 async function readJson(path){
@@ -29,6 +37,7 @@ async function classify(cut){
   if(cut.actor&&cut.engine==='formframe')throw Error('この管理版では3D人物の動きにBlenderを使ってください');
   if(cut.foregroundIds.includes('particles'))throw Error('粒子の遮蔽パスは未確認です。カットを保留します');
   if(cut.foregroundIds.includes('pillar')&&cut.engine==='formframe')throw Error('このFormFrame版では柱の透過合成を選べません');
+  if(extendedStages.includes(cut.sceneId))return 'blender';
   if(cut.engine!=='auto')return cut.engine;
   if(cut.actor||cut.mode==='hybrid'||cut.foregroundIds.length)return 'blender';
   return (await formFrameStatus()).state==='ready'?'formframe':'blender';
@@ -71,12 +80,17 @@ async function formFrame(inputFolder,timeout){
 export function createSceneRenderer({data,projects,run}){
   const home=join(data,'scene-runs');
   const active=new Map();
+  const initializations=new Map();
   const path=id=>{
     if(!sceneAssetId(id))throw Error('描画の実行IDを確認してください');
     return join(home,id);
   };
   const status=async id=>{
-    const saved=await readJson(join(path(id),'progress.json'));
+    const folder=path(id);
+    const published=active.get(id);
+    // Keep Windows readers away from the directory entry while the worker replaces it.
+    if(published)return structuredClone(published);
+    const saved=await readJson(join(folder,'progress.json'));
     if(!saved)throw Error('描画の実行情報がありません');
     return saved.status==='running'&&!active.has(id)?{...saved,status:'interrupted'}:saved;
   };
@@ -96,6 +110,18 @@ export function createSceneRenderer({data,projects,run}){
     for await(const chunk of createReadStream(media.file))hash.update(chunk);
     if(hash.digest('hex')!==media.sha256)throw Error('描画後にカットの内容が変わりました');
     return media.file;
+  }
+
+  async function reusable(id,cutId){
+    const ledger=await status(id);
+    if(ledger.status!=='complete'||ledger.preview)throw Error('再利用する背景の本番描画を完了してください');
+    const {design}=await projects.accepted({id:ledger.projectId,revision:ledger.revision,hash:ledger.hash});
+    const cut=design.cuts.find(cut=>cut.cutId===cutId);
+    if(!cut||cut.mode!=='scene3d')throw Error('3D背景だけのカットを選んでください');
+    const state=ledger.cuts.find(cut=>cut.cutId===cutId);
+    const media=material(ledger,state);
+    const file=await preview(id,cutId);
+    return {...media,file,frames:cut.frames,resolution:ledger.resolution,vertical:design.mode==='short'};
   }
 
   async function exportSource(id,mode) {
@@ -134,26 +160,39 @@ export function createSceneRenderer({data,projects,run}){
       const prior=await status(previous.id);
       if(prior.status==='running'||prior.status==='complete')return prior;
     }
+    const initializing=initializations.get(fingerprint);
+    if(initializing)return structuredClone(await initializing);
     if(active.size)throw Error('先に実行中の3D描画を完了してください');
 
     const id=randomUUID();
     const ledger={id,projectId:project.id,revision:project.revision,hash:project.hash,resolution,
       preview,status:'running',startedAt:new Date().toISOString(),
       cuts:selected.map(cut=>({cutId:cut.cutId,state:'pending'}))};
-    active.set(id,ledger);
-    try {
+    const progress=join(path(id),'progress.json');
+    active.set(id,null);
+    const initialized=(async()=>{
       await mkdir(path(id),{recursive:true});
       await mkdir(join(home,'lookup'),{recursive:true});
+      await replaceJson(progress,ledger);
+      const published=structuredClone(ledger);
+      active.set(id,published);
       await replaceJson(index,{id});
-      await replaceJson(join(path(id),'progress.json'),ledger);
-    } catch(error){active.delete(id);throw error;}
+      return published;
+    })();
+    initializations.set(fingerprint,initialized);
+    let submitted;
+    try{submitted=await initialized;}
+    catch(error){active.delete(id);throw error;}
+    finally{initializations.delete(fingerprint);}
 
     const update=async()=>{
-      await replaceJson(join(path(id),'progress.json'),ledger);
+      await replaceJson(progress,ledger);
+      active.set(id,structuredClone(ledger));
       onUpdate(structuredClone(ledger));
     };
     void (async()=>{
-      const deadline=Date.now()+Math.min(project.design.budget.seconds,preview?previewSeconds:7200)*1000;
+      const modernPreview=preview&&selected.some(cut=>extendedStages.includes(cut.sceneId));
+      const deadline=Date.now()+Math.min(project.design.budget.seconds,preview?(modernPreview?180:previewSeconds):7200)*1000;
       for(const [i,cut] of selected.entries()){
         const state=ledger.cuts[i];
         try {
@@ -178,7 +217,8 @@ export function createSceneRenderer({data,projects,run}){
           const engine=await classify(cut);
           Object.assign(state,{state:'running',engine});
           await update();
-          const opts={runId:id,cut,assets:project.assets,mode:project.design.mode,resolution,engine};
+          const opts={runId:id,cut,assets:project.assets,mode:project.design.mode,resolution,engine,
+            ...(modernPreview?{preview:true,budget:remaining()}:{})};
           await run(['scene_worker.py','stage'],opts);
           const details=engine==='blender'
             ?await run(['scene_worker.py','blender'],{...opts,budget:remaining()})
@@ -195,13 +235,17 @@ export function createSceneRenderer({data,projects,run}){
       ledger.status='held';
       ledger.error=error.message;
     }).finally(async()=>{
-      try {await update();}finally{
+      try{await update();}
+      catch(error){
+        ledger.status='held';
+        ledger.error='描画の実行結果を保存できません。'+error.message;
+      }finally{
         active.delete(id);
         onComplete(structuredClone(ledger));
       }
     }).catch(()=>{});
-    return structuredClone(ledger);
+    return structuredClone(submitted);
   }
 
-  return {begin,status,preview,exportSource};
+  return {begin,status,preview,reusable,exportSource};
 }

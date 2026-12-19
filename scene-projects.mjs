@@ -6,7 +6,7 @@ import {dirname,join} from 'node:path';
 import {promisify} from 'node:util';
 import {sceneAssetId, validateScenePlan} from './scene-plan.mjs';
 
-const mediaKinds = ['audio','video','mask','glb'];
+const mediaKinds = ['audio','video','mask','glb','camera'];
 const revisionFile = /^rev-(\d{8})\.json$/;
 const execute = promisify(execFile);
 
@@ -60,7 +60,8 @@ async function immutableJson(path, value) {
   }
 }
 
-const keysFor = cut => [[cut?.source?.assetId,'video'],[cut?.matte?.assetId,'mask'],[cut?.actor?.rigId,'glb']];
+const keysFor = cut => [[cut?.source?.assetId,'video'],[cut?.matte?.assetId,'mask'],[cut?.actor?.rigId,'glb'],
+  [cut?.stageAssetId,'glb'],[cut?.camera?.sourceAssetId,'video'],[cut?.camera?.solveAssetId,'camera']];
 
 export function sceneAssetsOf(plan) {
   const entries = new Map();
