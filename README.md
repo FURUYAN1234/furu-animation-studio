@@ -2,6 +2,8 @@
 
 [![Download the Windows ZIP and run Start.cmd / Windows版をダウンロードして Start.cmd で起動](assets/guide/studio-windows-zip.png)](https://github.com/FURUYAN1234/furu-animation-studio/archive/refs/heads/main.zip)
 
+[Source repository / ソースリポジトリ](https://github.com/FURUYAN1234/furu-animation-studio)
+
 [![Read the illustrated note guide / noteの操作ガイドを読む](assets/guide/studio-note-guide.png)](https://note.com/happy_duck780/n/nf9a11835069c)
 
 [![Play the FURU Animation Studio video guide on YouTube / FURU Animation Studio 全機能ガイドを YouTube で再生](assets/guide/animation-guide.png)](https://www.youtube.com/watch?v=WMRwHJHddio)
@@ -27,6 +29,31 @@ For API charges, check the provider's current rates for the models used in this 
 Music generation / 音楽生成　[ACE Music](https://acemusic.ai) v1 Flash · [Terms of use / 利用規約](LICENSE-ACE-Music.txt)
 
 Author and ending credits are optional and start off for new projects. Edit each label and turn it on when needed. / 作者名と末尾クレジットは新規作品ではオフです。表示の有無と文言はそれぞれ自由に変更できます。
+
+## v1.6.0 · 3D backgrounds and illustrated title logos / 3D背景と描き起こし題字
+
+Create a city or use your own GLB, rehearse the camera, then save the finished background as an MP4 or reuse it in your edit. OP / MV and vertical shorts can also use a transparent title logo designed for the work, with independent author and ending credits. / 街並みや手持ちのGLBでカメラを試写し、背景の本番MP4を保存したり編集に取り込んだりできます。OP／MVと縦型ショートでは、作品に合わせて描き起こした透過題字を使い、作者名と末尾クレジットを個別に表示できます。
+
+### Install and use the 3D tools / 3Dツールを導入して背景を作る
+
+1. Open the environment settings and inspect the 3D tools panel, or use `Setup.cmd --3d-check`. On Windows, use Ubuntu WSL 2. Install the optional components from the panel or run `Setup.cmd --3d-only`. To include them in initial setup use `Setup.cmd --with-3d`. Use `Update.cmd --3d-only` to update the optional components or `Setup.cmd --3d-repair` to repair an installation. Studio keeps its own Blender 5.3.1 separate from other Blender installations. / 「環境・API設定」の3Dツール欄、または `Setup.cmd --3d-check` で状態を確認します。WindowsではUbuntu WSL 2を使います。画面から導入するか `Setup.cmd --3d-only` を実行します。初回セットアップに含める場合は `Setup.cmd --with-3d`、3Dツールだけの更新は `Update.cmd --3d-only`、修復は `Setup.cmd --3d-repair` を使います。Studio用のBlender 5.3.1は既存のBlenderと分離して管理します。
+2. In **Create a city or GLB background** (街・GLBの3D背景を作る), pick the city or register a self-contained GLB (up to 96 MiB). Set the time of day, weather, camera move, travel, field of view and duration. For the city, set a layout seed and optionally enable wall collapse. Choose 720p or 1080p and turn on portrait orientation as needed. / **街・GLBの3D背景を作る** で街並みを選ぶか、単体で使えるGLB（96 MiBまで）を登録します。時間帯、天候、カメラの動き、移動距離、縦画角、長さを設定します。街並みでは配置番号と壁の崩落の有無を指定できます。720pまたは1080pを選び、必要に応じて縦型にします。
+3. Rehearse the framing, render the background, then play the result and save the MP4 or import it into the current edit. The background panel accepts up to 30 seconds at 24 fps. For information on tracking and MCP, see the camera guide. / **構図を試写する** で画角を確認し、**背景を描画する** で本番描画します。動画を再生して確認し、**MP4を保存** または **現在の編集に取り込む** を選びます。この背景パネルは24 fpsで最長30秒です。カメラ解析とMCP操作はカメラガイドを参照してください。 [Camera guide / カメラガイド](THREE-PREVIEW.md)
+
+| Component / ツール | Role / 用途 |
+| --- | --- |
+| [3DWorldBuilding.skill](https://github.com/Newzil-git/3DWorldBuilding.skill) | Scene-building reference / 空間設計の参照資料 |
+| [Cinematic City Blender](https://github.com/Prithvi-Web/cinematic-city-blender) | City-building and shot-design reference / 街並みの構築と撮影設計の参照資料 |
+| [Blender Anything](https://github.com/TiElixir/blender-anything) | Camera-solve tooling for the tracked-footage workflow / 素材映像のカメラ解析に使うツール |
+| [Physika](https://github.com/voyager-so/physika) | Physics for city wall collapse / 街並みの壁の崩落に使う物理演算 |
+
+### Design the title and place the credits / 題字を作りクレジットを置く
+
+1. In OP / MV or Vertical Short, use **作品名・題字** to enter the title and choose a font, an AI-drawn logo, a transparent PNG or no title. Set the appearance position and choose fade, assemble or no entrance effect for an illustrated logo. / OP／MV、または縦型ショートの **作品名・題字** に作品名を入力し、**フォント／AIで描き起こす／透過PNGを使う／表示しない** から選びます。表示位置を指定し、画像題字の登場演出を **フェード／文字が集まる／演出なし** から選べます。
+2. For an AI-drawn title, enter the visual style and any notes. Use local suggestions or request OpenAI direction. Review the design and generation settings, then confirm image generation. You can also copy the prompt for an external generator and import its transparent PNG (up to 8 MiB). Check the exact lettering and transparency in the preview before selecting **この題字を使う**. / AIで描き起こす場合は画風や作品説明を入れ、ローカルまたはOpenAIで案を作ります。デザインと生成条件を確認してから画像を生成します。プロンプトをコピーして外部で作った透過PNG（8 MiBまで）も取り込めます。文字と透過部分をプレビューで確認し、**この題字を使う** を押します。
+3. In **作者名と末尾のクレジット（任意）**, enable each label you want and enter the text. The author appears under the title when it is shown, or at the opening when the title is hidden. Export and check the title, the author, lyrics and ending in playback. / **作者名と末尾のクレジット（任意）** で出したい項目をオンにして文言を入力します。作者名は題字の下に、題字を出さないときは冒頭に表示します。書き出し後は題字、作者名、歌詞、末尾を再生して確認します。
+
+Local suggestions and PNG import run on the computer. OpenAI design sends the title, style and notes to GPT-6.3 Astra. Image generation sends the approved prompt and a blank input canvas to GPT-Image-2.6 Sunburst. It requests one medium-quality transparent PNG at 1536×864 for OP / MV or 864×1536 for a short. / ローカル提案とPNG取り込みは端末内で処理します。OpenAI提案では題名・画風・説明をGPT-6.3 Astraへ、画像生成では確認済みの指示と空の入力画像をGPT-Image-2.6 Sunburstへ送ります。画像生成は中画質の透過PNGを1枚、OP／MVでは1536×864、縦型ショートでは864×1536で要求します。
 
 ## v1.5.0 · Performance, camera and dialogue / 演技・カメラ・台詞
 
@@ -271,6 +298,8 @@ To launch a separate editor, use `--mcp` on an available port and open the URL f
 - Use `studio_storyboard` to read the current edit without the image data. / studio_storyboard で画像本体を除く編集中の情報を取得します。
 - Use `studio_plan` to analyze the pages and `studio_propose` to prepare edits. Review the changes after applying them in the app. / studio_plan で原稿を解析し、studio_propose で編集案を提示します。画面で反映した後に再確認してください。
 - Use `studio_render` to generate the selected shot or all shots. For operations using external APIs, set `confirmed` to `true` within the user's requested scope. / studio_render は選択カットまたは全カットを生成します。外部APIを使う操作は利用者の依頼範囲で confirmed を true にします。
+- For illustrated titles, call `studio_mv_logo` with `action`, `format: "mv" | "short"` and `title`. Review the local `suggest` or authorized `direct` result. Send the chosen `design` and `effect` with `generate`, or pass PNG data as `base64` with `import`. Set `confirmed: true` for authorized operations that require it. Use the returned ID as `titleLogo` with `titleStyle: "ai" | "upload"` and the intended `titleEffect` in the export. / 画像題字は `studio_mv_logo` に `action`、`format: "mv" | "short"`、`title` を渡します。ローカルの `suggest` または許可済みの `direct` の案を確認し、採用した `design` と `effect` を `generate` に渡すか、`import` にPNGの `base64` を渡します。確認が必要な操作は許可を得たうえで `confirmed: true` を指定します。返却IDを `titleLogo` に指定し、`titleStyle: "ai" | "upload"` と使う `titleEffect` を書き出しに渡します。
+- Pick the production mode before importing a rendered 3D background. Use `studio_3d_tools_status` to inspect the installation, `studio_background_create` to render, `studio_scene_status` to follow the run and `studio_background_import` to obtain a timeline asset ID. / 描画済み3D背景の取り込み前に制作モードを選びます。`studio_3d_tools_status` で導入状態を確認し、`studio_background_create` で描画、`studio_scene_status` で進捗を確認します。`studio_background_import` でタイムライン用素材IDを取得します。
 - Install both bundled skill folders in your client's skills directory. / [Studio制作スキル](skill/furu-animation-studio/SKILL.md) と[汎用の創作映像スキル](skill/creative-video-direction/SKILL.md) は、それぞれフォルダーごとクライアントのスキルディレクトリへ入れてください。
 
 ## Match a 3D background to an animated character / 2D人物と3D背景の撮影を合わせる

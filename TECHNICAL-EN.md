@@ -1,4 +1,24 @@
-# FURU Animation Studio v1.5.0 — Manga animation, music-led editing and trailers
+# FURU Animation Studio v1.6.0 — Manga animation, music-led editing and trailers
+
+## v1.6.0 — Blender backgrounds and illustrated title assets
+
+### Scene generation and camera input
+
+The app provides two background sources: a procedural city built in Blender and a self-contained GLB. A city seed controls layout. Lighting presets, haze or rain, and camera trajectories give the editor repeatable shot inputs. For a wall collapse, Blender integrates Physika simulation. 3DWorldBuilding.skill and Cinematic City Blender supply design references. Blender Anything supplies camera-solve tooling. The render inputs can include a registered source clip and corresponding camera-mark JSON. Review the result against the original clip before adopting the design. Manual camera keys remain available.
+
+The optional setup provisions Blender 5.3.1 and the four pinned components inside the Studio runtime. Downloads are checked against locked size and SHA-256 values before extraction. The installer supports status, install, update and repair. The standalone background path renders a lightweight preview or a reusable 720p/1080p MP4 at 24 fps. In MCP, capture the completed run and cut IDs and import the rendered clip before using it as an asset in an MV or short. Hybrid scenes bind background rendering, camera timing and the character matte to the same cut. See the [camera and MCP procedure](THREE-PREVIEW.md).
+
+### Title direction, raster asset and composition
+
+The title pipeline separates design from rasterization and export. A local proposal produces a design and entrance recommendation. Authorized OpenAI direction uses GPT-6.3 Astra via POST `/v1/responses` and validates a structured design and effect. With separate authorization, Studio sends the reviewed design prompt and a blank input canvas to GPT-Image-2.6 Sunburst via POST `/v1/images/edits`. The request specifies one medium-quality transparent PNG at 1536×864 for OP / MV and 864×1536 for vertical shorts. The import route accepts a transparent PNG of up to 8 MiB. Both image routes validate and normalize alpha before saving the candidate under a local asset ID. Editing the title or switching the target format calls for checking suitability of the title image again.
+
+Export uses the selected title style, asset ID, placement and entrance effect. The compositor places a visibly separate author line below the title or in the opening without a title. The author and the ending credit have independent switches. Both start off in new projects. Song time, title cue time and lyrics stay on the same finished timeline. The manga title layout follows its existing path.
+
+### What was measured on 2026-12-19
+
+- In a 3D candidate test, the six-shot 1920×1080 sample delivered 720 frames at 24 fps over 30 seconds. The frame audit detected zero black frames and zero consecutive identical frames. The 600 source character frames went through AnimeSharpV2. The city sample used manually matched H3 camera trajectories. Automatic camera solving was checked separately with calibration footage.
+- In a title candidate test, an externally produced PNG was imported and used in a separate 30-second vocal sample. Full playback confirmed the title, author line, nine lyric cues and ending credit. The AAC track matched the pre-logo vocal export.
+- Direct API verification against the v1.6.0 title candidate received HTTP 200 on both OpenAI calls. The returned landscape logo was 1536×864 RGBA with 74% fully transparent pixels. Preview and adoption were exercised. The separate vocal sample used the imported artwork. Portrait generation was specified in the implementation and checked through local UI and export paths. The observed real image API response was landscape.
 
 ## Rehearsing a camera move and remaking a video
 
