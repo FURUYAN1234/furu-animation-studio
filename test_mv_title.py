@@ -23,7 +23,7 @@ class TitleArtwork(unittest.TestCase):
             logo=load_logo(path)
         self.assertEqual(logo.size,(500,140))
         for width,height in [(1920,1080),(720,1280)]:
-            title, author, size, anchor, byline, offset=title_pictures((width,height),"ignored","FURU",logo)
+            title, author, size, anchor, byline, offset=title_pictures((width,height),"ignored","NOVA",logo)
             self.assertTrue(.75 <= title.width/width <= .85)
             self.assertGreater(byline[1],anchor[1]+title.height)
             self.assertAlmostEqual(anchor[0]+title.width/2,byline[0]+author.width/2,delta=1)
@@ -47,8 +47,8 @@ class TitleArtwork(unittest.TestCase):
 
     def test_long_font_title_stays_inside_the_vertical_title_zone(self):
         title, author, size, anchor, byline, offset=title_pictures(
-            (720,1280),"崩壊都市を駆け抜けろ！最後の夜明けまで届かない歌とオレンジ色の空"*2,
-            "作者　FURU／FURU Animation Studio",
+            (720,1280),"霧の港へ手紙を届けろ！遠い灯台から聞こえる歌とあかね色の夜明けへ"*2,
+            "作者　NOVA／Blue Lantern Features",
         )
         self.assertLessEqual(title.width,605)
         self.assertLessEqual(title.height,294)
@@ -58,7 +58,7 @@ class TitleArtwork(unittest.TestCase):
 
 class TitleTiming(unittest.TestCase):
     def test_assembly_reconstructs_exact_logo_by_frame_fifteen(self):
-        title, author, size, anchor, byline, _=title_pictures((480,270),"ignored","FURU",fixture().crop((200,180,700,320)))
+        title, author, size, anchor, byline, _=title_pictures((480,270),"ignored","NOVA",fixture().crop((200,180,700,320)))
         frames=list(entering(title,author,size,anchor,byline,"assemble",32))
         self.assertNotEqual(frames[0].tobytes(),frames[14].tobytes())
         self.assertNotEqual(frames[5].tobytes(),frames[9].tobytes())

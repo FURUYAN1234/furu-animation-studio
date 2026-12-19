@@ -83,11 +83,11 @@ class SetupRuntime(unittest.TestCase):
     def test_trailer_end_graphic_keeps_approved_title_and_author(self):
         out = self.home.parent/'pv.ass'
         worker.subtitle(out,'',0,2)
-        preview_card(out,{'pvOverlay':{'role':'end','treatment':'noir'},'screenText':'名前を呼ばないで'},dict(title='街が、声を覚える。',author='作・FURU',showAuthor=True),2,worker.timestamp)
+        preview_card(out,{'pvOverlay':{'role':'end','treatment':'noir'},'screenText':'手紙を預けないで'},dict(title='港に、霧がかかる。',author='作・NOVA',showAuthor=True),2,worker.timestamp)
         text = out.read_text()
         self.assertNotIn('次回',text)
         self.assertNotIn('\\nDialogue:',text.split('[Events]',1)[0])
-        for word in ('名前を呼ばないで','街が、声を覚える。','作・FURU',r'\move(',r'\fad('):
+        for word in ('手紙を預けないで','港に、霧がかかる。','作・NOVA',r'\move(',r'\fad('):
             self.assertIn(word,text)
 
     def test_controls(self):
