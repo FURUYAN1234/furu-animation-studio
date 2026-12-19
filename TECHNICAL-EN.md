@@ -1,4 +1,4 @@
-# FURU Animation Studio v1.4.1 — Manga animation, music-led editing and trailers
+# FURU Animation Studio v1.5.0 — Manga animation, music-led editing and trailers
 
 ## Rehearsing a camera move and remaking a video
 
@@ -66,3 +66,19 @@ The short film made from a cover and five pages runs for 67.5 seconds. This is a
 The vertical editor suggests 6–30 second durations from selected clips and respects a specified length. It exports 720×1280 or 1080×1920 at 24 fps and lets users position each crop. Captions, work titles and transparent artwork are independent layers.
 
 A singing shot stores the source song offset and frame count on a 48 kHz audio clock. A separate vocal guide can drive H3. Export preserves the shot speed, rejects a mismatch with the timeline before encoding, and merges the original soundtrack. A matching soundtrack does not establish phoneme accuracy. Users choose the sung intervals in the editor.
+
+## Direct motion, camera and sound together
+
+In OP/MV or vertical short mode, open H3 keyframes, shot settings and the local theatrical study. Choose an exchange of glances, a full-body chase, a move toward the lens or a quiet confrontation. Edit the camera, lighting, recurring detail and action in each shot. The local study produces text. Image analysis and rendering are separate steps.
+
+For example, a performer peeks over an umbrella and flicks it across the lens. Drop the drums as the fabric crosses the frame. Bring the bass back when the eyes meet through the rain.
+
+Load an instrumental or generate one with ACE Music. Before placing synced shots, add a separate voice recording with leading silence aligned to the track. Set music reduction to 0–24 dB and audition the updated mix. Both inputs must fit within 180 seconds and the voice must end within the music. Each adjustment starts from the original instrumental.
+
+Select speech and enter the speaker, line and shot start. The isolated voice guides H3 unless a separate guide is selected. For dialogue, prepare a guide per speaker on the same clock. Check the mouth, final syllables and music recovery in the finished video.
+
+### Reproducing a dialogue mix
+
+Import each track with studio_mv_import. Call studio_mv_mix with song (instrumental ID), guide (voice ID), duckDb and confirmed. Use the returned id as the song for both editing and sync. Pass guide as singing.guide, speech as singing.delivery, the speaker as singer, the line as lyrics and the 24 fps start frame as start.
+
+The mixer decodes 48 kHz stereo and measures voice RMS in 10 ms windows. It looks ahead about 40 ms, briefly holds the reduction and releases over about 180 ms. A common gain caps the combined peak at 0.95 before 16-bit PCM encoding. Silent inputs and voice overruns are rejected. This measures level, so music leaking into the guide can also lower the backing track.

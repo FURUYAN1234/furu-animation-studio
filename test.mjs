@@ -129,7 +129,7 @@ test('stdio initialization, tool discovery and live status',async()=>{
  assert.equal((await rpc(1,'initialize',{protocolVersion:'2025-06-18'})).protocolVersion,'2025-06-18');
  await rpc(undefined,'notifications/initialized',{});
  assert.deepEqual((await rpc(2,'tools/list',{})).tools.map(t=>t.name).sort(),[
-  'studio_environment','studio_mv_clip','studio_mv_direction','studio_mv_direction_read','studio_mv_export','studio_mv_ideas','studio_mv_import',
+  'studio_environment','studio_mv_clip','studio_mv_direction','studio_mv_direction_read','studio_mv_export','studio_mv_ideas','studio_mv_import','studio_mv_mix',
   'studio_plan','studio_production_mode','studio_prompt_kit','studio_propose','studio_render','studio_scene_adopt','studio_scene_direction',
   'studio_scene_export','studio_scene_render','studio_scene_save','studio_scene_status',
   'studio_short_advice','studio_status','studio_storyboard','studio_three_preview','studio_three_render','studio_three_reopen'

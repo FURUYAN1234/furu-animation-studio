@@ -31,7 +31,7 @@ function buttons(){
  const locked=studioBusy||pending;
  $('productionMode').disabled=locked;
  $('mvMovement').disabled=locked;
- for(const id of ['mvSong','mvVideos','mvGraphics','mvScore','mvStill','mvGenerate','mvVocalGuide'])$(id).disabled=locked;
+ for(const id of ['mvMixVoice','mvMixDb','mvMixApply','mvSong','mvVideos','mvGraphics','mvScore','mvStill','mvGenerate','mvVocalGuide'])$(id).disabled=locked;
  $('mvAdd').disabled=locked||!assets.length||cuts.length>=120;
  $('mvRender').disabled=locked||(!short&&!song)||!cuts.length;
  const canDesign=cuts.length&&Boolean(short||song);
@@ -959,6 +959,25 @@ $('mvSong').onchange=()=>{
  });
 };
 
+$('mvMixApply').onclick=()=>perform(async()=>{
+ const file=$('mvMixVoice').files[0];
+ const duckDb=$('mvMixDb').valueAsNumber;
+ if(!song)throw Error('先に基準の曲を読み込んでください');
+ if(cuts.some(c=>c.asset.singing))throw Error('同期済みカットを外してから曲を変更してください');
+ if(!file&&!song.guide)throw Error('声だけの音源を選んでください');
+ if(!Number.isFinite(duckDb)||duckDb<0||duckDb>24)throw Error('曲を下げる量は0〜24 dBです');
+ const backing=song.backing??song;
+ const guide=file?(await load(file,'audio')).id:song.guide;
+ const mix=await request('/mv-mix',JSON.stringify({song:backing.id,guide,duckDb}));
+ song={id:mix.id,duration:mix.seconds,guide,backing,duckDb,name:backing.name+' ＋ 声（伴奏 −'+duckDb+' dB）'};
+ $('mvMixVoice').value='';
+ $('mvListen').src='/mv-audio/'+song.id;
+ $('mvListen').hidden=false;
+ $('mvAudioInfo').textContent=song.name+' ／ '+seconds(song.duration*mvFps)+'秒';
+ updateSchedule();
+ saveWorkspace();
+});
+
 $('mvVideos').onchange=()=>{
  const files=[...$('mvVideos').files];
  $('mvVideos').value='';
@@ -1064,7 +1083,7 @@ $('mvGenerate').onclick=()=>void perform(async()=>{
   if(delivery==='speech'&&motion.includes('歌う人物を一人に保ち、口元を見せる。'))throw Error('台詞に合わせるには「動かす内容」から歌唱の指示を外してください');
   if(delivery==='speech'&&!$('mvSingLine').value.trim())throw Error('口パクに使う台詞を入力してください');
   if(!singer||!song||!Number.isFinite(start)||start<0)throw Error('基準の曲、声を出す人物、カット開始時刻を指定してください。');
-  const guide=guideFile?(await load(guideFile,'audio')).id:null;
+  const guide=guideFile?(await load(guideFile,'audio')).id:(delivery==='speech'?song.guide??null:null);
   singing={delivery,song:song.id,singer,start:framesFor(start),guide,lyrics:$('mvSingLine').value.trim()};
  }
  const job=await request('/mv-clip',JSON.stringify({...await readImage(file),seconds:length,motion,format:short?'short':'mv',singing}));
@@ -1131,6 +1150,8 @@ function restoreWorkspace(mode){
  graphics=previous?.graphics||[];
  cuts=previous?.cuts||[];
  song=previous?.song;
+ $('mvMixVoice').value='';
+ $('mvMixDb').value=song?.duckDb??8;
  filmingVocal=previous?.filmingVocal;
  appliedCamera=previous?.appliedCamera??'';
  for(const id of editingFields)$(id).value=previous?.fields?.[id]??(mode==='short'&&id==='mvTitlePlacement'?'none':defaultFields[id]);

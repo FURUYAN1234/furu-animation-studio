@@ -295,6 +295,55 @@ def make_clip(settings, folder):
            mvClip={'id': folder.name, 'seconds': duration(asset), 'events': events, 'singing':sync, 'vertical':bool(settings.get('vertical'))})
 
 
+def mix_voice(settings, target):
+    """Keep the two originals, including the guide's silent lead-in."""
+    import wave
+    rate, hop = 48000, 480
+
+    def read_track(key):
+        source = ASSETS / (settings[key] + '.audio')
+        data = subprocess.run(
+            ['ffmpeg', '-v', 'error', '-nostdin', '-protocol_whitelist', 'file,pipe', '-format_whitelist', 'wav,mp3,flac,ogg,aac,mov,mp4,m4a,3gp,3g2,mj2,matroska,webm',
+             '-i', str(source), '-t', '181', '-vn', '-ac', '2', '-ar', str(rate),
+             '-f', 'f32le', 'pipe:1'], capture_output=True, check=True).stdout
+        track = np.frombuffer(data, dtype='<f4').reshape(-1, 2)
+        if len(track) > rate*180:
+            raise ValueError('音声ミックスには180秒以内の曲と声を使ってください')
+        if not len(track) or not np.isfinite(track).all() or np.max(np.abs(track)) < .0001:
+            raise ValueError('無音の素材があります。曲と声を確認してください')
+        return track
+
+    music, voice = read_track('song'), read_track('guide')
+    n = len(music)
+    if len(voice) > n:
+        raise ValueError('声が曲より長いため、語尾を残せる長さの曲を使ってください')
+    # Measure both channels separately so that anti-phase stereo cannot cancel.
+    padded = np.pad(voice, ((0, -n % hop + n - len(voice)), (0, 0)))
+    rms = np.sqrt(np.mean(np.square(padded.reshape(-1, hop, 2)), axis=(1, 2)))
+    active = np.clip((rms / rms.max() - .012) / .043, 0, 1)
+    # Start 40 ms early, hold through syllables and let the music return gently.
+    held = np.max(np.lib.stride_tricks.sliding_window_view(
+        np.pad(active, (9, 4)), 14), axis=1)
+    for i in range(1, len(held)):
+        held[i] = max(held[i], held[i-1] - 1/18)
+    control = np.convolve(np.pad(held, (2, 2), mode='edge'), np.ones(5)/5, mode='valid')
+    gain = 10 ** (-settings['duckDb'] * control / 20)
+    mixed = np.empty_like(music)
+    points = np.arange(len(gain))*hop
+    for begin in range(0, n, rate):
+        end = min(n, begin+rate)
+        level = np.interp(np.arange(begin, end), points, gain)
+        mixed[begin:end] = music[begin:end]*level[:, None] + padded[begin:end]
+    peak = float(np.max(np.abs(mixed)))
+    if peak < .0001:
+        raise ValueError('合成結果が無音です。入力トラックを確認してください')
+    mixed *= min(1, .95/peak)
+    with wave.open(str(ASSETS/(target+'.audio')), 'wb') as wav:
+        wav.setparams((2, 2, rate, 0, 'NONE', ''))
+        wav.writeframes(np.rint(mixed*32767).astype('<i2').tobytes())
+    return dict(id=target, seconds=n/rate, guide=settings['guide'], duckDb=settings['duckDb'])
+
+
 def make_score(settings, folder):
     from flash import score
     report(stage='ACE Music • 新曲を生成')
@@ -316,6 +365,7 @@ if __name__ == '__main__':
         if mode=='render':export_timeline(json.load(sys.stdin),folder)
         elif mode=='review':report(**review_timeline(json.load(sys.stdin),folder))
         elif mode=='clip':make_clip(json.load(sys.stdin),folder)
+        elif mode=='mix':report(**mix_voice(json.load(sys.stdin),job_id))
         elif mode=='score':make_score(json.load(sys.stdin),folder)
         else:raise ValueError('OP／MVの操作を確認してください。')
     except Exception as error:

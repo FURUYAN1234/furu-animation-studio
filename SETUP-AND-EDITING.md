@@ -99,3 +99,23 @@ SEは標準オンです。動きに合わせて候補を入れ、必要な音だ
 「動画作成」のすぐ上で、動画（MP4）とサムネイル（PNG）を選びます。初期設定では両方を Windows の「ダウンロード」に自動保存します。片方だけ選択することも、両方外して手動で保存することもできます。既存の同名ファイルは上書きせず、連番を付けます。
 
 自動保存できなかった場合は、空き容量や書き込み権限を確認し、「保存だけ再試行」を押すと失敗した分だけ保存できます。再生成は行いません。１カットの試作と修正候補は手動保存です。編集を再開するには「編集データを保存」で別途 JSON を保存してください。
+
+## 動作からカメラと音を決める
+
+「OP／MV」または「縦型ショート」で「キーフレームからH3映像を作る」→「撮影案とカットの設定」→「劇場アニメの演出案を組む」を開きます。演技は視線の駆け引き、全身アクションと追走、手前へ飛び出す、静かな対峙の4種類。撮り方、光と色、小物を選び、人物と周囲の動き、カメラをカットごとに直せます。ローカルの撮影案は文章です。画像解析や動画生成は別の工程です。
+
+例えば、傘の縁から片目だけを見せて相手を誘う。手首で傘を返すとレンズの前を布が横切る。その一拍だけドラムを抜き、雨粒の向こうで目が合った瞬間にベースを戻す。動き出す理由と音が戻る瞬間を決めると、カットごとに速さを変えられます。
+
+「曲と映像素材」で伴奏を選ぶか、ACE Musicでインストを作ります。「声に合わせて伴奏を下げる」で、曲の先頭から発話までの無音を入れた声だけの音源を選びます。話す間の下げ幅を0〜24 dBから選び、更新して試聴します。設定し直すと元の伴奏から再計算します。音源は各180秒以内、声は伴奏の長さ以内。調整は同期カットを配置する前に行います。
+
+画面で話す人物には「声の種類」で「台詞」を選び、人物、台詞、カット開始時刻を指定します。ミックスで使った声が口の動きのガイドになります。別のガイドを選んだときはそのファイルを優先します。複数人の会話では話者ごとに同じ時間軸の声を用意してください。最後に口の開閉、語尾、音楽が戻る位置を動画で確認します。
+
+## Direct motion, camera and sound together
+
+In OP/MV or vertical short mode, open H3 keyframes, shot settings and the local theatrical study. Choose an exchange of glances, a full-body chase, a move toward the lens or a quiet confrontation. Edit the camera, lighting, recurring detail and action in each shot. The local study produces text. Image analysis and rendering are separate steps.
+
+For example, a performer peeks over an umbrella and flicks it across the lens. Drop the drums as the fabric crosses the frame. Bring the bass back when the eyes meet through the rain.
+
+Load an instrumental or generate one with ACE Music. Before placing synced shots, add a separate voice recording with leading silence aligned to the track. Set music reduction to 0–24 dB and audition the updated mix. Both inputs must fit within 180 seconds and the voice must end within the music. Each adjustment starts from the original instrumental.
+
+Select speech and enter the speaker, line and shot start. The isolated voice guides H3 unless a separate guide is selected. For dialogue, prepare a guide per speaker on the same clock. Check the mouth, final syllables and music recovery in the finished video.

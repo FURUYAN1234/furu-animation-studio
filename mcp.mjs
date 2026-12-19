@@ -71,6 +71,9 @@ const tools=[
  ['studio_mv_import','Import authorized GLB, audio, video or transparent graphics bytes (standard base64, maximum 20 MiB) to get a Studio asset id. No generation.',sceneSchema({
   kind:{enum:['audio','video','graphic','glb']},base64:{type:'string',maxLength:27962028},confirmed:confirmation,
  },['kind','base64','confirmed'])],
+ ['studio_mv_mix','Mix an instrumental song and aligned isolated voice (up to 180 seconds). Use the new id for the edit and the returned guide for speech sync. Originals are unchanged.',sceneSchema({
+  song:{type:'string'},guide:{type:'string'},duckDb:{type:'number',minimum:0,maximum:24},confirmed:confirmation,
+ },['song','guide','duckDb','confirmed'])],
  ['studio_mv_clip','Submit an authorized H3 shot using a still and a 1–8 second duration. For vocal sync, use a registered audio track and source start at 24 fps. For speech set singing.delivery to speech, singer to the speaker, lyrics to the line and guide to the aligned isolated voice track. Returns a job id. Poll studio_status.',sceneSchema({
   width:{type:'integer',minimum:40},height:{type:'integer',minimum:40},
   image:{type:'string',maxLength:16777216},seconds:{type:'number',minimum:1,maximum:8},
@@ -112,10 +115,11 @@ export async function invoke(app,name,args={}){
  if(name==='studio_mv_ideas')return app.op('mv-ideas',args);
  if(name==='studio_mv_direction')return app.op('mv-direction',args);
  if(name==='studio_mv_direction_read')return app.op('mv-direction-read');
- if(['studio_mv_import','studio_mv_clip','studio_mv_export'].includes(name)){
+ if(['studio_mv_import','studio_mv_mix','studio_mv_clip','studio_mv_export'].includes(name)){
     if(args.confirmed!==true)throw Error('素材の取り込みまたは生成・書き出しの承認が必要です');
     if(!['mv','short'].includes(status.productionMode))throw Error('OP／MVまたは縦型ショートの制作モードを選んでください');
     if(name==='studio_mv_import')return app.op('mv-import-agent',args);
+    if(name==='studio_mv_mix')return app.op('mv-mix',args);
     if(name==='studio_mv_clip'){
       if(typeof args.image!=='string'||args.image.length>16777216)throw Error('開始画像の大きさを確認してください');
       return app.op('mv-clip',{...args,format:status.productionMode});

@@ -331,6 +331,18 @@ export async function start(api=local(),{stdio=false,port=studioPort()}={}){
       stream.headers={'x-studio-media':p.kind};
       return uploadMv(stream);
     }
+    case 'mv-mix':{
+      filmMode({});
+      idle();
+      const {song,guide,duckDb}=p;
+      if(!Number.isFinite(duckDb)||duckDb<0||duckDb>24)throw Error('曲を下げる量は0〜24 dBです');
+      if(song===guide)throw Error('伴奏と声は別の素材を指定してください');
+      for(const id of [song,guide]){
+        if(typeof id!=='string'||!mediaId.test(id)||!(await stat(join(mvAssets,id+'.audio')).catch(()=>null))?.isFile())
+          throw Error('曲と声の素材を確認してください');
+      }
+      return run(['mv_worker.py','mix',randomUUID()],{song,guide,duckDb});
+    }
     case 'mv-clip':{
       idle();
       const seconds=p.seconds,motion=String(p.motion||'').trim();

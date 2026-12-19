@@ -104,6 +104,16 @@
       <label id="mvScoreLyricsField" hidden>歌詞<textarea id="mvScoreLyrics" rows="4" maxlength="2000" placeholder="歌わせる歌詞を入れる"></textarea></label>
       <button id="mvScore" type="button">ACE Musicで曲を作る</button>
     </details>
+    <details id="mvMixPanel">
+      <summary>声に合わせて伴奏を下げる</summary>
+      <p>先に伴奏を選び、曲の先頭から台詞までの無音を含む声の音源を入れます。最長180秒。口パクの生成前に調整してください。</p>
+      <div class="fields">
+        <label>声だけの音源<input id="mvMixVoice" type="file" accept="audio/*"></label>
+        <label>話す間に下げる量（dB）<input id="mvMixDb" type="number" min="0" max="24" value="8" step="0.5"></label>
+      </div>
+      <button id="mvMixApply" type="button">声を重ねて試聴用の曲を更新</button>
+      <p>更新した曲を書き出しにも使います。再調整は元の伴奏から行い、声は台詞の口パクにも使います。</p>
+    </details>
     <p id="mvAudioInfo" role="status"></p>
     <details><summary>キーフレームからH3映像を作る</summary>
       <div class="fields">
@@ -359,7 +369,7 @@
 </fieldset></article></section>
 <article id="result" hidden><div class="row"><h2 id="step" aria-live="polite"></h2><a id="saveThumb" hidden download="thumbnail.png">サムネイルを保存 ↓</a><a id="save" hidden download="anime.mp4">MP4を保存 ↓</a></div><progress id="busy"></progress><video controls hidden playsinline></video><p id="where"></p><div id="exportStatus" role="status"></div>
 <div id="kitResult" hidden><p id="kitStatus" role="status"></p><button type="button" id="kitSave">動画と資料を別フォルダーに保存</button></div><a href="https://acemusic.ai" target="_blank" rel="noopener noreferrer">ACE Music</a><section id="checkReport" aria-live="polite"></section></article>
-<footer>FURU ANIMATION STUDIO　/　1.4.1 <span>Three.js · MULTI PAGE　 ·　 1080p / 720p　 ·　 24 fps</span></footer>
+<footer>FURU ANIMATION STUDIO　/　1.5.0 <span>Three.js · MULTI PAGE　 ·　 1080p / 720p　 ·　 24 fps</span></footer>
 </main>
 <dialog><div class="row"><h2>環境・API設定</h2><button id="close">閉じる</button></div>
 <p id="mode"></p><div id="form"><label>OpenAI API キー<input type="password" id="oa" autocomplete="off"></label><label>Gemini API キー<input type="password" id="gm" autocomplete="off"></label>

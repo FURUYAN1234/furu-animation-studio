@@ -106,3 +106,9 @@ When tools/list includes studio_three_preview, use the real preview images to ju
 - For a saved Studio design, pass id, revision, hash, cutId and frames. The returned frames show the stage camera only. Verify the person, mask, singing and foreground interactions on a real composite with studio_scene_render. Keep the source camera relationship intact.
 - For standalone motion, use a built-in stage or import an authorized self-contained animated GLB and optional WAV with studio_mv_import in MV or short mode. Pass a plan with frames, stage, optional assetId and audioId, and keys from frame 0 to frames-1. Each key uses eye and target in Y-up coordinates, vertical fov in degrees, optional roll, exposure and dawn (0 to 1). Set cut on the first key of a new shot. Plan options include sky, water at Y=0, stars, fog, bloom, clip, vertical and the user's title, author and credit.
 - Only submit studio_three_render with the same plan, returned hash and confirmed=true if authorized. Poll studio_status for that run until busy is false, check error and checks.reviewFrames, inspect those frames and neighboring frames, fix the cause and preview again. A clean brightness check cannot certify motion or identity. Use studio_three_reopen with the run id to restore the plan. Play the actual final MP4 with sound.
+
+## OP／MV・縦型ショートで台詞を音楽に重ねる
+
+- 先に用途を聞き、インストのみ、歌、台詞、語りを区別する。音声や雰囲気の指定を尊重する。完成ミックスがある場合は二重に重ねない。
+- tools/list に studio_mv_mix があれば、伴奏と同じ時間軸で先頭の無音を残した声を別々に studio_mv_import で登録。各180秒以内、声は伴奏の長さまで。許可範囲を確認し studio_mv_mix に song、guide、duckDb（0〜24）、confirmed:true を渡す。戻った id は試聴・編集・studio_mv_clip の singing.song に共用する。再調整には元の伴奏IDを使う。
+- 台詞なら singing.delivery=speech、singer に話者、lyrics に正確な台詞、start に24 fpsでの開始フレーム、guide に声だけのIDを指定。複数人なら各カットの話者だけのガイドを使う。画面外の語りに口の同期は付けない。声と曲を確定してから同期カットを生成し、語尾や声のない間の口も確認する。
