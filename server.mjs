@@ -26,6 +26,7 @@ import {randomBytes,randomUUID} from 'node:crypto';
 import {spawn} from 'node:child_process';
 import {createInterface} from 'node:readline';
 import {direct,speech,validate,voices,models,local} from './providers.mjs';
+import {videoSettings,renderMuse,resumeMuse} from './muse.mjs';
 const root=fileURLToPath(new URL('.',import.meta.url)),data=join(root,'data'),cache=join(data,'cache');
 const win=process.platform==='win32';
 const loopback='127.0.0.1';
@@ -88,7 +89,14 @@ async function body(req,limit=64*1024*1024){
 export async function start(api=local(),{stdio=false,port=studioPort()}={}){
  await mkdir(cache,{recursive:true});
  let origin,grant,valid=0,cookie=token(),task={},setup={},plan=null,review=null;
- const key='studio_'+token().slice(0,10),auth=()=>({openai:api.hasKey('openai'),gemini:api.hasKey('gemini')});
+ const key='studio_'+token().slice(0,10),auth=()=>({openai:api.hasKey('openai'),gemini:api.hasKey('gemini'),muse:api.hasKey('muse')});
+ let approval;
+ function awaitReview(current,route,p,url){
+   approval={id:current.id,route,project:structuredClone(p)};
+   current.draftUrl=url;
+   current.awaitingMuse=true;
+   current.stage='H3試作 • 映像を確認し、Museで作り直すか選んでください';
+ }
  let directMcp=stdio,attachment=null;
  const attachmentNow=()=>{
   if(attachment&&attachment.expires<Date.now())attachment=null;
@@ -156,7 +164,7 @@ export async function start(api=local(),{stdio=false,port=studioPort()}={}){
   finally{saving=false}
   return current.downloads
  }
- async function production(p,id){
+ async function production(p,id,settings){
    if(p.quality==='anime1080'&&(!p.sceneCuts||p.sceneCuts.some((cut,index)=>!cut&&!p.shots[index].pvCard))){
      task.stage='AnimeSharpV2 • 実行環境を確認';
      await run(['upscale.py','check'],{});
@@ -165,6 +173,8 @@ export async function start(api=local(),{stdio=false,port=studioPort()}={}){
    await writeFile(join(folder,'page'),image(p));
    for(const s of p.shots){delete s.audio;delete s.keyframe;delete s.overlay}
    const script=Object.fromEntries(['productionMode','pages','pageOrder','fixedOrder','width','height','title','note','actorMotion','worldMotion','cameraWork','music','musicEngine','checks','repair','seEnabled','subtitles','blender','quality','captionRaised','stabilize','showTitle','author','showAuthor','showWatermark','showFooter','footer1','footer2','thumbnailCut','watermark','finish','shots'].map(k=>[k,p[k]]));
+   script.videoProvider=settings.use;
+   script.videoUpscale=settings.upscale;
    await writeFile(join(folder,'project.json'),JSON.stringify(script,null,2));
    const temp=join(data,id+'.recent')
    await writeFile(temp,id);await rename(temp,join(data,'recent.txt'))
@@ -178,7 +188,12 @@ export async function start(api=local(),{stdio=false,port=studioPort()}={}){
      const art=await keyArt(api,p,s,cache,run,n=>task.stage=n+' • 原画 '+(i+1)+' / '+p.shots.length);
      if(art){s.keyframe=art.key;s.overlay=art.overlay}
    }
-   await run(['worker.py',id],{...script,sceneCuts:p.sceneCuts},x=>Object.assign(task,x));
+   const input={...script,sceneCuts:p.sceneCuts};
+   if(settings.use==='muse'){
+     const plan=await run(['worker.py',id,'references'],input);
+     await renderMuse(api,folder,plan.refs,task);
+   }
+   await run(['worker.py',id],input,x=>Object.assign(task,x));
    task.url='/movie/'+id;
    task.thumbnail='/thumbnail/'+id;
    const done=task.stage
@@ -186,7 +201,7 @@ export async function start(api=local(),{stdio=false,port=studioPort()}={}){
    try{
      task.stage='完成動画を再検査中'
      task.checks=await inspect(run,folder,id,script)
-     const fix=p.sceneCuts?null:retake(script,task.checks)
+     const fix=p.sceneCuts||settings.use!=='h3'?null:retake(script,task.checks)
      if(fix){
        const rid=randomUUID(),dest=join(data,rid)
        task.retake={cut:fix.cut,id:rid,status:'running'}
@@ -207,6 +222,10 @@ export async function start(api=local(),{stdio=false,port=studioPort()}={}){
      if(task.retake)task.retake.status='failed'
      else task.checks={partial:true,failed:true,rows:[]}
    }
+   if(settings.use==='review'){
+     awaitReview(task,'render',p,task.url);
+     return;
+   }
    task.stage='ダウンロードに保存中'
    const selected=selection(p.downloads);
    if(p.downloads===undefined||selected.includes('movie'))await bundle(task,p);
@@ -226,6 +245,8 @@ export async function start(api=local(),{stdio=false,port=studioPort()}={}){
  const threeContext={projects:sceneProjects,run,data};
  let sampling=false,lastThreeHash=null;
  async function op(route,p){
+   if(approval&&['render','muse-resume','mv-clip','mv-render','short-render','mv-score','production-mode','three-render','scene-render','plan'].includes(route))
+     throw Error('H3試作の確認を終えてから次の操作に進んでください');
    switch(route){
     case 'restore':{
       const id=(await readFile(join(data,'recent.txt'),'utf8')).trim()
@@ -364,8 +385,43 @@ export async function start(api=local(),{stdio=false,port=studioPort()}={}){
       }
       return run(['mv_worker.py','mix',randomUUID()],{song,guide,duckDb});
     }
+    case 'muse-review':{
+      idle();
+      if(!approval||task.id!==p.id||p.id!==approval.id||typeof p.approve!=='boolean')throw Error('対象のH3試作を確認してください');
+      if(!p.approve){
+        approval=null;task.awaitingMuse=false;task.stage='H3試作を保持しました';return task;
+      }
+      if(p.watched!==true)throw Error('先にH3試作を再生して確認してください');
+      const saved=approval;
+      const input={...saved.project,videoProvider:'muse'};
+      videoSettings(input,api,saved.route==='mv-clip');
+      approval=null;
+      try{
+        const result=await op(saved.route,input);
+        result.draftId=saved.id;return result;
+      }catch(error){approval=saved;throw error}
+    }
+    case 'muse-resume':{
+      idle();
+      const id=p.id;
+      if(typeof id!=='string'||!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(id))throw Error('Studioのクリップ番号を確認してください');
+      const folder=join(data,id);
+      const input=await readFile(join(folder,'clip-recovery.json'),'utf8').then(JSON.parse).catch(()=>null);
+      if(!input||input.use!=='muse'||typeof input.vertical!=='boolean'||existsSync(join(mvAssets,id+'.video')))
+        throw Error('未取得のMuseクリップを指定してください。');
+      videoSettings({seconds:input.seconds,videoProvider:'muse',videoAudio:input.audio,videoUpscale:input.upscale},api,true);
+      const current=task={id,videoProvider:'muse',videoAudio:input.audio,videoUpscale:input.upscale,
+        stage:'Muse • 受付済みの動画を取得',busy:true,start:Date.now(),draftId:input.draftId};
+      (async()=>{
+        await resumeMuse(api,folder,0,current);
+        await run(['mv_worker.py','clip',id],{...input,motion:''},x=>Object.assign(current,x));
+        current.clipUrl='/mv-clip/'+id;
+      })().catch(e=>current.error=e.message).finally(()=>current.busy=false);
+      return current;
+    }
     case 'mv-clip':{
       idle();
+      const settings=videoSettings(p,api,true);
       const seconds=p.seconds,motion=String(p.motion||'').trim();
       const vertical=p.format==='short';
       const singing=p.singing;
@@ -382,14 +438,25 @@ export async function start(api=local(),{stdio=false,port=studioPort()}={}){
        }
        idle();
       }
-      if(!Number.isFinite(seconds)||seconds<1||seconds>8||!motion||motion.length>1200)throw Error('動きと1〜8秒の尺を指定してください');
+      if(!motion||motion.length>1200)throw Error('動かす内容を指定してください');
       const id=randomUUID(),folder=join(data,id);
       const page=image(p);
-      task={id,stage:'OP／MV • H3クリップを準備中',busy:true,start:Date.now(),cutLabels:['キーフレームから生成']};
+      task={id,videoProvider:settings.use,videoAudio:settings.audio,videoUpscale:settings.upscale,stage:'OP／MV • クリップを準備中',busy:true,start:Date.now(),cutLabels:['キーフレームから生成']};
       const current=task;
       (async()=>{
        await mkdir(folder);await writeFile(join(folder,'page'),page);
-       await run(['mv_worker.py','clip',id],{seconds,motion,vertical,singing},x=>Object.assign(current,x));
+       const input={seconds,motion,vertical,singing,...settings};
+       if(settings.use==='muse'){
+         if(settings.upscale==='anime')await run(['upscale.py','check'],{});
+         const plan=await run(['mv_worker.py','references',id],input);
+         await writeFile(join(folder,'clip-recovery.json'),JSON.stringify({
+           seconds,vertical,use:'muse',audio:settings.audio,upscale:settings.upscale,draftId:current.draftId
+         }));
+         await renderMuse(api,folder,plan.refs,current);
+       }
+       await run(['mv_worker.py','clip',id],input,x=>Object.assign(current,x));
+       current.clipUrl='/mv-clip/'+id;
+       if(settings.use==='review')awaitReview(current,'mv-clip',p,current.clipUrl);
       })().catch(e=>current.error=e.message).finally(()=>current.busy=false);
       return task}
     case 'mv-score':{
@@ -558,6 +625,8 @@ export async function start(api=local(),{stdio=false,port=studioPort()}={}){
       return persist(task.downloads.failed)
     }
     case 'render':{
+      const settings=videoSettings(p,api);
+      if(settings.use==='muse')p.quality=settings.upscale==='native'?'preview720':'anime1080';
       selection(p.downloads)
       if(saving)throw Error('保存中です')
       idle();image(p);validate(p);
@@ -596,7 +665,9 @@ export async function start(api=local(),{stdio=false,port=studioPort()}={}){
       if(p.shots.some(s=>s.box[2]>p.width||s.box[3]>p.height))throw Error('コマ範囲を原稿内に収めてください');
       if(p.showTitle!==false&&p.blender&&!String(p.title||'').trim())throw Error('立体タイトルを入力してください');
       const id=randomUUID();task={id,stage:'準備中',busy:true,start:Date.now(),cutLabels:p.shots.map(s=>s.label||'')};
-      production(p,id).catch(e=>task.error=e.message).finally(()=>task.busy=false);return task}
+      task.videoProvider=settings.use;
+      task.videoUpscale=settings.upscale;
+      production(p,id,settings).catch(e=>task.error=e.message).finally(()=>task.busy=false);return task}
     default:throw Error('未対応の操作');
    }
  }
@@ -682,8 +753,9 @@ export async function start(api=local(),{stdio=false,port=studioPort()}={}){
      res.writeHead(200,{'Content-Type':'image/jpeg'});return res.end(await readFile(f))
     }
     const sceneCut=/^\/scene-cut\/([a-f0-9-]{36})\/([a-f0-9-]{36})$/.exec(route);
-    if(req.method==='GET'&&(sceneCut||/^\/movie\/[a-f0-9-]{36}$/.test(route))){
-     const f=sceneCut?await sceneRenderer.preview(sceneCut[1],sceneCut[2]):join(data,route.slice(7),'anime.mp4');
+    const clip=/^\/mv-clip\/([a-f0-9-]{36})$/.exec(route);
+    if(req.method==='GET'&&(sceneCut||clip||/^\/movie\/[a-f0-9-]{36}$/.test(route))){
+     const f=clip?join(mvAssets,clip[1]+'.video'):sceneCut?await sceneRenderer.preview(sceneCut[1],sceneCut[2]):join(data,route.slice(7),'anime.mp4');
      const {size}=await stat(f);
      const r=/^bytes=(\d+)-(\d*)$/.exec(req.headers.range||''),a=r?+r[1]:0,b=r?.[2]?Math.min(size-1,+r[2]):size-1;
      if(a>b)return json({},416);
@@ -702,7 +774,7 @@ export async function start(api=local(),{stdio=false,port=studioPort()}={}){
 const versionLabel=/(<footer>FURU ANIMATION STUDIO\s*\/\s*)(\d+\.\d+\.\d+)(?= <span>)/u;
 const portConflict=port=>Error('ポート '+port+' は使用中ですが、この版の FURU Animation Studio を確認できません。');
 
-async function probeStudio(port,editor){
+async function probeStudio(port,editor,attach=false){
  if(port===0)return {port,available:true};
  const origin='http://'+loopback+':'+port;
  let response;
@@ -710,6 +782,19 @@ async function probeStudio(port,editor){
    response=await fetch(origin,{redirect:'manual',signal:AbortSignal.timeout(1500)});
  }catch(error){
    return error.cause?.code==='ECONNREFUSED'?{port,available:true}:{port};
+ }
+ // A checker-linked editor requires its browser cookie even for GET /.
+ // Only an explicitly targeted native MCP client may discover this endpoint.
+ // Neither request creates a grant, an attachment, or a browser session.
+ if(attach&&response.status===403&&response.headers.get('cache-control')==='no-store'&&
+    response.headers.get('content-type')==='application/json; charset=utf-8'){
+   const denied=await response.json().catch(()=>null);
+   if(denied?.error!=='接続を開始してください')return {port};
+   const check=await fetch(origin+'/mcp-attach',{method:'POST',headers:{'Content-Type':'application/json'},
+     body:'{}',redirect:'error',signal:AbortSignal.timeout(1500)});
+   if(check.status===403&&(await check.json().catch(()=>null))?.error==='スタジオ画面でMCPを接続してください')
+     return {port,origin,linked:true};
+   return {port};
  }
  // Only reuse a Studio editor, never a generic HTTP listener.
  const studioCookie=/^studio_[a-f0-9]{10}=[a-f0-9]{60};/.test(response.headers.get('set-cookie')||'');
@@ -727,9 +812,9 @@ async function probeStudio(port,editor){
  return {port,otherVersion:version};
 }
 
-export async function startupTarget(port=studioPort(),allowAlternates=!process.env.STUDIO_PORT){
+export async function startupTarget(port=studioPort(),allowAlternates=!process.env.STUDIO_PORT,attach=false){
  const editor=await readFile(join(root,'studio.html'),'utf8');
- const preferred=await probeStudio(port,editor);
+ const preferred=await probeStudio(port,editor,attach&&!allowAlternates);
  if(port===0||(preferred.origin&&preferred.version===preferred.localVersion))return preferred;
  if(!allowAlternates||(!preferred.available&&!preferred.origin&&!preferred.otherVersion)){
    if(preferred.available||preferred.origin)return preferred;
@@ -786,7 +871,7 @@ async function startWithBrowser(startComfy){
 async function main(){
  const mcp=process.argv.includes('--mcp');
  if(mcp&&process.argv.includes('--attach-running')){
-  const target=await startupTarget();
+  const target=await startupTarget(studioPort(),!process.env.STUDIO_PORT,true);
   if(!target.origin)throw Error('起動中の FURU Animation Studio が見つかりません。Start.cmd で開いてください。');
   const {serveAttached}=await import('./mcp.mjs');
   return serveAttached(target.origin);

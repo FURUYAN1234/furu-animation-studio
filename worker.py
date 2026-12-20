@@ -101,7 +101,7 @@ def stabilized(src,label):
         if not target.exists():stabilize(src,target,label,report)
     return target
 
-def movie(p,d):
+def movie(p,d,references=False):
     shots=p['shots']
     # Restore saved display options separately from the generated media keys.
     project=d/'project.json'
@@ -116,7 +116,9 @@ def movie(p,d):
     if hd and (not p.get("sceneCuts") or any(not cut and not s.get("pvCard") for s,cut in zip(shots,p["sceneCuts"]))):
         from upscale import weights
         weights()
-    music=p.get('music','').strip()
+    music='' if references else p.get('music','').strip()
+    muse=p.get('videoProvider')=='muse'
+    refs=[None]*len(shots)
     if music and p.get('musicEngine')=='flash':
         import flash
         bgm=flash.score(CACHE.resolve(),music,o,shots[0].get('musicKey'),report)
@@ -136,7 +138,7 @@ def movie(p,d):
     parts=[];warnings=[];sources=[]
     preview=any(s.get('pvCard') or s.get('pvOverlay') for s in shots)
     for i,s in enumerate(shots):
-        report(stage=f'H3 • カット {i+1} / {len(shots)}',job='')
+        report(stage=('Muse' if muse else 'H3')+f' • カット {i+1} / {len(shots)}',job='')
         wav=CACHE/(s['audio']+'.wav') if s.get('audio') else None
         if wav and o['voiceRate']!=100:
             new_id=digest('tempo',s['audio'],o['voiceRate'])
@@ -168,12 +170,32 @@ def movie(p,d):
             if not moviefile.resolve().is_relative_to(base.resolve()):
                 raise ValueError("3Dカットが描画領域の外にあります")
             with moviefile.open("rb") as file:
-                digest=hashlib.sha256()
+                scene_digest=hashlib.sha256()
                 for block in iter(lambda:file.read(1024*1024),b""):
-                    digest.update(block)
-            if digest.hexdigest()!=accepted["sha256"]:
+                    scene_digest.update(block)
+            if scene_digest.hexdigest()!=accepted["sha256"]:
                 raise ValueError("承認後に3Dカットの内容が変わっています")
             sources.append((s,wav,voice,t,moviefile,offset))
+            continue
+        if muse:
+            if frames>720:raise ValueError(f'カット{i+1}の台詞が30秒を超えます。分けてください')
+            if references:
+                if s.get('keyframe'):
+                    if not re.fullmatch('[0-9a-f]{64}',s['keyframe']):raise ValueError('原画IDを確認してください')
+                    pic=(CACHE/'art'/(s['keyframe']+'.png')).read_bytes()
+                else:pic=still(d/'page',s)
+                (d/f'ref-{i}.png').write_bytes(pic)
+                guide=bool(wav and s.get('speechMode','drive')=='drive')
+                if guide:
+                    ff('-i',wav,'-af',f'aresample=48000,adelay={round(offset*1000)}:all=1,apad','-t',t,
+                       '-ac',1,'-c:a','pcm_s16le',d/f'ref-{i}.wav')
+                refs[i]=dict(frames=frames,guide=guide,speaker=s['subject'],line=s['line'] if guide else '',
+                             motion=(s.get('motionAction') or s['action'])+(' Keep mouths closed.' if not guide else ''))
+            else:
+                moviefile=d/f'muse-{i}.mp4'
+                from continuity import validate_muse
+                validate_muse(moviefile,frames,False)
+                sources.append((s,wav,voice,t,moviefile,offset))
             continue
         sync=bool(wav and s.get('keyframe') and s.get('speechMode','drive')=='drive')
         action=not sync and s.get('animation')=='action' and s.get('keyframe')
@@ -195,6 +217,9 @@ def movie(p,d):
             warnings.append(str(i+1))
             report(audit='要確認 • H3 自動検査で合格を確認できないカット '+', '.join(warnings))
         sources.append((s,wav,voice,t,moviefile,offset))
+    if references:
+        report(refs=refs)
+        return
     if preview:
         footage=[source[4] for source in sources if source[4] is not None]
         if not footage:raise ValueError('予告編に背景として使う動きのある映像が必要です')
@@ -205,6 +230,9 @@ def movie(p,d):
     (d/'timeline.json').write_text(json.dumps([dict(shot=i+1,start=starts[i],seconds=t,voiceStart=offset,voiceLength=voice,source=moviefile.name) for i,(s,wav,voice,t,moviefile,offset) in enumerate(sources)],indent=2))
     for i,(s,wav,voice,t,moviefile,offset) in enumerate(sources):
         adopted=moviefile.is_relative_to(ROOT/"data"/"scene-runs")
+        if not adopted and not s.get('pvCard') and p.get('stabilize',True):
+            from continuity import repair
+            moviefile=repair(moviefile,d/f'continuous-{i}.mp4',report)
         if hd and not adopted:moviefile=enhanced(moviefile,f'{i+1}/{len(shots)}')
         if p.get('stabilize',hd) and not adopted:moviefile=stabilized(moviefile,f'{i+1}/{len(shots)}')
         report(stage=f'合成 • {i+1}/{len(shots)}',job='')
@@ -286,6 +314,6 @@ def movie(p,d):
 if __name__=='__main__':
     try:
         p=json.load(sys.stdin)
-        movie(p,ROOT/'data'/sys.argv[1])
+        movie(p,ROOT/'data'/sys.argv[1],sys.argv[2:]==['references'])
     except Exception as e:
         report(error=str(e)[:340]);sys.exit(1)

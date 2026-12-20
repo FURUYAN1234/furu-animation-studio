@@ -30,6 +30,25 @@ Music generation / 音楽生成　[ACE Music](https://acemusic.ai) v1 Flash · [
 
 Author and ending credits are optional and start off for new projects. Edit each label and turn it on when needed. / 作者名と末尾クレジットは新規作品ではオフです。表示の有無と文言はそれぞれ自由に変更できます。
 
+## v1.7.0 · Choose how to animate each shot / 映像の作り方を選ぶ
+
+Open **環境・API設定** to register an optional Meta key. Check **映像の作り方** before starting a shot. / Museを使うときだけ「環境・API設定」でMetaのキーを登録します。生成前に「映像の作り方」を確認します。
+
+| Video method / 動画生成 | What happens / 動作 |
+|---|---|
+| Auto / 自動 | Prefer Muse when registered. Otherwise use local H3. / Museが登録されていれば優先し、未登録ならローカルのH3を使います。 |
+| MiniMax H3 / MiniMax H3 のみ | Generate motion on this PC even with a Meta key. / Meta登録後も映像をPCで生成します。 |
+| Muse / Muse で直接生成 | Send each shot to Muse Video 2. Check your account and generation permission first. / Metaに各カットを送信します。利用権限と生成許可を先に確認します。 |
+| H3 preview / H3 で試作 → 確認後に Muse | Play the H3 draft to the end. Keep it or approve a paid rebuild from the original image and directions. / 試作を最後まで再生し、「H3 を残して終了」か「確認済み・Muse で再生成（有料）」を選びます。同じ原画と指示から作り直すので動きは変わります。 |
+
+**Example / 操作例**　For an OP or MV, choose a still, describe one action and set four seconds. Check the movement in H3 before you spend credit. The preview video stays on the PC. / OP・MVで開始画像を選び、動作と4秒の尺を指定します。まずH3で動きを見てから課金を判断できます。試作動画自体はMetaへ送りません。
+
+**Sound / 音声**　For an isolated clip, choose Muse audio and describe the voice, music and effects. Use a whole number of seconds from 4 to 30 (up to 8 with H3 preview). Listen before adopting. For performances with an existing master, select Studio audio, assign the singer or speaker and guide, and add timed captions in Studio. / 単独のクリップでは「Muse の音声を基準の曲にする」を選び、声・音楽・効果音を指示します。4〜30秒の整数秒で、H3試作は8秒までです。声や歌が指示どおりか試聴してください。手持ちの曲や台詞があるときはStudioの音声を選び、歌手・話者とガイドを指定し、字幕を編集します。
+
+**Resolution and cost / 画質と料金**　Muse generates 720p at 24 fps. Choose AnimeSharpV2 for HD before adding captions, or keep the 720p source. Each request uses 4–30 whole seconds. Fractions round up. Check [Meta pricing](https://dev.meta.ai/docs/pricing-rate-limits) before generation. / Museは720p・24fpsです。HDで仕上げる場合はAnimeSharpV2で処理してから字幕を重ねます。720pのままでも使えます。課金はカットごとに最低4秒・最大30秒、端数は切り上げです。送信前に[Metaの料金表](https://dev.meta.ai/docs/pricing-rate-limits)をご確認ください。
+
+**Interrupted downloads / 取得の中断**　Studio retries temporary read errors without resubmitting the paid request. For an interrupted OP/MV or vertical clip, keep the local Studio clip number. In the same installation, open the original mode and use “受付済みのMuseクリップを再取得” or `studio_muse_resume` with that number. / 一時的な取得エラーでは同じ番号の読み取りだけを再試行します。OP／MVと縦型ショートのクリップは、同じ環境で元のモードを開き、Studioのクリップ番号を「受付済みのMuseクリップを再取得」に入力します。Meta側で失敗・削除された動画は取得できません。
+
 ## v1.6.0 · 3D backgrounds and illustrated title logos / 3D背景と描き起こし題字
 
 Create a city or use your own GLB, rehearse the camera, then save the finished background as an MP4 or reuse it in your edit. OP / MV and vertical shorts can also use a transparent title logo designed for the work, with independent author and ending credits. / 街並みや手持ちのGLBでカメラを試写し、背景の本番MP4を保存したり編集に取り込んだりできます。OP／MVと縦型ショートでは、作品に合わせて描き起こした透過題字を使い、作者名と末尾クレジットを個別に表示できます。
@@ -69,7 +88,7 @@ Select speech and enter the speaker, line and shot start. The isolated voice gui
 
 ## 動作からカメラと音を決める
 
-「OP／MV」または「縦型ショート」で「キーフレームからH3映像を作る」→「撮影案とカットの設定」→「劇場アニメの演出案を組む」を開きます。演技は視線の駆け引き、全身アクションと追走、手前へ飛び出す、静かな対峙の4種類。撮り方、光と色、小物を選び、人物と周囲の動き、カメラをカットごとに直せます。ローカルの撮影案は文章です。画像解析や動画生成は別の工程です。
+「OP／MV」または「縦型ショート」で「キーフレームから映像を作る（H3・Muse）」→「撮影案とカットの設定」→「劇場アニメの演出案を組む」を開きます。演技は視線の駆け引き、全身アクションと追走、手前へ飛び出す、静かな対峙の4種類。撮り方、光と色、小物を選び、人物と周囲の動き、カメラをカットごとに直せます。ローカルの撮影案は文章です。画像解析や動画生成は別の工程です。
 
 例えば、傘の縁から片目だけを見せて相手を誘う。手首で傘を返すとレンズの前を布が横切る。その一拍だけドラムを抜き、雨粒の向こうで目が合った瞬間にベースを戻す。動き出す理由と音が戻る瞬間を決めると、カットごとに速さを変えられます。
 
@@ -163,7 +182,7 @@ Geminiアプリの「動画を作成」でGemini Omni 1.2 Flashを使う場合�
 |---|---|
 | Manga animation / まんがアニメ化（原稿・台詞主体） | Start with ordered pages, speakers and dialogue. Check the script, generate the cuts, and export the anime. / 原稿の読順、話者、台詞を基準に、台本を確認してアニメを書き出します。 |
 | Vertical short / 縦型ショート（9:16） | Choose or estimate a short duration from the selected material. Reframe each cut, choose a song excerpt or work silently, and add transparent artwork for the copy. / 素材からおすすめの秒数を確認し、縦の切り抜き、曲の範囲、コピーを編集します。 |
-| OP / MV / OP・MV（曲主体） | Load the master track and video clips. Set source times and each cut’s length, then time the default SRT lyrics to the vocals. Display the song title at the start, at the end or at both points. Use per-cut titles and diagonal split screens for individual shots. Generate a missing clip from a keyframe with the local H3 environment. / 曲を取り込み、映像の素材範囲とカット尺を合わせます。歌入り曲は既定で歌詞SRTを使います。「作品名の表示」でオープニングのみ、エンディングのみ、両方を選べます。専用ロゴを使うなら自動表示を切れます。カット別の題字と斜めの2画面・5画面も使えます。足りないカットは原画からH3で生成できます。ACE Musicで歌詞付きの新曲を作り、カットに透過アニメーションを重ねることもできます。 |
+| OP / MV / OP・MV（曲主体） | Load the master track and video clips. Set source times and each cut’s length, then time the default SRT lyrics to the vocals. Display the song title at the start, at the end or at both points. Use per-cut titles and diagonal split screens for individual shots. Generate a missing clip from a keyframe with the local H3 environment. / 曲を取り込み、映像の素材範囲とカット尺を合わせます。歌入り曲は既定で歌詞SRTを使います。「作品名の表示」でオープニングのみ、エンディングのみ、両方を選べます。専用ロゴを使うなら自動表示を切れます。カット別の題字と斜めの2画面・5画面も使えます。足りないカットは原画からH3またはMuseで生成できます。ACE Musicで歌詞付きの新曲を作り、カットに透過アニメーションを重ねることもできます。 |
 | Trailer / Promo / 予告編・作品PV（作品の見せ場・ナレーション主体） | Design three to five moving scenes for the trailer, then layer short lines, narration and a work-specific ending over the footage. Import a transparent PNG title logo if available. / 予告専用の動く映像を3〜5カット組み、作品固有の言葉と語りを映像に重ねます。透過PNGの題名ロゴを読み込めます。 |
 
 ## Two buttons after importing your pages / 原稿を入れたら、ボタンは2つ
@@ -219,6 +238,7 @@ An Unknown status means the app could not retrieve the information. If the GPU i
 | Backgrounds, depth, and layers / 背景、深度、レイヤー | Gemini Nano Banana 3 | Reference images, source pages or intermediate key art, and directions / 参照画像、原稿または中間原画、指示 |
 | Character key art and background compositing / 人物原画、背景との統合 | OpenAI GPT Image 2.6 Sunburst | Character reference areas, backgrounds or source pages, and directions / 人物の参照範囲と背景または原稿、指示 |
 | Voices / 音声 | Gemini 3.8 Flash TTS | Dialogue, voice settings, and acting directions / 台詞、声の指定、演技指示 |
+| Optional motion and sound / 任意の映像・音声 | Meta Muse Video 2 | Keyframe, shot instructions and any selected audio guide / 開始画像、演出指示、選択した音声ガイド |
 | Character motion and score / 人物の動きと劇伴 | Local ComfyUI, H3, and ACE Music v1 Flash (ACE-Step also available for older projects) / ローカルの ComfyUI、H3、ACE Music v1 Flash（旧作はACE-Stepも選択可） | Reference images, motion, and music settings / 参照画像、動き、楽曲の指定 |
 | Optional 3D titles and final editing / 任意の立体タイトルと最終編集 | Blender、FFmpeg | Titles, footage, subtitles, and audio / タイトル、動画、字幕、音声 |
 
@@ -304,9 +324,9 @@ To launch a separate editor, use `--mcp` on an available port and open the URL f
 
 ## Match a 3D background to an animated character / 2D人物と3D背景の撮影を合わせる
 
-Open **撮影案とカットの設定** in the H3 clip controls. Add still reference images and any brief or details you want to preserve. The registered OpenAI service uses the stills and your instructions to explore original directions, select the idea with the strongest opening and payoff, and turn it into an editable shot plan. The app shows the reason for the choice and loads the first shot into the H3 controls. MCP clients can also submit a selected original concept and shot plan. Edit the shot order, duration, subject, camera, sound cue and transition, or plan the shots manually. The timing guide can align cuts to the beat, and sound and transition notes guide assembly in the timeline. Manual edits are available to MCP.
+Open **撮影案とカットの設定** in the H3 or Muse clip controls. Add still reference images and any brief or details you want to preserve. The registered OpenAI service uses the stills and your instructions to explore original directions, select the idea with the strongest opening and payoff, and turn it into an editable shot plan. The app shows the reason for the choice and loads the first shot into the H3 controls. MCP clients can also submit a selected original concept and shot plan. Edit the shot order, duration, subject, camera, sound cue and transition, or plan the shots manually. The timing guide can align cuts to the beat, and sound and transition notes guide assembly in the timeline. Manual edits are available to MCP.
 
-H3のクリップ生成欄にある **撮影案とカットの設定** で参考画像を指定し、必要に応じて作品の内容や残す要素を入力します。登録済みのOpenAIが静止画と依頼内容から独自の企画を考え、冒頭の引き込みと見せ場で一案を選び、編集できるカット台本にします。画面に採用理由を表示し、最初のカットをH3の設定に読み込みます。MCPクライアントからも採用する企画とカット台本を渡せます。カットの追加・並べ替え、尺、構図、カメラ、音の合図、つなぎは手入力でも設定でき、手動で直した撮影案をMCPにも渡せます。拍に合わせた尺の目安や音とつなぎのメモは、タイムラインでの編集に使います。
+H3・Museのクリップ生成欄にある **撮影案とカットの設定** で参考画像を指定し、必要に応じて作品の内容や残す要素を入力します。登録済みのOpenAIが静止画と依頼内容から独自の企画を考え、冒頭の引き込みと見せ場で一案を選び、編集できるカット台本にします。画面に採用理由を表示し、最初のカットをH3の設定に読み込みます。MCPクライアントからも採用する企画とカット台本を渡せます。カットの追加・並べ替え、尺、構図、カメラ、音の合図、つなぎは手入力でも設定でき、手動で直した撮影案をMCPにも渡せます。拍に合わせた尺の目安や音とつなぎのメモは、タイムラインでの編集に使います。
 
 The OP / MV and vertical short editors keep separate drafts within the browser session. In a 3D-only cut, choose the camera move, travel and field of view. For a rigged GLB character, select the animation, its start and end frames, the character scale and movement distance. An optional orbit angle switches the camera to follow the actor.
 

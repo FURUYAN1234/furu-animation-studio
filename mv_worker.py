@@ -284,10 +284,11 @@ def export_timeline(project, folder):
     report(stage='OP／MV • 書き出し完了', file=str(destination/result.name), seconds=round(length,3))
 
 
-def make_clip(settings, folder):
+def make_clip(settings, folder, references=False):
     picture = folder / 'keyframe.png'
     with Image.open(folder/'page') as src:
-        size=(576,1024) if settings.get('vertical') else (1024,576)
+        size=(720,1280) if settings.get('vertical') else (1280,720)
+        if settings.get('use')!='muse':size=(576,1024) if settings.get('vertical') else (1024,576)
         ImageOps.fit(src.convert('RGB'),size,Image.Resampling.LANCZOS).save(picture)
     CACHE.joinpath('art').mkdir(parents=True, exist_ok=True)
     key = hashlib.sha256(picture.read_bytes()).hexdigest()
@@ -314,12 +315,40 @@ def make_clip(settings, folder):
             raise ValueError('歌唱ガイドが無音か、指定した範囲に足りません。')
         shot.update(singing=sync.get('delivery')!='speech', subject=sync['singer'],line=sync.get('lyrics',''),
                     audio=hashlib.sha256(guide.read_bytes()).hexdigest())
-    report(stage='OP／MV • H3でカットを生成')
-    move = render(*driven(shot,guide,frames,0))
+    if references:
+        shutil.copyfile(picture,folder/'ref-0.png')
+        if guide:shutil.copyfile(guide,folder/'ref-0.wav')
+        report(refs=[dict(frames=frames,vertical=settings.get('vertical',False),motion=settings['motion'],
+                          guide=bool(guide),nativeAudio=settings.get('audio')=='muse',speaker=shot['subject'],line=shot['line'])])
+        return
     ASSETS.mkdir(exist_ok=True,parents=True)
+    from continuity import validate_muse, repair
+    muse=settings.get('use')=='muse'
+    # A local review draft has no Meta soundtrack yet.
+    native=muse and settings.get('audio')=='muse'
+    if muse:
+        move=folder/'muse-0.mp4'
+        validate_muse(move,frames,settings.get('vertical',False))
+        if native:
+            ff('-i',move,'-map','0:a:0','-af','aresample=48000,apad','-t',frames/FPS,
+               '-ac',2,'-c:a','pcm_s16le','-f','wav',ASSETS/(folder.name+'.audio'))
+    else:
+        report(stage='OP／MV • H3でカットを生成')
+        move=render(*driven(shot,guide,frames,0))
+    move=repair(move,folder/'continuous.mp4',report)
+    upscale=muse and settings.get('upscale')=='anime'
+    if upscale:
+        from worker import enhanced
+        move=enhanced(move,'Muse 720p')
     asset=ASSETS/(folder.name+'.video')
-    ff('-i',move,'-map','0:v:0','-an','-vf','fps=24','-frames:v',frames,'-c:v','libx264',
+    video='fps=24'+((',scale=1080:1920' if settings.get('vertical') else ',scale=1920:1080') if upscale else '')
+    # Keep guide audio in previews while the timeline uses the original master.
+    sound=(ASSETS/(folder.name+'.audio')) if native else guide
+    inputs=['-i',sound,'-map','0:v:0','-map','1:a:0','-c:a','aac','-b:a','256k'] if sound else ['-map','0:v:0','-an']
+    ff('-i',move,*inputs,'-vf',video,'-t',frames/FPS,'-c:v','libx264',
        '-threads',3,'-preset','fast','-crf','16','-f','mp4',asset)
+    if abs(duration(asset)*FPS-frames)>.1:raise ValueError('生成クリップのフレーム数が不足しています')
+    if native:sync={'song':folder.name,'start':0,'delivery':'muse'}
     if sync:
         (ASSETS/(folder.name+'.singing.json')).write_text(json.dumps({**sync,'frames':frames}),encoding='utf8')
     try:
@@ -327,7 +356,8 @@ def make_clip(settings, folder):
     except (OSError, ValueError, subprocess.SubprocessError):
         events = None
     report(stage='OP／MV • 生成したクリップを素材に追加', phase='',
-           mvClip={'id': folder.name, 'seconds': duration(asset), 'events': events, 'singing':sync, 'vertical':bool(settings.get('vertical'))})
+           mvClip={'id':folder.name,'seconds':frames/FPS,'events':events,'singing':sync,'vertical':bool(settings.get('vertical')),
+                   'provider':'Muse' if muse else 'H3','nativeAudio':native,'upscaled':upscale})
 
 
 def mix_voice(settings, target):
@@ -400,6 +430,7 @@ if __name__ == '__main__':
         if mode=='render':export_timeline(json.load(sys.stdin),folder)
         elif mode=='review':report(**review_timeline(json.load(sys.stdin),folder))
         elif mode=='clip':make_clip(json.load(sys.stdin),folder)
+        elif mode=='references':make_clip(json.load(sys.stdin),folder,True)
         elif mode=='mix':report(**mix_voice(json.load(sys.stdin),job_id))
         elif mode=='score':make_score(json.load(sys.stdin),folder)
         else:raise ValueError('OP／MVの操作を確認してください。')

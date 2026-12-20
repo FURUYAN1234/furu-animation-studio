@@ -3,12 +3,20 @@ import {motionNotes,stagingRule} from './mv-direction.mjs';
 import { createHash } from 'node:crypto';
 import { access,writeFile,rename } from 'node:fs/promises';
 import { join } from 'node:path';
-export const models={openai:'gpt-6.3-astra',gemini:'gemini-3.8-flash-tts'};
+import {localMuse,model as museModel,origin as metaOrigin} from './muse.mjs';
+export const models={openai:'gpt-6.3-astra',gemini:'gemini-3.8-flash-tts',muse:museModel};
 export const voices=['Aoede','Kore','Zephyr','Leda','Callirrhoe','Puck','Charon','Fenrir','Orus','Achird'];
 const urls={openai:'https://api.openai.com/v1/responses',gemini:'https://generativelanguage.googleapis.com/v1beta/interactions'};
 export function local(){
  const keys=new Map();
- return {hasKey:k=>keys.has(k),async register(input){
+ return {hasKey:k=>keys.has(k),muse:(path,payload)=>localMuse(keys.get('muse'),path,payload),async register(input){
+   if(input.muse?.trim()){
+     const key=input.muse.trim();
+     const res=await fetch(metaOrigin+'/v1/models',{headers:auth('muse',key),redirect:'error',signal:AbortSignal.timeout(20000)});
+     if(!res.ok)throw Error('Meta • モデル一覧の取得失敗 HTTP '+res.status);
+     if(!(await res.json()).data?.some(m=>m.id===museModel))throw Error('Muse Video 2 がモデル一覧にありません');
+     keys.set('muse',key);
+   }
    for(const k of Object.keys(urls)){
      const key=input[k]?.trim(); if(!key)continue;
      const r=await fetch(k==='openai'?'https://api.openai.com/v1/models':'https://generativelanguage.googleapis.com/v1beta/models',{headers:auth(k,key),redirect:'error',signal:AbortSignal.timeout(20000)});

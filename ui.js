@@ -776,7 +776,7 @@ function mode(){
 $('method').onchange=()=>{mode();showAssets();changed()};
 const productionMode=$('productionMode');
 let manuscriptDirection;
-productionMode.onchange=()=>{
+productionMode.onchange=event=>{
  const value=productionMode.value,short=value==='short',mv=value==='mv'||short,trailer=value==='trailer';
  $('storyWorkspace').hidden=mv;$('mvWorkspace').hidden=!mv;
  document.dispatchEvent(new CustomEvent('studio-production-mode',{detail:value}));
@@ -791,7 +791,7 @@ productionMode.onchange=()=>{
   $('method').value=method;$('format').value=format;
  }
  if(!mv){mode();showAssets()}
- void api('production-mode',{value}).catch(error=>say(error.message));
+ if(!event?.fromStudio)void api('production-mode',{value}).catch(error=>say(error.message));
 };
 for(const k of ['genre','format','pace'])$(k).onchange=()=>{mode();changed()}
 $('sourceDialogue').oninput=changed;
@@ -1080,12 +1080,12 @@ async function request(single,auto=false){
  }else{
   if(submitting||state.task.busy||state.setup.busy)return
   submitting=true;showOperation();$('make').disabled=$('try').disabled=true
-  try{await api('render',{...withRefs(p),...(sceneRunId?{sceneRunId}:{}),...(background?{background}:{}),...kitOptions(),downloads:single?[]:outputSelection()});await poll();$('result').scrollIntoView({behavior:'smooth'})}
+  try{await api('render',{...withRefs(p),videoProvider:$('videoProvider').value,videoUpscale:$('videoUpscale').value,...(sceneRunId?{sceneRunId}:{}),...(background?{background}:{}),...kitOptions(),downloads:single?[]:outputSelection()});await poll();$('result').scrollIntoView({behavior:'smooth'})}
   finally{submitting=false;showOperation()}
  }
 }
 $('make').onclick=()=>request(false);$('try').onclick=()=>request(true);$('auto').onclick=()=>request(false,true);
-$('connect').onclick=async()=>{const p={openai:$('oa').value,gemini:$('gm').value};$('oa').value=$('gm').value='';await api('keys',p);await poll();say(connected()?'両APIを登録しました':'未登録のキーを入力してください')};
+$('connect').onclick=async()=>{const p={openai:$('oa').value,gemini:$('gm').value,muse:$('metaKey').value};$('oa').value=$('gm').value=$('metaKey').value='';await api('keys',p);await poll();say($('keys').textContent)};
 $('reset').onclick=async()=>{await api('clear');await poll();say('キーを消去しました')};
 $('setup').onclick=settings;$('close').onclick=()=>dialog.close();$('pause').onclick=async()=>{await api('pause');say('通信の区切りで停止します')};
 async function installGroup(group){
@@ -1361,6 +1361,9 @@ $('mcpToggle').onclick=async()=>{
  catch(error){say(error.message)}
 };
 async function poll(){
+ // Keep the current preview playing without rebuilding controls between frames.
+ const player=$('draftPlayer');
+ if(!player.paused&&!player.ended&&!$('draftPanel').hidden)return;
  state=await api('status');const {task:t,setup:s,keys:k}=state;
  syncStoryBackground();
  mcpControl=state.mcp;
@@ -1370,17 +1373,26 @@ async function poll(){
  else if(!mcpControl.connected)delete toggle.dataset.code;
  $('mcpState').textContent=mcpControl.connected?'接続中':mcpControl.code?'照合番号 '+mcpControl.code:'未接続';
  showOperation();
- document.dispatchEvent(new CustomEvent('studio-task',{detail:{task:t,setup:s}}));
+ if(t.awaitingMuse||t.busy&&t.videoProvider){
+   if(state.productionMode&&productionMode.value!==state.productionMode){
+     productionMode.value=state.productionMode;
+     productionMode.onchange({fromStudio:true});
+   }
+   $('videoProvider').value=t.videoProvider;
+   if(t.videoAudio)$('videoAudio').value=t.videoAudio;
+   if(t.videoUpscale)$('videoUpscale').value=t.videoUpscale;
+ }
+ document.dispatchEvent(new CustomEvent('studio-task',{detail:{task:t,setup:s,keys:k,allowed:state.generationAllowed}}));
  $('proposal').hidden=!state.review;
  if(state.review){const a=state.review.proposal;$('summary').textContent=Object.entries(a.finish||{}).filter(([k,v])=>finishSpecs[k]&&String(v)!==$(k).value).map(([k,v])=>finishSpecs[k][0]+' '+v+' ／ ').join('')+['SE '+(a.seEnabled===false?'オフ':'オン'),'タイトル '+(a.showTitle===false?'非表示':a.title||'未入力'),'作者 '+(a.showAuthor===false?'非表示':a.author||'未入力'),'透かし '+(a.showWatermark===false?'非表示':a.watermark||'なし'),'サムネイル '+(a.showFooter===false?'説明なし':[a.footer1,a.footer2].filter(Boolean).join(' / '))].join(' ｜ ')+' ／ '+a.shots.map((v,i)=>(i+1)+' '+v.actor+'「'+v.line+'」 '+(v.motionAction||v.action)+(v.screenText?' ［'+v.screenText+'］':'')).join(' ／ ')}
  if(!$('voice').options.length)state.voices.forEach(x=>$('voice').add(new Option(x,x)));
  $('artpanel').hidden=!state.imageModels;$('sample').hidden=!state.sample;$('recent').hidden=!state.recent;
- $('keys').textContent=['openai','gemini'].map((n,i)=>(i?'Gemini':'OpenAI')+(k[n]?' ● 接続済み':' ○ 未接続')).join('　');
- if(state.generationAllowed===false)$('keys').textContent+='　接続確認専用（生成には --allow-generation が必要です）';
- $('mode').textContent=$('keys').textContent+'　'+(state.linked?'接続元で登録したキーを使用しています。':'両方のキーが必要です。キーは起動中のメモリだけに保持します。');
+ $('keys').textContent=['openai','gemini','muse'].map((n,i)=>['OpenAI','Gemini','Muse'][i]+(k[n]?' ● 登録済み':' ○ 未登録')).join('　');
+ if(state.generationAllowed===false)$('keys').textContent+='　接続確認専用（検証アプリで生成を有効にして開いてください）';
+ $('mode').textContent=$('keys').textContent+'　'+(state.linked?'接続元で登録したキーを使用しています。':'台本と原画・音声はOpenAIとGemini、Muse映像はMetaを利用します。キーは起動中のメモリだけに保持します。');
  $('form').hidden=state.linked;
  if(s.busy&&!dialog.open)$('mode').textContent+='　導入中';
- for(const i of ['try','make','auto'])$(i).disabled=!!(planning||submitting||t.busy||s.busy);
+ for(const i of ['try','make','auto'])$(i).disabled=!!(planning||submitting||t.busy||t.awaitingMuse||s.busy);
  if(t.id){showKit(t);showDownloads(t);displayReport(t);$('result').hidden=false;$('step').textContent=t.error||t.stage+(t.busy?'　'+clock((Date.now()-t.start)/1000):'');$('busy').hidden=!t.busy;
  $('where').textContent=[t.audit,t.busy&&t.job&&t.phase,t.file||t.job].filter(Boolean).join('　');const v=q('#result > video');$('saveThumb').hidden=!t.thumbnail;if(t.thumbnail)$('saveThumb').href=t.thumbnail;
  v.hidden=$('save').hidden=!t.url;if(t.url&&seen!==t.url){if(t.thumbnail)v.poster=t.thumbnail;else v.removeAttribute('poster');v.src=$('save').href=seen=t.url}}

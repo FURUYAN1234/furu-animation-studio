@@ -18,15 +18,14 @@ def prepare(image,s,seconds):
         if not re.fullmatch('[0-9a-f]{64}',art):raise ValueError('原画の識別子が不正です')
         data=(CACHE/'art'/(art+'.png')).read_bytes()
         direct=('Locked camera. Keep the framing perfectly still and move only the actor. ' if s.get('overlay') else '')+s['action']
-        key=digest('art1',hashlib.sha256(data).hexdigest(),direct,s['seed'],seconds)
+        key=digest('art-continuous-v1',hashlib.sha256(data).hexdigest(),direct,s['seed'],seconds)
         name='furu_'+key+'.png'
         graph=animate(name,direct,seconds,s['seed'],key)
         graph['150']['inputs']['audio_refine_steps']=0
         return key,graph,(name,data)
     data=still(image,s)
     args=(hashlib.sha256(data).hexdigest(),s['subject'],s['action'],s['seed'],seconds)
-    old=digest('ref1',*args)
-    key=old if any((CACHE/(old+ext)).exists() for ext in ('.job','.done')) else digest('time2',*args)
+    key=digest('ref-continuous-v1',*args)
     file='furu_'+key+'.png'
     graph=reference(file,s['subject'],s['action'],seconds,s['seed'],key)
     graph['150']['inputs']['audio_refine_steps']=0

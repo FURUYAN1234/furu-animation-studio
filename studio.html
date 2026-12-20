@@ -34,6 +34,42 @@
     <input type="file" accept="image/png" id="pvLogoFile"><span id="pvLogoStatus" role="status"></span>
   </label>
 </div>
+<article id="videoSettings">
+ <div class="row"><h2>映像の作り方</h2><span id="videoRoute" role="status"></span></div>
+ <div class="fields">
+  <label>動画生成<select id="videoProvider">
+   <option value="auto">自動（Muse登録時は優先）</option>
+   <option value="h3">MiniMax H3 のみ</option>
+   <option value="muse">Muse で直接生成</option>
+   <option value="review">H3 で試作 → 確認後に Muse</option>
+  </select></label>
+  <label id="videoQualityLabel">Muse の画質<select id="videoUpscale">
+   <option value="anime">AnimeSharpV2 で高画質化</option>
+   <option value="native">720p のまま</option>
+  </select></label>
+  <label id="videoAudioLabel">クリップの音声<select id="videoAudio">
+   <option value="studio">Studio の曲・歌声・台詞を使う</option>
+   <option value="muse">Muse の音声を基準の曲にする</option>
+  </select></label>
+ </div>
+ <p id="videoHint"></p>
+ <details id="recoverClip" hidden>
+  <summary>受付済みのMuseクリップを再取得</summary>
+  <label>Studioのクリップ番号<input id="recoverId" autocomplete="off" maxlength="36"></label>
+  <button type="button" id="recoverGet">同じ番号で取得のみ再試行</button>
+  <p id="recoverMessage" role="status"></p>
+ </details>
+ <section id="draftPanel" hidden>
+  <h3 id="draftHeading">H3 試作</h3>
+  <video controls playsinline preload="auto" id="draftPlayer"></video>
+  <p id="draftHint">最後まで再生して映像を確認してください。元の試作は残ります。</p>
+  <div class="row" id="draftActions">
+   <button type="button" id="draftKeep">H3 を残して終了</button>
+   <button class="primary" type="button" id="draftApprove" disabled>確認済み・Muse で再生成（有料）</button>
+  </div>
+  <p role="alert" id="draftError"></p>
+ </section>
+</article>
 <details id="kitPanel">
  <summary>他アプリで作り直すための資料　<span id="kitMode">自動保存オン</span></summary>
  <label><input id="kitAuto" type="checkbox" checked> 完成動画と資料を「ダウンロード」の作品別フォルダーに保存</label>
@@ -155,7 +191,7 @@
       <p>更新した曲を書き出しにも使います。再調整は元の伴奏から行い、声は台詞の口パクにも使います。</p>
     </details>
     <p id="mvAudioInfo" role="status"></p>
-    <details><summary>キーフレームからH3映像を作る</summary>
+    <details><summary>キーフレームから映像を作る（H3・Muse）</summary>
       <div class="fields">
         <label>原画<input id="mvStill" type="file" accept="image/png,image/jpeg,image/webp"></label>
         <label>尺（秒）<input id="mvNewSeconds" type="number" min="1" max="8" step="any" value="4"></label>
@@ -203,7 +239,7 @@
           <label>繰り返し見せる形や小物（任意）<input id="mvMotif" maxlength="60" placeholder="例　耳元の三日月の反射"></label>
           <label><input type="checkbox" id="mvInsert"> 2〜4フレームの差し込みを一度だけ編集メモに加える</label>
           <button type="button" id="mvBuildStudy">演出を撮影案にする</button>
-          <p>現在の撮影案を置き換えます。下でカットを選び、撮影設定とH3に反映して調整できます。</p>
+          <p>現在の撮影案を置き換えます。下でカットを選び、撮影設定と動きの指示に反映して調整できます。</p>
         </details>
         <button id="mvBuildDirections" type="button">尺配分を見る</button>
         <button id="mvReadDirection" type="button">MCPの撮影案を読み込む</button>
@@ -211,7 +247,7 @@
           <p id="mvDirectionTotal" role="status"></p>
           <label>撮影案のカット<select id="mvDirectionShot"></select></label>
           <div id="mvShotPreview" class="mv-manual-fields" aria-live="polite" hidden></div>
-          <button id="mvTakeDirection" type="button">この案を撮影設定とH3に反映</button>
+          <button id="mvTakeDirection" type="button">この案を撮影設定と動きの指示に反映</button>
           <button id="mvDirectionEarlier" type="button">前へ移動</button>
           <button id="mvDirectionLater" type="button">後ろへ移動</button>
           <button id="mvDirectionRemove" type="button">このカットを外す</button>
@@ -241,10 +277,10 @@
           <label><input id="mvManualVocal" type="checkbox"> この撮影設定で歌唱を合わせる</label>
           <button id="mvManualAppend" type="button">撮影案にカットを追加</button>
           <button id="mvManualReplace" type="button" disabled>選択中のカットを更新</button>
-          <button id="mvManualToH3" type="button">撮影設定をH3の動きに入れる</button>
+          <button id="mvManualToH3" type="button">撮影設定を動きの指示に入れる</button>
         </fieldset>
       </details>
-      <button id="mvGenerate" type="button">H3でクリップを生成</button>
+      <button id="mvGenerate" type="button">クリップを生成</button>
     </details>
   </article>
   <article>
@@ -392,7 +428,7 @@
 <label>カットの長さ<select id="timing"><option value="auto">台詞に合わせる</option><option value="manual">秒数を指定（台詞は最後まで）</option></select></label>
 <div class="pauseFields"><label>話す前（秒）<input id="lead" min="0" max="11" step="0.01" type="number"></label><label>話した後（秒）<input id="tail" min="0" max="11" step="0.01" type="number"></label></div>
 <label id="cueLabel">台詞の開始（手動・秒）<input type="number" id="cue" min="0" max="11" step="0.01"></label>
-<label>口の動き<select id="speechMode"><option value="drive">Geminiの声に合わせてH3を動かす</option><option value="off">後から声を重ねる（ナレーションなど）</option></select></label>
+<label>口の動き<select id="speechMode"><option value="drive">Geminiの声に合わせて口を動かす</option><option value="off">後から声を重ねる（ナレーションなど）</option></select></label>
 <label><input type="checkbox" id="detail"> 精細モード（このカットの台詞と原画）</label><p>音声で口を動かすカットで使用できます。H3を1280×736で生成します。時間とGPUメモリの消費が増えます。</p>
 <p id="timingHint"></p>
 <label>声の演技<input id="style"></label>
@@ -404,7 +440,7 @@
 <p>原稿と指示を選択した画像APIに送ります。生成は従量課金です。</p><button id="paint">原画を生成・確認</button><img id="still" alt="アニメ原画" hidden><hr></div>
 <label>人物の特徴（複数人は | で区切る）<input id="subject"></label>
 <label>動き・カメラ<textarea id="action" rows="3"></textarea></label>
-<label>動きの再指定（任意）<textarea id="motionAction" rows="2" maxlength="1600" placeholder="原画を変えずにH3の演技だけ変える。空欄なら上の指示を使用。"></textarea></label>
+<label>動きの再指定（任意）<textarea id="motionAction" rows="2" maxlength="1600" placeholder="原画を変えずに演技だけ変える。空欄なら上の指示を使用。"></textarea></label>
 <details class="sceneAudio"><summary>カット別の音と動き</summary>
 <label>劇伴の相対音量（％）<input id="musicLevel" type="number" min="0" max="100" step="1"></label>
 <label>声の響き<select id="voiceSpace"><option value="dry">自然</option><option value="pa">館内放送</option><option value="drain">こもった反響</option><option value="surround">周囲から響く</option></select></label>
@@ -461,10 +497,12 @@
 </fieldset></article></section>
 <article id="result" hidden><div class="row"><h2 id="step" aria-live="polite"></h2><a id="saveThumb" hidden download="thumbnail.png">サムネイルを保存 ↓</a><a id="save" hidden download="anime.mp4">MP4を保存 ↓</a></div><progress id="busy"></progress><video controls hidden playsinline></video><p id="where"></p><div id="exportStatus" role="status"></div>
 <div id="kitResult" hidden><p id="kitStatus" role="status"></p><button type="button" id="kitSave">動画と資料を別フォルダーに保存</button></div><a href="https://acemusic.ai" target="_blank" rel="noopener noreferrer">ACE Music</a><section id="checkReport" aria-live="polite"></section></article>
-<footer>FURU ANIMATION STUDIO　/　1.6.0 <span>Three.js · MULTI PAGE　 ·　 1080p / 720p　 ·　 24 fps</span></footer>
+<footer>FURU ANIMATION STUDIO　/　1.7.0 <span>Three.js · MULTI PAGE　 ·　 1080p / 720p　 ·　 24 fps</span></footer>
 </main>
 <dialog><div class="row"><h2>環境・API設定</h2><button id="close">閉じる</button></div>
 <p id="mode"></p><div id="form"><label>OpenAI API キー<input type="password" id="oa" autocomplete="off"></label><label>Gemini API キー<input type="password" id="gm" autocomplete="off"></label>
+<label>Meta Muse API キー（任意）<input type="password" id="metaKey" autocomplete="off" spellcheck="false"></label>
+<p>登録すると自動モードで Muse が優先されます。H3 のみ、または確認後に Muse を使う方式も選べます。</p>
 <div class="row"><button id="reset">キーを消去</button><button class="primary" id="connect">接続を確認して登録</button></div></div>
 <hr><h2>ローカル環境</h2><p id="local"></p><section id="threeTools" aria-label="3D制作ツール"></section><div id="list"></div>
 <div id="meter" hidden><b id="stage"></b><progress id="bar"></progress><p id="stats" aria-live="polite"></p><button id="pause">一時停止</button></div><p id="error"></p></dialog>

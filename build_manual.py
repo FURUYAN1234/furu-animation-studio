@@ -33,9 +33,28 @@ PAGES = [
         ("ローカルで進める", "ローカルの題字提案、透過PNGの登録、単独3D背景にはAPIキーは不要です。", "許可や残高に関するエラーが表示されたら、OpenAI側の設定と請求を確認します。", "Gemini対応の原画作成には従来どおりGemini APIキーを使います。"),
         ("MCPから使う", "起動中の画面には --mcp --attach-running で接続します。画面の照合番号を確認します。", "studio_mv_logo で提案・生成・取り込みを行い、採用IDを titleLogo に渡します。", "studio_background_create の描画状況は studio_scene_status で確認します。"),
     ]),
+    ("VIDEO PROVIDER", "映像の作り方を選ぶ", [
+        ("接続は必要なものだけ", "「環境・API設定」で使う提供元を登録します。Meta Museは任意です。", "自動台本と原画にはOpenAIやGemini、台詞にはGeminiを使います。", "Metaへの接続確認と、実際に動画を生成できるかどうかは別に確認します。"),
+        ("自動、H3のみ、Muse直接生成", "自動はMuse登録時にMetaへ送信し、未登録時はPCでH3を使用します。", "PCで映像を作る場合は「MiniMax H3 のみ」を選びます。", "「Muse で直接生成」では、原画と指示、選択したガイド音声を送信します。"),
+        ("試作を見てから決める", "「H3 で試作 → 確認後に Muse」を選び、試作を最後まで再生します。", "動きや画角を確認し、「H3 を残して終了」か有料の再生成を選びます。", "再生成では元の画像と指示を使い、試作の映像は端末に残します。"),
+        ("秒数と費用", "Museは1カット4〜30秒。端数は秒単位で切り上げ、短い指定も4秒分です。", "H3試作のクリップは最大8秒。長い台詞は発話の切れ目で分けます。", "送信結果が不明なときは、再送前に生成番号とMeta側の履歴を確認します。"),
+    ]),
+    ("VOICE AND FINISH", "歌・声・字幕と画質を仕上げる", [
+        ("Museの音を使う", "OP・MVや縦型ショートで、まだ曲とカットがない状態から始めます。", "「Muse の音声を基準の曲にする」を選び、声や音楽を演出に書きます。", "4秒以上の整数秒で生成し、歌や台詞、音楽が最後まで入ったか試聴します。"),
+        ("曲や台詞を指定する", "「Studio の曲・歌声・台詞を使う」を選び、曲と開始位置を設定します。", "歌唱や台詞のガイドがあるときは、話者と歌詞または台詞も指定します。", "漫画では台詞と声を設定し、BGMや効果音との音量バランスを確認します。"),
+        ("720pの素材から仕上げる", "Museの出力は720pです。HDの制作ではAnimeSharpV2を選びます。", "モデルとGPUの準備を確認し、映像を処理してから字幕や題字を重ねます。", "軽い素材で進めるときは「720p のまま」を選べます。"),
+        ("完成した動画を確認する", "字幕の開始と終わりを発声に合わせ、台詞と歌詞を聞き比べてください。", "同じ画角で動きが跳んでいないか、転換の前後を続けて再生します。", "最後の音と映像の余韻、クレジットの表示を確認して書き出します。"),
+    ]),
 ]
 
 UPDATES = {
+    "２つのAPIキーを登録する": "使うAPIを登録する",
+    "「環境・API設定」で両方のキーを入力し「接続を確認して登録」を押します。両方が接続済みになる":
+        "「環境・API設定」にキーを入力し「接続を確認して登録」を押します。漫画の自動制作では、",
+    "と制作できます。接続確認に成功しても、各モデルの利用権限や残高までは保証されません。":
+        "OpenAIとGeminiを使います。接続確認ではモデルの利用権限や残高は保証されません。",
+    "「キーフレームからH3映像を作る」で「撮影案とカットの設定」を開きます。":
+        "「キーフレームから映像を作る（H3・Muse）」で「撮影案とカットの設定」を開きます。",
     "どちらも初期設定はオンです。題名と作者名を入力すると、冒頭の左上に大きな題名、その下に作者":
         "題名は初期設定でオン、作者名はオフです。両方を選ぶと題名の下に作者",
     "作品名が空欄なら自動表示しません。専用ロゴは「自動表示なし」で使えます。":
@@ -52,11 +71,11 @@ def revise(page, total):
     substitutions = []
     for x, y, right, bottom, text, *_ in page.get_text("words"):
         if "1.5.0" in text:
-            replacement = text.replace("1.5.0", "1.6.0")
+            replacement = text.replace("1.5.0", "1.7.0")
         elif page.number == 1 and text == "1.3.1" and 100 < y < 125:
-            replacement = "1.6.0"
+            replacement = "1.7.0"
         elif page.number == 1 and 100 < y < 125 and 348 < x < 370 and text.startswith("1.3"):
-            substitutions.append((pymupdf.Rect(x, y, 371, bottom), "1.6.0", "hebo"))
+            substitutions.append((pymupdf.Rect(x, y, 371, bottom), "1.7.0", "hebo"))
             continue
         elif text == "26" and y < 55 and (x > 520 or page.number == 19):
             replacement = str(total)
@@ -80,7 +99,7 @@ def revise(page, total):
         if font == "jp":
             layer = BytesIO()
             overlay = canvas.Canvas(layer, pagesize=(page.rect.width, page.rect.height))
-            overlay.setFont("JP", 9)
+            overlay.setFont("JP", 21 if rect.height > 22 else 10)
             overlay.setFillColor("#CAEB3B" if is_dark else "#19292B")
             overlay.drawString(rect.x0, page.rect.height - rect.y1 + 2, replacement)
             overlay.save()
@@ -101,6 +120,19 @@ def build(args):
     pdfmetrics.registerFont(TTFont("JP", str(args.font), subfontIndex=0))
     for page in doc:
         revise(page, total)
+    panel = BytesIO()
+    extra = canvas.Canvas(panel, pagesize=(doc[3].rect.width,doc[3].rect.height), invariant=True)
+    extra.setFillColor("#06634A")
+    extra.setFont("JP",13)
+    extra.drawString(54,doc[3].rect.height-620,"Meta Muse（任意）")
+    extra.setFillColor("#19292B")
+    extra.setFont("JP",10)
+    for i,text in enumerate(["Metaのキーを登録すると、自動モードでMuseを優先します。原画、指示、指定した音声を",
+                             "Metaへ送信します。接続確認の後、動画を生成すると秒単位で課金されます。",
+                             "PCで映像を作る場合は「MiniMax H3 のみ」を選びます。詳しい手順は31〜32ページです。"]):
+        extra.drawString(47,doc[3].rect.height-643-18*i,text)
+    extra.save()
+    doc[3].show_pdf_page(doc[3].rect,pymupdf.open(stream=panel.getvalue(),filetype="pdf"),0)
 
     buffer = BytesIO()
     pdf = canvas.Canvas(buffer, pagesize=(595, 842), invariant=True)
@@ -127,18 +159,18 @@ def build(args):
                 line(47, top + 30 + row * 22, sentence)
         pdf.setStrokeColor("#B0C4BC")
         pdf.line(40, 52, 555, 52)
-        line(40, 811, "FURU    /    1.6.0    WINDOWS", 9, "#19292B", "Helvetica-Bold")
+        line(40, 811, "FURU    /    1.7.0    WINDOWS", 9, "#19292B", "Helvetica-Bold")
         pdf.showPage()
     pdf.save()
     doc.insert_pdf(pymupdf.open(stream=buffer.getvalue(), filetype="pdf"))
     metadata = doc.metadata
-    metadata["title"] = "FURU Animation Studio 1.6.0 操作・API設定マニュアル"
+    metadata["title"] = "FURU Animation Studio 1.7.0 操作・API設定マニュアル"
     doc.set_metadata(metadata)
     doc.save(args.output, garbage=4, deflate=True)
 
 
 if __name__ == "__main__":
-    parser = ArgumentParser(description="Update the v1.5.0 manual and add the v1.6.0 guide.")
+    parser = ArgumentParser(description="Build the v1.7.0 manual from the original v1.5.0 guide.")
     parser.add_argument("--base", type=Path, help="Use a copy of the v1.5.0 manual instead of Git.")
     parser.add_argument("--font", type=Path, default=Path("C:/Windows/Fonts/meiryo.ttc"))
     parser.add_argument("--output", type=Path, default=Path(__file__).with_name("manual.pdf"))

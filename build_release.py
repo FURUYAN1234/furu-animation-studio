@@ -23,7 +23,7 @@ def build(tag):
                      'assets/formframe-probe.glb','assets/three-view.mjs','assets/LICENSE-three.txt',
                      'prompt-kit.mjs','prompt_kit.py','three-job.mjs','three-plan.mjs','three-ui.js','three-view.js','three_stage.py','three_audit.py',
                      'three_tools.py','three_tools_lock.py','background-ui.js',
-                     'mv-logo.mjs','mv_logo_asset.py','mv_title.py',
+                     'mv-logo.mjs','mv_logo_asset.py','mv_title.py','muse.mjs','continuity.py',
                      'blender_city.py','city_camera.py','blender_physics.py','scene_camera.py'):
         if not files.get(required):raise ValueError('Missing '+required)
     files['SHA256SUMS.json']=(json.dumps({k:digest(v) for k,v in files.items()},sort_keys=True,indent=2)+'\n').encode()

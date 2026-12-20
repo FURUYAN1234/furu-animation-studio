@@ -33,6 +33,11 @@ test('standalone guards, editing, MCP proposal and consent',async()=>{
 test('one-use verifier activation, forbidden origins, no session in URLs',async()=>{
  const a=await start({source:'http://127.0.0.1:12345',hasKey:()=>true});
  try{
+ const port=Number(new URL(a.origin).port);
+ await assert.rejects(startupTarget(port,false),/確認できません/);
+ assert.deepEqual(await startupTarget(port,false,true),{port,origin:a.origin,linked:true});
+ assert.equal((await fetch(a.origin)).status,403);
+ assert.equal((await a.op('status')).mcp.connected,false);
  const {action,grant}=a.issue();
  const send=origin=>fetch(action,{method:'POST',headers:{origin},body:new URLSearchParams({grant}),redirect:'manual'});
  assert.equal((await send('https://invalid.test')).status,403);
@@ -55,6 +60,7 @@ test('launcher reuses the running editor and rejects an unrelated listener',asyn
   }
   assert.equal((await fetch(editor.origin)).status,200);
   await new Promise((resolve,reject)=>unrelated.once('error',reject).listen(0,'127.0.0.1',resolve));
+  await assert.rejects(startupTarget(unrelated.address().port,false,true),/確認できません/);
   for(const flag of ['--reuse-running','--open']){
    await assert.rejects(run(flag,String(unrelated.address().port)),{
     code:1,stderr:/この版の FURU Animation Studio を確認できません/
@@ -130,7 +136,7 @@ test('stdio initialization, tool discovery and live status',async()=>{
  await rpc(undefined,'notifications/initialized',{});
  assert.deepEqual((await rpc(2,'tools/list',{})).tools.map(t=>t.name).sort(),[
   'studio_3d_tools_setup','studio_3d_tools_status','studio_background_create','studio_background_import',
-  'studio_environment','studio_mv_clip','studio_mv_direction','studio_mv_direction_read','studio_mv_export','studio_mv_ideas','studio_mv_import','studio_mv_logo','studio_mv_mix','studio_mv_score',
+  'studio_environment','studio_muse_resume','studio_muse_review','studio_mv_clip','studio_mv_direction','studio_mv_direction_read','studio_mv_export','studio_mv_ideas','studio_mv_import','studio_mv_logo','studio_mv_mix','studio_mv_score',
   'studio_plan','studio_production_mode','studio_prompt_kit','studio_propose','studio_render','studio_scene_adopt','studio_scene_direction',
   'studio_scene_export','studio_scene_render','studio_scene_save','studio_scene_status',
   'studio_short_advice','studio_status','studio_storyboard','studio_three_preview','studio_three_render','studio_three_reopen'

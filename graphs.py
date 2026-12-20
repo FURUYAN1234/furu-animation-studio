@@ -25,7 +25,7 @@ def animate(pic,direct,seconds,seed,prefix):
     graph['92']['inputs']['filename_prefix']='FURU_Animation/cuts/'+prefix
     graph['138']['inputs']['external_h3_prompt']=(
       'For the target video, at 0.00 seconds into the target video, <Picture 1> (from [Shot 1]) is fully referenced.\n\n'
-      'integrated_multimodal_description: [Shot 1]\n00:00.000-00:01.000\nBegin directly with the matching cel animation frame in Picture 1, the character breathing.\n00:01.000-00:'+format(seconds,'06.3f')+'\nA hand-drawn Japanese television anime scene. '
+      'integrated_multimodal_description: [Shot 1]\n00:00.000-00:'+format(seconds,'06.3f')+'\nBegin on the exact framing in <Picture 1>. Carry one uninterrupted movement from this first frame through the whole hand-drawn anime shot. '
       +direct+' Fluid expressive character acting, visible head turn and natural facial animation, follow-through of hair and clothes, coherent movement of shoulders and hands. Keep the face, hairstyle, costume and palette on model. One continuous shot. Full bleed scene, no captions, lettering, panel borders or speech balloons.\n'
       'overall_soundscape: Subtle room ambience, no dialogue.\nnon_diegetic_music: None.')
     return graph
@@ -58,9 +58,8 @@ retention_analysis:
 {retention}
 detailed_description:
 [Shot 1]
-00:00.000-00:01.000
-{layout}Open directly on {names} in the story location, already brought to life in a full-screen anime scene, with a natural breath and gaze shift. The establishing frame contains no page or typography.
-00:01.000-00:{seconds:06.3f}
+00:00.000-00:{seconds:06.3f}
+{layout}Open directly on {names} in the story location, already moving in a full-screen anime scene. Maintain one continuous camera path, screen direction and action throughout. No resets, angle changes or jumps within the shot.
 Wide 16:9 full-frame Japanese TV anime, clean cel shadows, fine line art and warm light. {action} Animate genuine joint movement and subtle breathing, with hair following the head motion. Hold the final expression briefly. Natural physical movement, legible silhouettes. The picture fills the camera frame without speech bubbles, text, writing, captions or panel borders.
 overall_soundscape:
 Quiet room tone and subtle movement sounds only.

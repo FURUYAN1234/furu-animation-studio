@@ -46,9 +46,11 @@ class Art(unittest.TestCase):
     def test_opening(self):
         for seconds in [5,12]:
             text=reference('a.png','actor','sits down',seconds,1,'one')['138']['inputs']['external_h3_prompt']
-            self.assertRegex(text,r'(?m)^00:00.000-00:01.000$')
-            self.assertIn(f'00:01.000-00:{seconds:06.3f}',text)
             timed=animate('a.png','turns',seconds,1,'one')['138']['inputs']['external_h3_prompt']
-            self.assertRegex(timed,r'(?m)^00:00.000-00:01.000$')
-            self.assertIn(f'00:01.000-00:{seconds:06.3f}',timed)
+            for prompt,action in ((text,'sits down'),(timed,'turns')):
+                spans=[line for line in prompt.splitlines() if line.startswith('00:')]
+                self.assertEqual(spans,[f'00:00.000-00:{seconds:06.3f}'])
+                self.assertIn(action,prompt)
+                self.assertIn('<Picture 1>',prompt)
+                self.assertNotIn('[Shot 2]',prompt)
 if __name__=='__main__':unittest.main()

@@ -27,7 +27,21 @@ elif [ -t 1 ]; then
   echo 'Optional 3D tools: use Setup.cmd --3d-only or ./setup.sh --3d-only to install separately.'
 fi
 echo '[1/3] Python / FFmpeg'
+# Debian can provide venv without the ensurepip package. Reuse a ready
+# environment even when the system Python cannot bootstrap pip.
+uv_bin=$(command -v uv || true)
+if [ -z "$uv_bin" ] && [ -x "$HOME/.local/bin/uv" ]; then uv_bin="$HOME/.local/bin/uv"; fi
+python_ready() {
+  [ -x "$1" ] && "$1" -c 'import PIL,requests,cv2' >/dev/null 2>&1
+}
+can_bootstrap() {
+  python_ready .venv/bin/python ||
+    { [ ! -d .venv ] && python_ready "$COMFY_HOME/.venv/bin/python"; } ||
+    /usr/bin/python3 -m ensurepip --version >/dev/null 2>&1 ||
+    [ -x "$uv_bin" ]
+}
 dependencies_ok() {
+  can_bootstrap || return 1
   for tool in /usr/bin/python3 ffmpeg ffprobe fc-match; do command -v "$tool" >/dev/null || return 1; done
   /usr/bin/python3 -c 'import tarfile,venv; assert hasattr(tarfile,"data_filter")' &&
     ffmpeg -hide_banner -encoders 2>/dev/null | grep -q 'libx264' &&
@@ -50,14 +64,20 @@ if ! "$windows"; then
   if "$check"; then exit 2; fi
 fi
 echo '[2/3] Python libraries'
-if [ -x .venv/bin/python ] && .venv/bin/python -c 'import PIL,requests,cv2' >/dev/null 2>&1; then
+if python_ready .venv/bin/python; then
   py=.venv/bin/python
-elif [ -x "$COMFY_HOME/.venv/bin/python" ] && "$COMFY_HOME/.venv/bin/python" -c 'import PIL,requests,cv2' && [ ! -d .venv ]; then
+elif [ ! -d .venv ] && python_ready "$COMFY_HOME/.venv/bin/python"; then
   py="$COMFY_HOME/.venv/bin/python"
 else
   if "$check"; then echo 'Missing Python dependencies.'; exit 1; fi
   py=.venv/bin/python
-  /usr/bin/python3 -m venv .venv
+  if /usr/bin/python3 -m ensurepip --version >/dev/null 2>&1; then
+    /usr/bin/python3 -m venv .venv
+  else
+    # Only bootstrap this private environment. Never change the system Python.
+    /usr/bin/python3 -m venv --without-pip .venv
+    "$uv_bin" --no-config --no-cache pip install --python "$py" --only-binary :all: --default-index https://pypi.org/simple 'pip>=24'
+  fi
   "$py" -m pip --isolated install --no-cache-dir --disable-pip-version-check --only-binary=:all: 'pip>=24' -r requirements.txt
 fi
 if "$update" && [ "$py" = ".venv/bin/python" ]; then

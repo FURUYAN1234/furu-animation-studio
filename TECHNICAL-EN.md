@@ -1,4 +1,20 @@
-# FURU Animation Studio v1.6.0 — Manga animation, music-led editing and trailers
+# FURU Animation Studio v1.7.0 — Manga animation, music-led editing and trailers
+
+## v1.7.0 — Motion generation and draft approval
+
+### From a still to an approved shot
+
+The editor selects MiniMax H3 or [Meta Muse Video 2](https://dev.meta.ai/docs/muse-video) for motion. Automatic selection uses the registered Muse connection when available and H3 otherwise. A failed Muse request leaves the error visible. Review mode retains the still and direction. Approval refers to a specific viewed draft and creates a separate job. The H3 draft stays local.
+
+The Muse request includes the image, instructions and an optional audio guide. Studio uses the returned ID to query status and retrieve the clip. A billable request covers 4–30 whole seconds. The editor conforms each shot to its 24 fps timeline before compositing. Standalone clips with generated sound use whole seconds. Vocal fidelity depends on the generated track. For an exact performance, use the Studio master and timed captions.
+
+### Motion continuity and checks
+
+Image-driven shots use one continuous time interval. Within a shot, a five-frame window tests for an isolated corrupt image or a repeated frame with a catch-up step during a steady pan. Bidirectional motion estimates reconstruct the affected frame without changing frame count or dialogue timing. The filter does not span edit points and is deliberately conservative around held drawings and framing changes.
+
+A local H3 trial produced 96 frames in four seconds. A separate pipeline test used a simulated 720p response with sound. AnimeSharpV2 processed all 96 frames on the GPU and the output contained four seconds each of 1920×1080 H.264 at 24 fps and AAC. This test measures the processing path. It does not measure Muse generation quality.
+
+A separate live run used automatic provider selection with Muse Video 2 registered. A still image and a motion prompt produced a four-second 1280 × 720 clip with one sung Japanese phrase and backing music. Studio processed all 96 frames with AnimeSharpV2, then added a timed lyric, opening author credit and closing credit. The 1920 × 1080 export contained 96 H.264 frames at 24 fps and four seconds of AAC audio. We checked the sung line against the caption and decoded every frame. One short clip cannot establish how accurately a model will reproduce a longer song or dialogue.
 
 ## v1.6.0 — Blender backgrounds and illustrated title assets
 

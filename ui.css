@@ -98,6 +98,15 @@
 
 .production-mode{max-width:31rem;margin-bottom:15px}
 .production-mode select{display:block;width:100%;font-weight:700}
+#videoSettings{margin-bottom:15px}
+#videoSettings .fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:12px}
+#videoSettings label,#videoSettings select{min-width:0;width:100%}
+#videoSettings [hidden]{display:none}
+#videoSettings .row{flex-wrap:wrap;gap:8px}
+#videoSettings button{white-space:normal;max-width:100%}
+#draftPlayer{width:100%;max-height:48vh;background:#111;object-fit:contain}
+#draftError{color:#923319}
+#videoHint,#videoRoute,#keys{overflow-wrap:anywhere}
 #mvWorkspace{display:grid;gap:18px;margin:0 0 20px}
 #mvWorkspace[hidden],#storyWorkspace[hidden],#storyMethod[hidden],#storyFormat[hidden],#storyPace[hidden]{display:none}
 #mvListen{width:min(100%,420px)}
