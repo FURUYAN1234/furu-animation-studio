@@ -1,5 +1,14 @@
 # FURU Animation Studio　導入と詳細調整
 
+## Meta Muse Video 2 のAPIキーを準備する
+
+MiniMax H3だけで映像を作る場合は、Metaの登録を省略して「MiniMax H3 のみ」を選べます。
+
+1. Meta Model APIの利用権限があるアカウントで[API keys](https://dev.meta.ai/api-keys)を開きます。「Create API key」を選び、用途が分かる名前を付けて発行します。コピーしたキーは安全に保管し、原稿・画面写真・共有ファイルには含めないでください。[Metaのキー発行手順](https://dev.meta.ai/help/api-keys/create-api-key)
+2. 下の手順で登録すると、Studioはモデル一覧（GET https://api.meta.ai/v1/models）に muse-video-2.0 があるか確認します。ここでは動画を生成しません。登録できないときはキーの発行元チームとモデルの利用権限を確認してください。
+3. 「自動」での有料送信を含め、生成（POST https://api.meta.ai/v1/videos）の前に[料金と利用上限](https://dev.meta.ai/docs/pricing-rate-limits)を確認してください。4.2秒のカット2本なら、1本ずつ5秒に切り上げて合計10秒分です。接続できても生成の権限や上限で送信できないことがあります。
+4. 受付後に通信が切れたら、再送の前に生成番号と処理状況を確認します。OP・MVや縦型ショートでは「受付済みのMuseクリップを再取得」に「Studioのクリップ番号」を入力し、「同じ番号で取得のみ再試行」を押します。「キーを消去」は全提供元の登録をアプリから消します。発行済みキーを失効させるにはMeta側で削除します。
+
 ## Museの接続と試作の確認
 
 1. 「環境・API設定」の「Meta Muse API キー（任意）」にキーを入力し、「接続を確認して登録」を押します。キーは起動中のメモリに保持します。H3の映像生成だけならMetaの登録は不要です。漫画の自動台本、原画、台詞などはそれぞれOpenAIとGeminiを使います。

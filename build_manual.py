@@ -34,10 +34,19 @@ PAGES = [
         ("MCPから使う", "起動中の画面には --mcp --attach-running で接続します。画面の照合番号を確認します。", "studio_mv_logo で提案・生成・取り込みを行い、採用IDを titleLogo に渡します。", "studio_background_create の描画状況は studio_scene_status で確認します。"),
     ]),
     ("VIDEO PROVIDER", "映像の作り方を選ぶ", [
-        ("接続は必要なものだけ", "「環境・API設定」で使う提供元を登録します。Meta Museは任意です。", "自動台本と原画にはOpenAIやGemini、台詞にはGeminiを使います。", "Metaへの接続確認と、実際に動画を生成できるかどうかは別に確認します。"),
-        ("自動、H3のみ、Muse直接生成", "自動はMuse登録時にMetaへ送信し、未登録時はPCでH3を使用します。", "PCで映像を作る場合は「MiniMax H3 のみ」を選びます。", "「Muse で直接生成」では、原画と指示、選択したガイド音声を送信します。"),
+        ("MetaのAPIキーを発行して登録する",
+         "Meta Model APIの利用権限があるアカウントで、4ページの「API keys」を開きます。",
+         "「Create API key」を選び、名前を付けて発行します。キーをコピーし、安全に保管します。",
+         "「環境・API設定」の「Meta Muse API キー（任意）」に貼り、「接続を確認して登録」を押します。",
+         "登録時にモデル一覧で muse-video-2.0 を確認します。生成権限や利用上限は別途確認します。",
+         "自動台本と原画にはOpenAIやGemini、台詞にはGeminiを使います。"),
+        ("自動、H3のみ、Muse直接生成", "「自動」はMetaのキーを登録すると有料のMuseを使い、未登録ならPCでH3を使います。", "PCで映像を作る場合は「MiniMax H3 のみ」を選びます。", "「Muse で直接生成」では、原画と指示、選択したガイド音声を送信します。",
+         "H3にはMetaのキーは不要です。登録済みの場合は、生成前に方式と費用を確認します。",
+         "「キーを消去」は全提供元のキーをアプリから消します。Metaでの失効は別途行います。"),
         ("試作を見てから決める", "「H3 で試作 → 確認後に Muse」を選び、試作を最後まで再生します。", "動きや画角を確認し、「H3 を残して終了」か有料の再生成を選びます。", "再生成では元の画像と指示を使い、試作の映像は端末に残します。"),
-        ("秒数と費用", "Museは1カット4〜30秒。端数は秒単位で切り上げ、短い指定も4秒分です。", "H3試作のクリップは最大8秒。長い台詞は発話の切れ目で分けます。", "送信結果が不明なときは、再送前に生成番号とMeta側の履歴を確認します。"),
+        ("秒数と費用", "Museは1カット4〜30秒。端数は秒単位で切り上げ、短い指定も4秒分です。", "H3試作のクリップは最大8秒。長い台詞は発話の切れ目で分けます。", "送信結果が不明なときは、再送前に生成番号とMeta側の履歴を確認します。",
+         "例えば、4.2秒のカットを2本生成すると、各5秒、合計10秒分が課金対象です。",
+         "「受付済みのMuseクリップを再取得」には「Studioのクリップ番号」を入力します。"),
     ]),
     ("VOICE AND FINISH", "歌・声・字幕と画質を仕上げる", [
         ("Museの音を使う", "OP・MVや縦型ショートで、まだ曲とカットがない状態から始めます。", "「Muse の音声を基準の曲にする」を選び、声や音楽を演出に書きます。", "4秒以上の整数秒で生成し、歌や台詞、音楽が最後まで入ったか試聴します。"),
@@ -131,6 +140,18 @@ def build(args):
                              "Metaへ送信します。接続確認の後、動画を生成すると秒単位で課金されます。",
                              "PCで映像を作る場合は「MiniMax H3 のみ」を選びます。詳しい手順は31〜32ページです。"]):
         extra.drawString(47,doc[3].rect.height-643-18*i,text)
+    links = [
+        (47, "API keys", "https://dev.meta.ai/api-keys"),
+        (136, "Metaのキー発行手順", "https://dev.meta.ai/help/api-keys/create-api-key"),
+        (298, "料金と利用上限", "https://dev.meta.ai/docs/pricing-rate-limits"),
+        (429, "登録手順へ（31ページ）", None),
+    ]
+    extra.setFillColor("#06634A")
+    extra.setStrokeColor("#06634A")
+    extra.setLineWidth(0.65)
+    for x, label, uri in links:
+        extra.drawString(x, doc[3].rect.height - 709, label)
+        extra.line(x, doc[3].rect.height - 712, x + pdfmetrics.stringWidth(label,"JP",10), doc[3].rect.height - 712)
     extra.save()
     doc[3].show_pdf_page(doc[3].rect,pymupdf.open(stream=panel.getvalue(),filetype="pdf"),0)
 
@@ -153,7 +174,7 @@ def build(args):
         line(500, 37, f"{number}    /    {total}", 9, "#CAEB3B", "Helvetica-Bold")
         line(40, 89, title, 23, "#FFFFFF")
         for index, (head, *body) in enumerate(groups):
-            top = 190 + index * 138
+            top = 175 + index * 151 if number == 31 else 190 + index * 138
             line(42, top, f"{index + 1:02d}   {head}", 15, "#06634A")
             for row, sentence in enumerate(body):
                 line(47, top + 30 + row * 22, sentence)
@@ -163,6 +184,10 @@ def build(args):
         pdf.showPage()
     pdf.save()
     doc.insert_pdf(pymupdf.open(stream=buffer.getvalue(), filetype="pdf"))
+    for x, label, uri in links:
+        hit = pymupdf.Rect(x-2, 695, x + pdfmetrics.stringWidth(label,"JP",10)+2, 716)
+        target = {"kind": pymupdf.LINK_URI, "uri": uri} if uri else {"kind": pymupdf.LINK_GOTO, "page": 30, "to": pymupdf.Point(0,0)}
+        doc[3].insert_link({"from": hit, **target})
     metadata = doc.metadata
     metadata["title"] = "FURU Animation Studio 1.7.0 操作・API設定マニュアル"
     doc.set_metadata(metadata)
