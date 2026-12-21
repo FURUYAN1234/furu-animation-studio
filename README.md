@@ -6,17 +6,17 @@
 
 [![Read the illustrated note guide / noteの操作ガイドを読む](assets/guide/studio-note-guide.png)](https://note.com/happy_duck780/n/nf9a11835069c)
 
-[![Play the FURU Animation Studio video guide on YouTube / FURU Animation Studio 全機能ガイドを YouTube で再生](assets/guide/animation-guide.png)](https://www.youtube.com/watch?v=WMRwHJHddio)
+[![Watch the full FURU Animation Studio guide on YouTube / FURU Animation Studio 全機能ガイドをYouTubeで再生（『雷環』・11分43秒）](assets/guide/youtube-full-guide.png)](https://www.youtube.com/watch?v=gy6XDUN93No)
 
-**▶ Watch the full guide / 全機能ガイドを再生**　·　[Read the illustrated setup guide on note / 画像付きの導入ガイドを読む（note）](https://note.com/happy_duck780/n/nf9a11835069c)
+**[Watch the full guide on YouTube / 全機能ガイドを再生](https://www.youtube.com/watch?v=gy6XDUN93No)**　·　[Illustrated guide and newer Muse walkthrough / 図解とMuse対応版の解説動画（note）](https://note.com/happy_duck780/n/nf9a11835069c)
 
-Select the image above to play the narrated guide. / 上の画像をクリックすると、ナレーション付きの解説が始まります。
+Follow the sword fight in *Raikan* from the original artwork to the camera move. The YouTube guide was recorded with v1.4.1. The note guide also includes the v1.7.0 walkthrough. / 『雷環』の剣士が交差する場面を例に、原画からカメラの動きを決めるまでを解説します。YouTube版はv1.4.1で収録しました。noteではv1.7.0の解説動画もご覧いただけます。
 
-<p><a href="https://www.youtube.com/watch?v=WMRwHJHddio&amp;t=89s"><img src="assets/guide/scene-07.jpg" width="200" alt="Importing the cover and pages / 表紙と本文の読み込み"><br>▶ Start at importing the source pages / 原稿の読み込みから見る</a></p>
+| [01:26 · Manga and dialogue / 漫画と台詞](https://www.youtube.com/watch?v=gy6XDUN93No&t=86s) | [02:13 · Voices and timing / 声と間](https://www.youtube.com/watch?v=gy6XDUN93No&t=133s) | [08:12 · 3D camera / 3Dカメラ](https://www.youtube.com/watch?v=gy6XDUN93No&t=492s) |
+|:---:|:---:|:---:|
+| [![Import pages and dialogue / 漫画と台詞の読み込み](assets/guide/guide-manga.jpg)](https://www.youtube.com/watch?v=gy6XDUN93No&t=86s) | [![Choose a voice and adjust pauses / 声の選択と台詞の間](assets/guide/guide-voice.jpg)](https://www.youtube.com/watch?v=gy6XDUN93No&t=133s) | [![Move the camera in Three.js / Three.jsでカメラを動かす](assets/guide/guide-camera.jpg)](https://www.youtube.com/watch?v=gy6XDUN93No&t=492s) |
 
-<p><a href="https://www.youtube.com/watch?v=WMRwHJHddio&amp;t=161s"><img src="assets/guide/scene-13.jpg" width="200" alt="Voice previews and acting settings / 登場人物の声と演技設定"><br>▶ Start at adjusting voices and audio / 声と音の調整から見る</a></p>
-
-<p><a href="https://www.youtube.com/watch?v=WMRwHJHddio&amp;t=328s"><img src="https://i.ytimg.com/vi/WMRwHJHddio/mqdefault.jpg" width="200" alt="FURU Animation Studio video guide / FURU Animation Studio 全機能ガイド"><br>▶ Jump to the finished example / 完成作例を続けて見る</a></p>
+[05:28 · OP and music videos / OP・MVと曲作り](https://www.youtube.com/watch?v=gy6XDUN93No&t=328s)　·　[09:17 · Export for other video tools / 他の動画AI用に資料を保存](https://www.youtube.com/watch?v=gy6XDUN93No&t=557s)　·　[11:12 · MCP and skills / MCPと制作スキル](https://www.youtube.com/watch?v=gy6XDUN93No&t=672s)
 
 Import a manga cover, title page, and story pages into this local Windows app. Edit the script, acting, voices, score, and sound effects, then export an animated video. Projects support 1–24 pages and up to 24 shots in total. Split longer, dialogue-heavy works into scenes. / 漫画の表紙・扉絵・本文を読み込み、シナリオ、芝居、声、劇伴、効果音を編集してアニメを書き出すWindows向けのローカルアプリです。1〜24ページ、合計24カットまで。台詞の多い長編は場面ごとに分けてください。
 
