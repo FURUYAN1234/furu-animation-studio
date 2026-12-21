@@ -1,22 +1,16 @@
 # FURU Animation Studio
 
+[![Watch the v1.7.0 full guide on Facebook / v1.7.0 全機能ガイドを再生（11分06秒）](assets/guide/guide-170.png)](https://www.facebook.com/reel/1178003531296325/)
+
+**[▶ v1.7.0 全機能ガイドを再生 / Watch on Facebook](https://www.facebook.com/reel/1178003531296325/)**　·　[▶ Xで再生 / Watch on X](https://x.com/FURUYAN123456/status/2134616401583472657)　·　[MP4をダウンロード / Download MP4 (46.4 MiB)](https://note.com/api/v2/attachments/download/c0a08f0662f82e4175e1260937ae8b36)
+
+漫画のコマを選び、声と台詞の間を決め、カメラを動かして動画に仕上げるまでを紹介します。Museでの動画生成も実際の画面で解説します。 / Follow a manga panel from framing and voice direction to camera movement and export. The guide also shows how to generate video with Muse.
+
 [![Download the Windows ZIP and run Start.cmd / Windows版をダウンロードして Start.cmd で起動](assets/guide/studio-windows-zip.png)](https://github.com/FURUYAN1234/furu-animation-studio/archive/refs/heads/main.zip)
 
 [Source repository / ソースリポジトリ](https://github.com/FURUYAN1234/furu-animation-studio)
 
 [![Read the illustrated note guide / noteの操作ガイドを読む](assets/guide/studio-note-guide.png)](https://note.com/happy_duck780/n/nf9a11835069c)
-
-[![Watch the full FURU Animation Studio guide on YouTube / FURU Animation Studio 全機能ガイドをYouTubeで再生（『雷環』・11分43秒）](assets/guide/youtube-full-guide.png)](https://www.youtube.com/watch?v=gy6XDUN93No)
-
-**[Watch the full guide on YouTube / 全機能ガイドを再生](https://www.youtube.com/watch?v=gy6XDUN93No)**　·　[Illustrated guide and newer Muse walkthrough / 図解とMuse対応版の解説動画（note）](https://note.com/happy_duck780/n/nf9a11835069c)
-
-Follow the sword fight in *Raikan* from the original artwork to the camera move. The YouTube guide was recorded with v1.4.1. The note guide also includes the v1.7.0 walkthrough. / 『雷環』の剣士が交差する場面を例に、原画からカメラの動きを決めるまでを解説します。YouTube版はv1.4.1で収録しました。noteではv1.7.0の解説動画もご覧いただけます。
-
-| [01:26 · Manga and dialogue / 漫画と台詞](https://www.youtube.com/watch?v=gy6XDUN93No&t=86s) | [02:13 · Voices and timing / 声と間](https://www.youtube.com/watch?v=gy6XDUN93No&t=133s) | [08:12 · 3D camera / 3Dカメラ](https://www.youtube.com/watch?v=gy6XDUN93No&t=492s) |
-|:---:|:---:|:---:|
-| [![Import pages and dialogue / 漫画と台詞の読み込み](assets/guide/guide-manga.jpg)](https://www.youtube.com/watch?v=gy6XDUN93No&t=86s) | [![Choose a voice and adjust pauses / 声の選択と台詞の間](assets/guide/guide-voice.jpg)](https://www.youtube.com/watch?v=gy6XDUN93No&t=133s) | [![Move the camera in Three.js / Three.jsでカメラを動かす](assets/guide/guide-camera.jpg)](https://www.youtube.com/watch?v=gy6XDUN93No&t=492s) |
-
-[05:28 · OP and music videos / OP・MVと曲作り](https://www.youtube.com/watch?v=gy6XDUN93No&t=328s)　·　[09:17 · Export for other video tools / 他の動画AI用に資料を保存](https://www.youtube.com/watch?v=gy6XDUN93No&t=557s)　·　[11:12 · MCP and skills / MCPと制作スキル](https://www.youtube.com/watch?v=gy6XDUN93No&t=672s)
 
 Import a manga cover, title page, and story pages into this local Windows app. Edit the script, acting, voices, score, and sound effects, then export an animated video. Projects support 1–24 pages and up to 24 shots in total. Split longer, dialogue-heavy works into scenes. / 漫画の表紙・扉絵・本文を読み込み、シナリオ、芝居、声、劇伴、効果音を編集してアニメを書き出すWindows向けのローカルアプリです。1〜24ページ、合計24カットまで。台詞の多い長編は場面ごとに分けてください。
 
@@ -390,6 +384,25 @@ In Thumbnail PNG, choose the shot. Its first frame carries the same title and au
 - To revise motion while keeping the key art and dialogue, keep the seed and Motion & Camera settings and enter new acting direction in Revise Motion. Clear the field to restore the original direction. / 原画・台詞を保って動きだけを直すには、シードと「動き・カメラ」を維持し「動きの再指定」に新しい演技を入力します。空欄に戻すと元の指示を使います。
 - For shots where fine hair or clothing patterns matter, use redrawn key art, enable audio-driven mouth animation, and turn on High Detail. The app passes 1536×864 key art through without intermediate downscaling and crops 8 pixels from the top and bottom of H3's output for 16:9. Full HD applies another 2× pass with AnimeSharpV2. This uses more time and GPU memory. Detail reproduction varies by shot. / 細い髪や服の柄が重要なカットは、描き直した原画と音声で口を動かす設定で「精細モード」をオンにします。1536×864の原画を中間処理で縮小せずに渡し、H3で生成した映像を上下8ピクセルずつ切って16対9に整えます。フルHDではさらにAnimeSharpV2で2倍に処理します。時間とGPUメモリの使用量が増えます。細部の再現にはカットごとに差があります。
 
+
+## Earlier YouTube guide / 旧版の操作例
+
+<details>
+<summary>v1.4.1 · 『雷環』の制作と章別リンク / Making Raikan (11:43)</summary>
+
+[![Watch the full FURU Animation Studio guide on YouTube / FURU Animation Studio 全機能ガイドをYouTubeで再生（『雷環』・11分43秒）](assets/guide/youtube-full-guide.png)](https://www.youtube.com/watch?v=gy6XDUN93No)
+
+**[Watch the full guide on YouTube / 全機能ガイドを再生](https://www.youtube.com/watch?v=gy6XDUN93No)**
+
+Follow the sword fight in *Raikan* from the original artwork to the camera move. The YouTube guide was recorded with v1.4.1. / 『雷環』の剣士が交差する場面を例に、原画からカメラの動きを決めるまでを解説します。YouTube版はv1.4.1で収録しました。
+
+| [01:26 · Manga and dialogue / 漫画と台詞](https://www.youtube.com/watch?v=gy6XDUN93No&t=86s) | [02:13 · Voices and timing / 声と間](https://www.youtube.com/watch?v=gy6XDUN93No&t=133s) | [08:12 · 3D camera / 3Dカメラ](https://www.youtube.com/watch?v=gy6XDUN93No&t=492s) |
+|:---:|:---:|:---:|
+| [![Import pages and dialogue / 漫画と台詞の読み込み](assets/guide/guide-manga.jpg)](https://www.youtube.com/watch?v=gy6XDUN93No&t=86s) | [![Choose a voice and adjust pauses / 声の選択と台詞の間](assets/guide/guide-voice.jpg)](https://www.youtube.com/watch?v=gy6XDUN93No&t=133s) | [![Move the camera in Three.js / Three.jsでカメラを動かす](assets/guide/guide-camera.jpg)](https://www.youtube.com/watch?v=gy6XDUN93No&t=492s) |
+
+[05:28 · OP and music videos / OP・MVと曲作り](https://www.youtube.com/watch?v=gy6XDUN93No&t=328s)　·　[09:17 · Export for other video tools / 他の動画AI用に資料を保存](https://www.youtube.com/watch?v=gy6XDUN93No&t=557s)　·　[11:12 · MCP and skills / MCPと制作スキル](https://www.youtube.com/watch?v=gy6XDUN93No&t=672s)
+
+</details>
 
 ## Anime opening music video / 作例　はみだせ！
 
