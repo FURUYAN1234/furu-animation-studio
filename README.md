@@ -1,8 +1,6 @@
 # FURU Animation Studio
 
-[![Watch the v1.7.0 full guide on Facebook / v1.7.0 全機能ガイドを再生（11分06秒）](assets/guide/guide-170.png)](https://www.facebook.com/reel/1178003531296325/)
-
-**[▶ v1.7.0 全機能ガイドを再生 / Watch on Facebook](https://www.facebook.com/reel/1178003531296325/)**　·　[▶ Xで再生 / Watch on X](https://x.com/FURUYAN123456/status/2134616401583472657)　·　[MP4をダウンロード / Download MP4 (46.4 MiB)](https://note.com/api/v2/attachments/download/c0a08f0662f82e4175e1260937ae8b36)
+[![v1.7.0 全機能ガイド（11分06秒） / Download the v1.7.0 full guide (MP4, 46.4 MiB)](assets/guide/guide-170.png)](https://note.com/api/v2/attachments/download/c0a08f0662f82e4175e1260937ae8b36)
 
 漫画のコマを選び、声と台詞の間を決め、カメラを動かして動画に仕上げるまでを紹介します。Museでの動画生成も実際の画面で解説します。 / Follow a manga panel from framing and voice direction to camera movement and export. The guide also shows how to generate video with Muse.
 
@@ -413,8 +411,6 @@ Five characters from FURU’s manga appear in this opening music video for Super
 ## The City Remembers Voices (sample film) / 作例　街が、声を覚える。
 
 <p><a href="https://www.youtube.com/watch?v=ZAGqyrKSq_s"><img src="assets/guide/the-city-remembers-voices-youtube.png" alt="YouTube thumbnail for The City Remembers Voices / 『街が、声を覚える。』のYouTubeサムネイル"><br>▶ Watch the full animated horror short The City Remembers Voices on YouTube (67.5 seconds, by FURU) / 短編ホラーアニメ『街が、声を覚える。』本編をYouTubeで観る（67.5秒・作／FURU）</a></p>
-
-[▶ Watch the full animated horror short The City Remembers Voices on X (67.5 seconds, by FURU) / 短編ホラーアニメ『街が、声を覚える。』本編をXで観る（67.5秒・作／FURU）](https://x.com/FURUYAN123456/status/2132059499527590116)
 
 <p><a href="https://www.youtube.com/watch?v=WMRwHJHddio&amp;t=334s"><img src="https://i.ytimg.com/vi/WMRwHJHddio/mqdefault.jpg" width="256" alt="YouTube thumbnail for the guide containing the excerpt / 抜粋を収録した解説のYouTubeサムネイル"><br>▶ Watch an excerpt from The City Remembers Voices (full film 67.5 seconds, by FURU) / 短編ホラーアニメ『街が、声を覚える。』の抜粋を観る（本編67.5秒・作／FURU）</a></p>
 
