@@ -30,6 +30,14 @@ Music generation / 音楽生成　[ACE Music](https://acemusic.ai) v1 Flash · [
 
 Author and ending credits are optional and start off for new projects. Edit each label and turn it on when needed. / 作者名と末尾クレジットは新規作品ではオフです。表示の有無と文言はそれぞれ自由に変更できます。
 
+## v1.7.1 · Staging and timing in automatic storyboards / 自動シナリオで動きと間を設計する
+
+In Automatic mode, load the manga and choose **シナリオ自動作成**. Check the path into the scene and where the character lands. For a single strike, look for one contact and a reaction in the direction of the force. Keep the camera steady for dialogue and reserve an orbit for a moment that benefits from it. / 漫画を読み込み、おまかせで「シナリオ自動作成」を選びます。登場から着地までの動きと、一撃の接触が一度で力の向きに沿って相手が反応するかを確認します。会話は安定した構図を基本にし、見せ場では人物を軸に回り込む撮り方を選べます。
+
+Trim repeated travel while leaving room for a reply or a reveal. For example, let a foot land before the next character answers. Request a spoken title explicitly if needed. Give strong reactions room to sound expressive and keep the title clear. Only animate the visible speaker, including a face on a screen. Preserve intentional silence. After timing edits, play adjacent shots with dialogue, captions, effects and music to check the result. / 移動の重複を詰め、例えば足が着いてから相手が答えるように間を取ります。題名を読ませる場合は演出指示に書きます。リアクションは大胆に、タイトルコールは明瞭に。端末内の顔も含め、話している人の口だけを動かし、意図した無音を保ちます。尺を変えたら前後を再生し、台詞、字幕、効果音、音楽の位置を確認します。
+
+These directions guide the proposed storyboard. They do not detect every contact or automatically repair rendered frames. Explicit staging and timing take priority. / 自動シナリオの初案に使う演出指針です。完成映像の接触をすべて検出して自動補修する機能はありません。明示した演出と間を優先します。
+
 ## v1.7.0 · Choose how to animate each shot / 映像の作り方を選ぶ
 
 Open **環境・API設定** to register an optional Meta key. Check **映像の作り方** before starting a shot. / Museを使うときだけ「環境・API設定」でMetaのキーを登録します。生成前に「映像の作り方」を確認します。

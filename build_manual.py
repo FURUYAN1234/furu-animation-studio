@@ -54,6 +54,12 @@ PAGES = [
         ("720pの素材から仕上げる", "Museの出力は720pです。HDの制作ではAnimeSharpV2を選びます。", "モデルとGPUの準備を確認し、映像を処理してから字幕や題字を重ねます。", "軽い素材で進めるときは「720p のまま」を選べます。"),
         ("完成した動画を確認する", "字幕の開始と終わりを発声に合わせ、台詞と歌詞を聞き比べてください。", "同じ画角で動きが跳んでいないか、転換の前後を続けて再生します。", "最後の音と映像の余韻、クレジットの表示を確認して書き出します。"),
     ]),
+    ("STORYBOARD", "動きの勢いと会話の間を作る", [
+        ("シナリオ自動作成", "漫画を読み込み、おまかせで「シナリオ自動作成」を押します。", "カットを順に選び、登場前の位置から移動、着地までの向きを見比べます。", "一撃なら接触は一度。相手の反応と効果音を同じ瞬間に合わせます。"),
+        ("カメラを動かす理由を決める", "会話は視線を安定させ、見せ場は人物を軸に回り込むなど緩急をつけます。", "左右の揺れやズームが続くときは、人物の動きが読める構図に戻します。", "固定したい場面はカメラの指示に書きます。"),
+        ("声と口元を選ぶ", "大きなリアクションと、聞き取りやすい決め台詞を演じ分けます。", "タイトルを読ませるときは、読み方と語尾を聴き、声の震えを確認します。", "端末内の人物も、話す口だけを動かします。声だけの語りと無音を区別します。"),
+        ("前後を通して再生する", "移動の重複は詰め、登場前、台詞の返し、オチの手前は別々に間を取ります。", "前の台詞の後と次の台詞の前を足して聴き、無言の演技は秒数で調整します。", "長さを変えたら効果音、音楽、口元、字幕を前後のカットと一緒に確認します。"),
+    ]),
 ]
 
 UPDATES = {
@@ -80,11 +86,11 @@ def revise(page, total):
     substitutions = []
     for x, y, right, bottom, text, *_ in page.get_text("words"):
         if "1.5.0" in text:
-            replacement = text.replace("1.5.0", "1.7.0")
+            replacement = text.replace("1.5.0", "1.7.1")
         elif page.number == 1 and text == "1.3.1" and 100 < y < 125:
-            replacement = "1.7.0"
+            replacement = "1.7.1"
         elif page.number == 1 and 100 < y < 125 and 348 < x < 370 and text.startswith("1.3"):
-            substitutions.append((pymupdf.Rect(x, y, 371, bottom), "1.7.0", "hebo"))
+            substitutions.append((pymupdf.Rect(x, y, 371, bottom), "1.7.1", "hebo"))
             continue
         elif text == "26" and y < 55 and (x > 520 or page.number == 19):
             replacement = str(total)
@@ -180,7 +186,7 @@ def build(args):
                 line(47, top + 30 + row * 22, sentence)
         pdf.setStrokeColor("#B0C4BC")
         pdf.line(40, 52, 555, 52)
-        line(40, 811, "FURU    /    1.7.0    WINDOWS", 9, "#19292B", "Helvetica-Bold")
+        line(40, 811, "FURU    /    1.7.1    WINDOWS", 9, "#19292B", "Helvetica-Bold")
         pdf.showPage()
     pdf.save()
     doc.insert_pdf(pymupdf.open(stream=buffer.getvalue(), filetype="pdf"))
@@ -189,13 +195,13 @@ def build(args):
         target = {"kind": pymupdf.LINK_URI, "uri": uri} if uri else {"kind": pymupdf.LINK_GOTO, "page": 30, "to": pymupdf.Point(0,0)}
         doc[3].insert_link({"from": hit, **target})
     metadata = doc.metadata
-    metadata["title"] = "FURU Animation Studio 1.7.0 操作・API設定マニュアル"
+    metadata["title"] = "FURU Animation Studio 1.7.1 操作・API設定マニュアル"
     doc.set_metadata(metadata)
     doc.save(args.output, garbage=4, deflate=True)
 
 
 if __name__ == "__main__":
-    parser = ArgumentParser(description="Build the v1.7.0 manual from the original v1.5.0 guide.")
+    parser = ArgumentParser(description="Build the v1.7.1 manual from the original v1.5.0 guide.")
     parser.add_argument("--base", type=Path, help="Use a copy of the v1.5.0 manual instead of Git.")
     parser.add_argument("--font", type=Path, default=Path("C:/Windows/Fonts/meiryo.ttc"))
     parser.add_argument("--output", type=Path, default=Path(__file__).with_name("manual.pdf"))

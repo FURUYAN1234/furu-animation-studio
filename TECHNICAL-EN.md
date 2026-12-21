@@ -1,4 +1,8 @@
-# FURU Animation Studio v1.7.0 — Manga animation, music-led editing and trailers
+# FURU Animation Studio v1.7.1 — Manga animation, music-led editing and trailers
+
+## v1.7.1 · Staging and timing in automatic storyboards
+
+Automatic manga planning and the corresponding studio_plan request direct the model to describe entry, landing, impact direction and framing in action. The style field directs the voice, including spoken titles, and speechMode controls visible speech. Review tail and the following lead together. Silent actions use seconds. Recheck the percent of each sound event against the retimed motion. These directions guide the proposed storyboard. They do not detect every contact or automatically repair rendered frames. Explicit staging and timing take priority.
 
 ## v1.7.0 — Motion generation and draft approval
 

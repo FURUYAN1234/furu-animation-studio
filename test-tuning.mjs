@@ -16,6 +16,8 @@ test('MCP short brief, review, partial tuning and bounds',async()=>{
  assert.equal(scenario.music,'pop')
  assert.ok(!JSON.stringify(scenario).includes('base64'))
  assert.match(brief,/四季を駆け足で/);
+ assert.match(brief,/接触は一度/);
+ assert.match(brief,/events.percent/);
  assert.match(brief,/走り出す/);
  assert.match(brief,/落ち葉が舞う/);
  assert.doesNotMatch(brief,/旧指定/);

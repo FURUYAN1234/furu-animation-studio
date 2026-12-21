@@ -127,6 +127,18 @@ export function validate(p){
  if(typeof p.music!=='string'||p.music.length>1200)throw Error('BGMの指定を確認してください');
  return p;
 }
+// Only automatic manga plans receive these defaults. Respect the work, transcript and explicit direction.
+const automaticDirection=[
+ 'おまかせ。原作と作者の具体的な指定を優先する。各役の音声候補を一つ選び、各カットのlocationに舞台、musicに作品に合う器楽曲、bpmに50〜220の整数を入れる。',
+ '登場で場所や姿勢が変わる時は、入る前の位置、通過、接地や静止までの必要な動きをactionに描く。前カットの出口と次の入口で進行方向・視線・足場を合わせ、飛躍には短い動作を挟む。意図した省略は残す。',
+ '打撃は予備動作→接触→相手と周囲の反応を一続きにする。一撃なら接触は一度。反撃や跳ね返りの設定がなければ、力の向きが逆転したり同じ動作に戻ったりしない。',
+ '会話は安定した構図を基本にし、理由のない左右揺れやズームの往復を避ける。見せ場は人物を軸に回り込み、前景と奥の視差を出すなど、狙いに合う撮り方を選ぶ。俯瞰・あおり・傾き・画角変化・局所ブラーは必要な瞬間だけ。顔や接点を隠さない。',
+ '速い展開では重複する移動を詰める。登場直前、台詞の切り返し、打撃から結果やオチを見せる手前は別々に間を設計。前のtailと次のleadを合算し、無言の動きはsecondsで確保する。必要なら音楽を引く。',
+ 'styleで役柄に合う声の強弱をつけ、誇張の効く場面は大胆に演じる。タイトルコールは原作か明示指示がある時だけ。読みと語尾を明瞭にし、不用意に声を震わせない。題字だけなら読み上げない。',
+ '画面内の端末に映る人物も話者になり得る。発話があり口が見える本人だけspeechMode=drive。画面外の声・声だけのコール・語りはoff。無言はlineを空文字、speechMode=off。台詞を勝手に足さない。',
+ '出力前に前後のカットを通して点検。尺を変えたら発話と字幕に使うline、口の動き、間、動作音のevents.percent、音楽の強弱を新しい動作位置に合わせ直す。'
+].join('\n');
+
 export async function direct(api,p){
  validatePages(p);
  const {actorMotion,worldMotion,cameraWork}=motionNotes(p);
@@ -136,7 +148,8 @@ export async function direct(api,p){
  const text=p.presentation==='trailer'
   ?textBase.replace('日本漫画の読順と話者、全台詞を保つ。','原作に基づく独立した予告を作る。原作の全台詞の再現は不要。').replace('全発話を原画から動画にする。','')
   :textBase;
- const direction=(p.automatic===true?'おまかせ。各役に最適な音声候補を一つ選び、各カットのlocationに舞台を、musicには作品の内容に合う器楽曲を、bpmに50〜220の整数を入れる。':'')+'各shotにvoiceGroupを女性声 female、男性声 male、要確認 unknown から、voiceProfileを年齢感・声の高さ・話速・響きの短い日本語で付ける。原稿と役柄と話し方を考慮し、不明なら要確認。女性声はAoede,Kore,Zephyr,Leda,Callirrhoe、男性声はPuck,Charon,Fenrir,Orus,Achird。声を低くして性格を表すのは避ける。 各場面にtiming=auto、lead（発話前）とtail（発話後）を秒数で指定。動画の長さは実音声と前後の間から決定する。通常の返答ではleadを0.08〜0.25、tailを0.12〜0.28、重要な受けやオチではどちらか片方だけ0.35〜0.7程度。前の余韻と次の出だしを足した時間でリズムを考える。明示の間は尊重。無言のカットはsecondsに実際の演技尺。人物はページ内で一貫した話者名。subjectの一人目は必ず発話者、位置と容貌も明示。発話者の目と口を大きく明瞭に見せ、発話前後は閉口。聞き手は喋らない。actionは画面内の具体的な演技を一つに絞る。';
+ const autoManga=p.automatic===true&&p.presentation!=='trailer';
+ const direction=(autoManga?'\n'+automaticDirection+'\n':'')+'各shotにvoiceGroupを女性声 female、男性声 male、要確認 unknown から、voiceProfileを年齢感・声の高さ・話速・響きの短い日本語で付ける。原稿と役柄と話し方を考慮し、不明なら要確認。女性声はAoede,Kore,Zephyr,Leda,Callirrhoe、男性声はPuck,Charon,Fenrir,Orus,Achird。声を低くして性格を表すのは避ける。 各場面にtiming=auto、lead（発話前）とtail（発話後）を秒数で指定。動画の長さは実音声と前後の間から決定する。明示指定がない場合の目安として通常の返答ではleadを0.08〜0.25、tailを0.12〜0.28、重要な受けやオチではどちらか片方だけ0.35〜0.7程度。前の余韻と次の出だしを足した時間でリズムを考える。明示の間は尊重。無言のカットはsecondsに実際の演技尺。人物はページ内で一貫した話者名。口を動かす場合はsubjectの一人目に発話者の位置と容貌を明示。目と口を明瞭に見せ、発話前後は閉口。声だけの話者は画面に追加しない。聞き手は喋らない。actionは画面内の具体的な演技を一つに絞る。';
  const r=await api.send(urls.openai,{model:models.openai,store:false,input:[{role:'user',content:[{type:'input_text',text:text+direction+'\n'+staging+'\n動作音が必要なshotだけeventsを提案。各要素は{kind,percent,gain,pan}。kindは'+Object.keys(sounds).join(',')+' から選択。percentはカット内の位置0〜99、gainは音量0〜200、panは左右-100〜100の整数。最大24件。不要なら空配列。環境音ambienceは雨ならrain、それ以外は空文字。'},{type:'input_image',image_url:p.image}]}]});
  const out=r.output?.flatMap(x=>x.content||[]).find(x=>x.type==='output_text')?.text||'';
  let plan;try{plan=JSON.parse(out.replace(/^\x60{3}(json)?\s*|\s*\x60{3}\s*$/gi,''))}catch{throw Error('絵コンテを読み取れません。原稿と指示を確認してください。')}

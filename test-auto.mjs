@@ -128,3 +128,26 @@ test('category formats send distinct direction without replacing the manga dialo
   assert.equal(p.shots[0].line,shot.line);
  }
 })
+
+test('automatic manga plans stage a single impact, readable beats and visible speakers without changing explicit timing',async()=>{
+ const requests=[];
+ const input=[{...shot,line:'まだ？',lead:0,tail:.52,speechMode:'drive'},
+  {...shot,line:'出発！',lead:.09,tail:0,speechMode:'off',events:[{kind:'thud',percent:64,gain:100,pan:0}]},
+  {...shot,line:'',seconds:1.25,events:[]}];
+ const api={send:async(url,p)=>{
+   requests.push(p.input[0].content[0].text);
+   return {output:[{content:[{type:'output_text',text:JSON.stringify({music:'strings',shots:input.map(s=>({style:'抑えめ',seconds:2,label:'合図',...s}))})}]}]};
+ }};
+ const base={width:1200,height:1200,cameraWork:'全編固定、無音の余韻を残す'};
+ const plan=await direct(api,{...base,automatic:true});
+ for(const rule of ['接地','接触は一度','ズームの往復','人物を軸','tailと次のlead','タイトルコール','端末','events.percent',base.cameraWork])
+   assert.ok(requests[0].includes(rule),rule);
+ assert.deepEqual(plan.shots.map(s=>[s.line,s.speechMode]),[['まだ？','drive'],['出発！','off'],['','off']]);
+ assert.deepEqual(plan.shots.slice(0,2).map(s=>[s.lead,s.tail]),[[0,.52],[.09,0]]);
+ assert.equal(plan.shots[2].seconds,1.25);
+ assert.equal(plan.shots[1].events[0].percent,64);
+ for(const other of [{automatic:false},{presentation:'trailer',automatic:true}]){
+   await direct(api,{...base,...other});
+   assert.doesNotMatch(requests.at(-1),/接触は一度|タイトルコール/);
+ }
+});
