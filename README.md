@@ -1,6 +1,8 @@
 # FURU Animation Studio
 
-[![v1.7.0 全機能ガイド（11分06秒） / Download the v1.7.0 full guide (MP4, 46.4 MiB)](assets/guide/guide-170.png)](https://note.com/api/v2/attachments/download/c0a08f0662f82e4175e1260937ae8b36)
+[![YouTube · FURU Animation Studio v1.7.0 全機能ガイド（11分07秒） / Watch the v1.7.0 full guide on YouTube](assets/guide/guide-170.png)](https://www.youtube.com/watch?v=Jv2G3U4H1Do)
+
+**[▶ YouTubeで全機能ガイドを再生 / Watch the full guide on YouTube · v1.7.0](https://www.youtube.com/watch?v=Jv2G3U4H1Do)**
 
 漫画のコマを選び、声と台詞の間を決め、カメラを動かして動画に仕上げるまでを紹介します。Museでの動画生成も実際の画面で解説します。 / Follow a manga panel from framing and voice direction to camera movement and export. The guide also shows how to generate video with Muse.
 
