@@ -1,6 +1,7 @@
 import {join} from 'node:path'
 import {readFile,writeFile,unlink} from 'node:fs/promises'
 import {normalizeChecks,checkLabels} from './ui.js'
+import {voiceRoute} from './routing.mjs'
 import {speechKey} from './providers.mjs'
 
 const endpoint='http://127.0.0.1:1235'
@@ -93,7 +94,7 @@ export async function inspect(run,folder,id,p,only){
  for(const row of order){
   const s=p.shots[row.cut-1]
   if(only&&row.cut!==only)continue
-  if(checks.voice&&s.line.trim()&&s.audio!==speechKey(s))row.results.voice='issue'
+  if(checks.voice&&s.line.trim()&&s.audio!==speechKey(s,p))row.results.voice='issue'
   if(online&&row.times.length&&Date.now()<deadline){
    try{
     if(visual.includes('glasses')&&s.actor&&s.actor!=='無言'&&!s.subject?.includes('|'))row.results.glasses=await eyes(folder,row,deadline)
@@ -102,7 +103,7 @@ export async function inspect(run,folder,id,p,only){
   }
   for(const k of keys)row.results[k]??='unknown'
   for(let j=0;j<4;j++)await unlink(join(folder,'eye-'+row.cut+'-'+j+'.jpg')).catch(()=>{})
-  row.actor=s.actor;row.voice=s.line.trim()?s.voice:''
+  row.actor=s.actor;row.voice=s.line.trim()?voiceRoute(p,s).voice:''
  }
  const report={rows:only?rows.filter(r=>r.cut===only):rows,events,frames,
   partial:frames==='unknown'||!!visual.length&&(!online||rows.some(r=>visual.some(k=>r.results[k]==='unknown')))}

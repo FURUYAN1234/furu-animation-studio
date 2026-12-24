@@ -94,3 +94,21 @@ test('replacement PCM WAV preflight rejects non-WAV or truncated audio before ge
  await writeFile(f,'invalid')
  await assert.rejects(checkPcm(f),/WAV/)
 })
+
+test('review uses the active cast and rejects an unrelated recording for the same line',async t=>{
+ const {inspect}=await import('./review.mjs')
+ const {normalizeChecks}=await import('./ui.js')
+ const dir=await mkdtemp(join(tmpdir(),'studio-voice-review-'))
+ t.after(()=>rm(dir,{recursive:true,force:true}))
+ const checks=Object.fromEntries(Object.keys(normalizeChecks()).map(k=>[k,k==='voice']))
+ const input=async()=>({frames:120,events:[],rows:[{cut:1,times:[],results:{voice:'match'}}]})
+ for(const p of [board,ai,{...custom,voiceProvider:'openai'}]){
+  const correct=speechKey(s,p)
+  const wrong=speechKey(s,p===board?ai:board)
+  const verify=async audio=>(await inspect(input,dir,'test',{...p,checks,shots:[{...s,audio}]})).rows[0]
+  const row=await verify(correct)
+  assert.equal(row.voice,p===board?'Aoede':'marin')
+  assert.equal(row.results.voice,'match')
+  assert.equal((await verify(wrong)).results.voice,'issue')
+ }
+})
