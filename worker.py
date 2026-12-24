@@ -2,6 +2,14 @@ import hashlib, math, tempfile, textwrap, uuid
 from shots import *
 from dialogue import timing,driven
 
+def imported_track(key):
+    import wave
+    if not isinstance(key,str) or str(uuid.UUID(key))!=key: raise ValueError('WAVのIDが不正です')
+    track=ROOT/'data'/'mv-assets'/(key+'.audio')
+    with wave.open(str(track),'rb') as audio:
+        if not audio.getnframes() or audio.getnchannels() not in (1,2): raise ValueError('モノラルまたはステレオのPCM WAVを選んでください')
+    return track
+
 def cmd(*args):
     return subprocess.check_output(list(map(str,args)),stdin=subprocess.DEVNULL,text=True)
 def duration(f):
@@ -119,7 +127,11 @@ def movie(p,d,references=False):
     music='' if references else p.get('music','').strip()
     muse=p.get('videoProvider')=='muse'
     refs=[None]*len(shots)
-    if music and p.get('musicEngine')=='flash':
+    external=music and p.get('soundtrack')
+    effects=imported_track(p['effectsTrack']) if not references and p.get('effectsTrack') and p.get('seEnabled',True) else None
+    if external:
+        bgm=imported_track(external)
+    elif music and p.get('musicEngine')=='flash':
         import flash
         bgm=flash.score(CACHE.resolve(),music,o,shots[0].get('musicKey'),report)
     elif music:
@@ -255,7 +267,8 @@ def movie(p,d,references=False):
         if s.get('events') or s.get('ambience') or s.get('fx') or s.get('voiceSpace','dry')!='dry':
             from sound import soundtrack
             mixfile=d/f'audio{i}.wav'
-            soundtrack({**s,'seEnabled':p.get('seEnabled',True)},wav,t,offset,volume,mixfile)
+            fxshot={**s,'events':[],'ambience':'','fx':[]} if effects else s
+            soundtrack({**fxshot,'seEnabled':p.get('seEnabled',True)},wav,t,offset,volume,mixfile)
             wav,volume,delay=mixfile,1,0
         filt+=',ass='+str(ass.relative_to(ROOT))
         aux=['-i',wav] if wav else ['-f','lavfi','-i','anullsrc=r=48000:cl=stereo']
@@ -301,10 +314,14 @@ def movie(p,d,references=False):
     (d/'parts').write_text(''.join(parts))
     ff('-f','concat','-safe','1','-i',d/'parts','-c','copy',d/'joined.mkv')
     length=duration(d/'joined.mkv')
-    extra=['-stream_loop','-1','-i',bgm,'-filter_complex',mix(o,length,[(at,s.get('musicLevel',100)) for at,s in zip(starts,shots)]),'-map','0:v','-map','[m]'] if music else ['-map','0:v','-map','0:a']
+    base=d/'joined.mkv'
+    if effects:
+        base=d/'effects.mkv'
+        ff('-i',d/'joined.mkv','-f','wav','-i',effects,'-filter_complex','[0:a][1:a]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.95[m]','-map','0:v','-map','[m]','-c:v','copy','-c:a','pcm_s16le',base)
+    extra=[*(['-f','wav'] if external else ['-stream_loop','-1']),'-i',bgm,'-filter_complex',mix(o,length,[(at,s.get('musicLevel',100)) for at,s in zip(starts,shots)]),'-map','0:v','-map','[m]'] if music else ['-map','0:v','-map','0:a']
     dest=OUTPUT/'FURU_Animation'/d.name/'anime.mp4'
     dest.parent.mkdir(parents=True,exist_ok=True)
-    ff('-i',d/'joined.mkv',*extra,'-c:v','copy','-c:a','aac','-b:a',o['audioKbps']+'k','-movflags','+faststart',dest)
+    ff('-i',base,*extra,'-c:v','copy','-c:a','aac','-b:a',o['audioKbps']+'k','-movflags','+faststart',dest)
     if abs(duration(dest)-length)>.25:raise ValueError('書き出しの長さを確認できません')
     if cmd('ffprobe','-v','error','-select_streams','v:0','-show_entries','stream=width,height','-of','csv=p=0',dest).strip()!=f'{W},{H}':raise ValueError('出力解像度を確認してください')
     shutil.copyfile(d/'thumbnail.png',dest.with_name('thumbnail.png'))

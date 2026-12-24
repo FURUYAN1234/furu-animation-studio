@@ -1,3 +1,6 @@
+import {record,model as speechModel} from './openai-dialogue.mjs';
+import {localChannel} from './local-speech.mjs';
+import {voiceRoute,validateRoutes} from './routing.mjs';
 import {normalizeChecks,finishSpecs,planSounds,validateSounds,sounds,validateFinish,validatePages,pagePrompt,readingOrder} from './ui.js';
 import {motionNotes,stagingRule} from './mv-direction.mjs';
 import { createHash } from 'node:crypto';
@@ -8,8 +11,8 @@ export const models={openai:'gpt-6.3-astra',gemini:'gemini-3.8-flash-tts',muse:m
 export const voices=['Aoede','Kore','Zephyr','Leda','Callirrhoe','Puck','Charon','Fenrir','Orus','Achird'];
 const urls={openai:'https://api.openai.com/v1/responses',gemini:'https://generativelanguage.googleapis.com/v1beta/interactions'};
 export function local(){
- const keys=new Map();
- return {hasKey:k=>keys.has(k),muse:(path,payload)=>localMuse(keys.get('muse'),path,payload),async register(input){
+ const keys=new Map(),channels=new Set();
+ return {speechChannel:()=>localChannel(keys.get('openai'),channels),hasKey:k=>keys.has(k),muse:(path,payload)=>localMuse(keys.get('muse'),path,payload),async register(input){
    if(input.muse?.trim()){
      const key=input.muse.trim();
      const res=await fetch(metaOrigin+'/v1/models',{headers:auth('muse',key),redirect:'error',signal:AbortSignal.timeout(20000)});
@@ -21,9 +24,9 @@ export function local(){
      const key=input[k]?.trim(); if(!key)continue;
      const r=await fetch(k==='openai'?'https://api.openai.com/v1/models':'https://generativelanguage.googleapis.com/v1beta/models',{headers:auth(k,key),redirect:'error',signal:AbortSignal.timeout(20000)});
      if(!r.ok)throw Error(k+' • キーの確認に失敗しました HTTP '+r.status);
-     await r.body.cancel();keys.set(k,key)
+     await r.body.cancel();if(k==='openai')for(const c of channels)c.close();keys.set(k,key)
    }
- },clear:()=>keys.clear(),async send(url,payload){
+ },clear:()=>{for(const c of channels)c.close();keys.clear()},async send(url,payload){
    const k=url==='https://api.openai.com/v1/images/edits'?'openai':Object.keys(urls).find(k=>urls[k]===url);
    if(!k||!keys.has(k))throw Error('API未接続');
    const res=await fetch(url,{method:'POST',redirect:'error',headers:{'content-type':'application/json',...auth(k,keys.get(k))},body:JSON.stringify(payload),signal:AbortSignal.timeout(360000)});
@@ -125,6 +128,7 @@ export function validate(p){
    delete s.audio;
  });
  if(typeof p.music!=='string'||p.music.length>1200)throw Error('BGMの指定を確認してください');
+ validateRoutes(p);
  return p;
 }
 // Only automatic manga plans receive these defaults. Respect the work, transcript and explicit direction.
@@ -189,10 +193,20 @@ function speechPayload(s){
  const payload={model:models.gemini,store:false,input:[{type:'user_input',content:[{type:'text',text:s.line,annotations:[{type:'speech_metadata',style:'自然な日本語のアニメの会話。台詞だけを一度、語尾まではっきり話す。'+profile+s.style}]}]}],response_format:{type:'audio',mime_type:'audio/wav',sample_rate:24000},generation_config:{speech_config:[{voice:s.voice}]}};
  return payload
 }
-export const speechKey=s=>createHash('sha256').update(JSON.stringify(speechPayload(s))).digest('hex')
-export async function speech(api,s,cache){
- const payload=speechPayload(s),key=speechKey(s),f=join(cache,key+'.wav');
+function aiSpeech(s,p){
+ const {voice}=voiceRoute(p,s)
+ return {model:speechModel,voice,line:s.line,style:[s.voiceProfile,s.style].filter(Boolean).join('。')}
+}
+export const speechKey=(s,p={})=>createHash('sha256').update(JSON.stringify(voiceRoute(p,s).provider==='openai'?aiSpeech(s,p):speechPayload(s))).digest('hex')
+export async function speech(api,s,cache,p={}){
+ const payload=speechPayload(s),key=speechKey(s,p),f=join(cache,key+'.wav');
  try{await access(f);return key}catch{}
+ if(voiceRoute(p,s).provider==='openai'){
+   if(p.speechApproved!==true)throw Error('OpenAIの音声生成料金と送信先を確認してください')
+   const take=await record(api,cache,{...aiSpeech(s,p),confirmed:true})
+   await rename(join(cache,take.id+'.audio'),f)
+   return key
+ }
  const r=await api.send(urls.gemini,payload);
  const a=[...(r.outputs||[]),...(r.steps||[]).filter(x=>x.type==='model_output').flatMap(x=>x.content||[]),r.output_audio].find(x=>x?.data&&(x.type==='audio'||x===r.output_audio));
  const b=Buffer.from(a?.data||'','base64');

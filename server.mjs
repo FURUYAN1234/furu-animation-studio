@@ -1,3 +1,5 @@
+import {artRoute,voiceRoute,requireProviders,advice} from './routing.mjs';
+import {record,model as speechModel} from './openai-dialogue.mjs';
 import {prepareThree,previewThree,threeFile,exportThree} from './three-job.mjs';
 import {validateSceneAsset} from './scene-assets.mjs';
 import {extendedStages} from './scene-plan.mjs';
@@ -11,7 +13,7 @@ import {saveKit} from './prompt-kit.mjs';
 import {saveOutputs,selection} from './downloads.mjs'
 import {inspect,inspectMv,retake,improved} from './review.mjs'
 import {normalizeChecks} from './ui.js'
-import {copyFile} from 'node:fs/promises'
+import {copyFile,open} from 'node:fs/promises'
 import {keyArt,pick,imageModels} from './art.mjs';
 import {createServer} from 'node:http';
 import {createReadStream,createWriteStream,existsSync} from 'node:fs';
@@ -43,6 +45,32 @@ const sceneProjects=createSceneProjects({directory:join(data,'scene-projects'),m
 const sceneRenderer=createSceneRenderer({data,projects:sceneProjects,run});
 const mediaId=/^[a-f0-9-]{36}$/;
 const optionalThreeTools=['blender','3d-world-building','cinematic-city','blender-anything','physika'];
+// Check replacement tracks before any paid image, voice or video operation.
+export async function checkPcm(file){
+ const f=await open(file,'r')
+ const invalid=()=>{throw Error('Sound素材にはモノラルまたはステレオのPCM WAVを指定してください')}
+ try{
+  const {size}=await f.stat()
+  const header=Buffer.alloc(32)
+  const chunk=async(at,n)=>{if((await f.read(header,0,n,at)).bytesRead!==n)invalid()}
+  await chunk(0,12)
+  if(header.toString('latin1',0,4)!=='RIFF'||header.toString('latin1',8,12)!=='WAVE')invalid()
+  let pcm=false
+  for(let i=0,at=12;i<256&&at+8<=size;i++){
+   await chunk(at,8)
+   const tag=header.toString('latin1',0,4),len=header.readUInt32LE(4)
+   if(at+8+len>size)invalid()
+   if(tag==='fmt '){
+    if(len<16)invalid()
+    await chunk(at+8,16)
+    pcm=header.readUInt16LE(0)===1&&[1,2].includes(header.readUInt16LE(2))&&header.readUInt32LE(4)>0&&[8,16,24,32].includes(header.readUInt16LE(14))
+   }
+   if(tag==='data'){if(!pcm||!len)invalid();return}
+   at+=8+len+(len%2)
+  }
+  invalid()
+ }finally{await f.close()}
+}
 async function uploadMv(req,scene=false){
  const role=req.headers['x-studio-media'];
  const allowed=scene?['mask','glb','camera']:['audio','video','graphic'];
@@ -130,7 +158,20 @@ export async function start(api=local(),{stdio=false,port=studioPort()}={}){
   peer.expires=Date.now()+mcpLifetime;
   return {call:true};
  }
- function ready(){if(!auth().gemini||!auth().openai)throw Error('OpenAI と Gemini の両方を接続してください')}
+ function ready(p){
+   requireProviders(api,p)
+   if(p.shots.some(s=>s.line.trim()&&voiceRoute(p,s).provider==='openai')&&p.speechApproved!==true)
+     throw Error('OpenAIの音声生成料金と送信先を確認してください')
+ }
+ async function dialogue(p,s){
+   const v=voiceRoute(p,s)
+   try{return await speech(api,s,cache,p)}
+   catch(err){throw Error(s.actor+' / '+v.provider+' • '+err.message+'。'+advice(v.provider,err))}
+ }
+ async function artFor(p,s,progress){
+   try{return await keyArt(api,p,{...s,art:artRoute(p,s)},cache,run,progress)}
+   catch(err){throw Error(err.message+'。'+advice('art',err))}
+ }
  function idle(){if(task.busy||setup.busy)throw Error('実行中の処理が完了してからお試しください')}
  function beginSetup(group,options={license:false}){
   setup={busy:true,stage:'準備中',group,id:options.id,start:Date.now()};
@@ -172,20 +213,20 @@ export async function start(api=local(),{stdio=false,port=studioPort()}={}){
    const folder=join(data,id);await mkdir(folder);
    await writeFile(join(folder,'page'),image(p));
    for(const s of p.shots){delete s.audio;delete s.keyframe;delete s.overlay}
-   const script=Object.fromEntries(['productionMode','pages','pageOrder','fixedOrder','width','height','title','note','actorMotion','worldMotion','cameraWork','music','musicEngine','checks','repair','seEnabled','subtitles','blender','quality','captionRaised','stabilize','showTitle','author','showAuthor','showWatermark','showFooter','footer1','footer2','thumbnailCut','watermark','finish','shots'].map(k=>[k,p[k]]));
+   const script=Object.fromEntries(['aiMode','voiceProvider','artProvider','soundtrack','effectsTrack','productionMode','pages','pageOrder','fixedOrder','width','height','title','note','actorMotion','worldMotion','cameraWork','music','musicEngine','checks','repair','seEnabled','subtitles','blender','quality','captionRaised','stabilize','showTitle','author','showAuthor','showWatermark','showFooter','footer1','footer2','thumbnailCut','watermark','finish','shots'].map(k=>[k,p[k]]));
    script.videoProvider=settings.use;
    script.videoUpscale=settings.upscale;
    await writeFile(join(folder,'project.json'),JSON.stringify(script,null,2));
    const temp=join(data,id+'.recent')
    await writeFile(temp,id);await rename(temp,join(data,'recent.txt'))
    for(const [i,s] of p.shots.entries())if(s.line.trim()){
-      task.stage='Gemini TTS • '+(i+1)+' / '+p.shots.length;
-      s.audio=await speech(api,s,cache)
+      task.stage=(voiceRoute(p,s).provider==='openai'?'OpenAI Realtime':'Gemini TTS')+' • '+(i+1)+' / '+p.shots.length;
+      s.audio=await dialogue(p,s)
    }
    for(const [i,s] of p.shots.entries()){
      delete s.keyframe;delete s.overlay;
      if(p.sceneCuts?.[i])continue;
-     const art=await keyArt(api,p,s,cache,run,n=>task.stage=n+' • 原画 '+(i+1)+' / '+p.shots.length);
+     const art=await artFor(p,s,n=>task.stage=n+' • 原画 '+(i+1)+' / '+p.shots.length);
      if(art){s.keyframe=art.key;s.overlay=art.overlay}
    }
    const input={...script,sceneCuts:p.sceneCuts};
@@ -295,24 +336,26 @@ export async function start(api=local(),{stdio=false,port=studioPort()}={}){
       idle();if(p.group?.includes('Flash')&&p.license!==true)throw Error('Flash利用規約の確認が必要です');if(!['Flash','FlashUpdate','StudioFlash','RequiredFlash','Visual','Studio','Runtime','Music','Start','Required','H3','ACE','Blender','AnimeSharpV2'].includes(p.group)||p.confirm!==true)throw Error('取得するモデルを確認してください');
       return beginSetup(p.group,{license:p.license===true})}
     case 'plan':{
-     idle();ready();image(p);
+     idle();if(!auth().openai)throw Error(advice("plan","未接続"));image(p);
      task.busy=true;
      let board;
-     try{board=await direct(api,p)}finally{task.busy=false}
+     try{board=await direct(api,p)}catch(e){throw Error(e.message+'。'+advice('plan',e))}finally{task.busy=false}
      board.shots.forEach((s,i)=>s.art=pick(s,i,board.shots.length));return board
     }
     case 'voice':{
       idle();validate(p);if(p.shots.length!==1||!p.shots[0].line.trim())throw Error('試聴する台詞を選んでください');
       const last=task;task={busy:true,stage:'試聴用の音声を準備中'};
       try{
-        const id=await speech({send:(...args)=>{if(!auth().gemini)throw Error('Geminiを接続してください');return api.send(...args)}},p.shots[0],cache);
-        return {audio:'data:audio/wav;base64,'+(await readFile(join(cache,id+'.wav'))).toString('base64')}
+        const s=p.shots[0],v=voiceRoute(p,s);
+        if(!api.hasKey(v.provider))throw Error(v.provider+' 未接続。'+advice(v.provider,'未接続'))
+        const id=await dialogue(p,s);
+        return {provider:v.provider,voice:v.voice,model:v.provider==='openai'?speechModel:models.gemini,audio:'data:audio/wav;base64,'+(await readFile(join(cache,id+'.wav'))).toString('base64')}
       }finally{task=last}
     }
     case 'art':{
-     idle();ready();image(p);validate(p);if(p.shots.length!==1)throw Error('1カットを選択してください');
+     idle();image(p);validate(p);requireProviders(api,{...p,sceneCuts:null,shots:p.shots.map(s=>({...s,line:""}))});if(p.shots.length!==1)throw Error('1カットを選択してください');
      const lastTask=task;task={busy:true,stage:'原画を準備中'};
-     try{return await keyArt(api,p,p.shots[0],cache,run,n=>task.stage=n)||{mode:'raw'}}
+     try{return await artFor(p,p.shots[0],n=>task.stage=n)||{mode:'raw'}}
      finally{task=lastTask}
     }
     case 'reviewed':review=null;return {};
@@ -348,7 +391,7 @@ export async function start(api=local(),{stdio=false,port=studioPort()}={}){
       return ['direct','generate'].includes(p.action)?planWithProvider(create):create();
     }
     case 'mv-import-agent':{
-      if(!['glb','camera'].includes(p?.kind))filmMode({});
+      if(!['glb','camera','audio'].includes(p?.kind))filmMode({});
       if(p?.confirmed!==true||typeof p.base64!=='string'||p.base64.length>27962028||
          p.base64.length%4!==0||!/^[A-Za-z0-9+/]+={0,2}$/.test(p.base64)){
         throw Error('20 MiB以内の取り込み素材をBase64で指定してください');
@@ -372,6 +415,12 @@ export async function start(api=local(),{stdio=false,port=studioPort()}={}){
       const stream=Readable.from([bytes]);
       stream.headers={'x-studio-media':p.kind};
       return uploadMv(stream);
+    }
+    case 'mv-dialogue-openai':{
+      filmMode({});idle();
+      if(approval)throw Error('先に試作を確認してください');
+      const last=task;task={busy:true,stage:'OpenAI Realtime 台詞生成'};
+      try{return await record(api,mvAssets,p)}finally{task=last}
     }
     case 'mv-mix':{
       filmMode({});
@@ -642,8 +691,7 @@ export async function start(api=local(),{stdio=false,port=studioPort()}={}){
            source.frames!==Math.ceil(target.seconds*24))
           throw Error('対象のカットと3D背景の尺・画質を合わせてください');
         p.sceneCuts=p.shots.map((_,i)=>i===shot-1?{runId:source.runId,cutId,frames:source.frames,sha256:source.sha256}:null);
-        if(p.sceneCuts.some((cut,i)=>!cut&&!p.shots[i].pvCard))ready();
-        else if(p.shots.some(item=>item.line.trim())&&!api.hasKey('gemini'))throw Error('台詞の音声生成にGeminiを接続してください');
+
       }else if(p.sceneRunId){
         if(!['manga','trailer'].includes(productionMode)||p.productionMode!==productionMode)
           throw Error('漫画または予告の制作モードと台本を合わせてください');
@@ -654,10 +702,16 @@ export async function start(api=local(),{stdio=false,port=studioPort()}={}){
           throw Error('予告の文字カードには元の背景映像を使ってください');
         p.sceneCuts=linked.cuts.map(cut=>cut.scene?{...cut.scene,frames:cut.frames}:null);
         if(!p.sceneCuts.some(Boolean))throw Error('描画済みの3Dカットを1件以上指定してください');
-        if(p.sceneCuts.some((cut,index)=>!cut&&!p.shots[index].pvCard))ready();
-        else if(p.shots.some(shot=>shot.line.trim())&&!api.hasKey('gemini'))
-          throw Error('台詞の音声生成にGeminiを接続してください');
-      }else ready();
+
+      }
+      ready(p);
+      for(const field of ['soundtrack','effectsTrack']){
+        if(field==='soundtrack'&&!p.music.trim()||field==='effectsTrack'&&p.seEnabled===false)continue
+        const asset=p[field]
+        if(asset!=null&&(!mediaId.test(asset)||typeof asset!=='string'||!(await stat(join(mvAssets,asset+'.audio')).catch(()=>null))?.isFile()))
+          throw Error('Sound素材を再度取り込んでください')
+        if(asset)await checkPcm(join(mvAssets,asset+'.audio'))
+      }
       idle();
       p.checks=normalizeChecks(p.checks)
       if(p.repair!==undefined&&typeof p.repair!=='boolean')throw Error('自動修正の指定を確認してください')
@@ -667,7 +721,10 @@ export async function start(api=local(),{stdio=false,port=studioPort()}={}){
       const id=randomUUID();task={id,stage:'準備中',busy:true,start:Date.now(),cutLabels:p.shots.map(s=>s.label||'')};
       task.videoProvider=settings.use;
       task.videoUpscale=settings.upscale;
-      production(p,id,settings).catch(e=>task.error=e.message).finally(()=>task.busy=false);return task}
+      production(p,id,settings).catch(e=>{
+        const stage=/ACE|Flash|BGM/i.test(task.stage+' '+e.message)?'music':settings.use==='review'?'h3':settings.use
+        task.error=e.message+(e.message.includes('自動切替')?'':'。'+advice(stage,e))
+      }).finally(()=>task.busy=false);return task}
     default:throw Error('未対応の操作');
    }
  }
@@ -710,7 +767,7 @@ export async function start(api=local(),{stdio=false,port=studioPort()}={}){
        'Content-Disposition':'attachment; filename="'+name+'"','Content-Length':content.length});
      return res.end(content);
     }
-    const types={'/LICENSE-ACE-Music.txt':['LICENSE-ACE-Music.txt','text/plain; charset=utf-8'],'/':['studio.html','text/html; charset=utf-8'],'/ui.css':['ui.css','text/css'],'/ui.js':['ui.js','text/javascript'],'/mv-ui.js':['mv-ui.js','text/javascript'],'/mv-plan.mjs':['mv-plan.mjs','text/javascript'],'/background-ui.js':['background-ui.js','text/javascript'],'/manual.pdf':['manual.pdf','application/pdf']};
+    const types={'/routing.mjs':['routing.mjs','text/javascript'],'/LICENSE-ACE-Music.txt':['LICENSE-ACE-Music.txt','text/plain; charset=utf-8'],'/':['studio.html','text/html; charset=utf-8'],'/ui.css':['ui.css','text/css'],'/ui.js':['ui.js','text/javascript'],'/mv-ui.js':['mv-ui.js','text/javascript'],'/mv-plan.mjs':['mv-plan.mjs','text/javascript'],'/background-ui.js':['background-ui.js','text/javascript'],'/manual.pdf':['manual.pdf','application/pdf']};
     const model=/^\/three-model\/([a-zA-Z0-9-]+)$/.exec(route);
     if(req.method==='GET'&&model){
      const stage=model[1],path=await threeFile(stage.length===36?{stage:'glb',assetId:stage}:{stage},data,run);

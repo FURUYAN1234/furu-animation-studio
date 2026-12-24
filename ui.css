@@ -223,3 +223,8 @@ dialog > .row:first-child{position:sticky;top:0;background:#fff;z-index:1;paddin
 #mvLogoError{color:#8b3323}
 #mvLogoError:empty,#mvLogoStatus:empty{display:none}
 @media(max-width:540px){.mv-title-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+#editor .roleChoices,#editor .roleDetails{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,164px),1fr));gap:10px}
+#editor .roleDetails>label{min-width:0}
+#aiRouting [hidden],#editor .roleChoices [hidden],#editor .roleDetails [hidden]{display:none!important}
+#roleSummary,#trackStatus{overflow-wrap:anywhere}

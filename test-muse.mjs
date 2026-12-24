@@ -9,16 +9,17 @@ const api={hasKey:k=>k==='muse',muse:()=>{},allowWrite:true};
 
 test('optional Muse, local override and permission boundaries',()=>{
  assert.equal(videoSettings({},{hasKey:()=>false}).use,'h3');
- assert.equal(videoSettings({},api).use,'muse');
+ assert.equal(videoSettings({},api).use,'h3');
+ assert.equal(videoSettings({videoProvider:'auto'},api).use,'muse');
  assert.equal(videoSettings({videoProvider:'h3'},api).use,'h3');
  assert.equal(videoSettings({videoProvider:'review'},{hasKey:()=>false}).use,'review');
  assert.throws(()=>videoSettings({videoProvider:'muse'},{hasKey:()=>false}));
- assert.throws(()=>videoSettings({},{...api,allowWrite:false}));
+ assert.throws(()=>videoSettings({videoProvider:'auto'},{...api,allowWrite:false}));
  assert.throws(()=>videoSettings({videoProvider:'unknown'},api));
  for(const p of [{seconds:3,videoAudio:'muse'},{seconds:4.5,videoAudio:'muse'},{seconds:4,videoAudio:'muse',singing:{}},{seconds:31},{seconds:9,videoProvider:'review'}]){
-   assert.throws(()=>videoSettings(p,api,true));
+   assert.throws(()=>videoSettings({videoProvider:'muse',...p},api,true));
  }
- assert.equal(videoSettings({seconds:4,videoAudio:'muse'},api,true).audio,'muse');
+ assert.equal(videoSettings({videoProvider:'muse',seconds:4,videoAudio:'muse'},api,true).audio,'muse');
 });
 test('rounded billing and guides, no video upload',()=>{
  const payload=makePayload({frames:97,vertical:true,image:'local',audio:'track',motion:'glide'});

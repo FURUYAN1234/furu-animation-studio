@@ -35,11 +35,22 @@
   </label>
 </div>
 <article id="videoSettings">
+ <section id="aiRouting">
+ <h2>台本・音声・原画</h2>
+ <label>漫画・予告編のAI設定<select id="aiMode"><option value="standard">標準（Gemini音声・カット指定の原画）</option><option value="openai">OpenAI優先（Realtime音声・GPT Image）</option><option value="custom">カスタム（工程・話者ごと）</option></select></label>
+ <div id="routeControls" hidden><div class="fields">
+ <label>台詞・語りの基本音声<select id="voiceProvider"><option value="gemini">Gemini TTS</option><option value="openai">OpenAI Realtime</option></select></label>
+ <label>原画の生成先<select id="artProvider"><option value="original">各カットの指定</option><option value="nano">Nano Banana 3</option><option value="gpt">GPT Image 2.6</option></select></label></div></div>
+ <p id="routeSummary" role="status"></p>
+ <details><summary>生成できないとき・演技を変えたいとき</summary>
+ <p>自動切替はありません。通信障害や残高不足の際は送信結果を確認してください。台本はCodexからMCPで提案できます。声はカスタムで話者ごとに変更して試聴できます。原画の直接参照は全モードで維持します。</p>
+ <p>GPUが使えない場合は下のMuseを選べます。音楽・効果音はSoundで作成したWAVを編集欄に取り込めます。外部APIの利用料は別途かかります。</p></details><hr>
+ </section>
  <div class="row"><h2>映像の作り方</h2><span id="videoRoute" role="status"></span></div>
  <div class="fields">
   <label>動画生成<select id="videoProvider">
    <option value="auto">自動（Muse登録時は優先）</option>
-   <option value="h3">MiniMax H3 のみ</option>
+   <option value="h3" selected>MiniMax H3 のみ</option>
    <option value="muse">Muse で直接生成</option>
    <option value="review">H3 で試作 → 確認後に Muse</option>
   </select></label>
@@ -204,6 +215,10 @@
           <label>元曲の開始時刻（秒）<input id="mvSingStart" type="number" min="0" step="any"></label>
           <label>同じ時刻にそろえた声のトラック（任意）<input id="mvVocalGuide" type="file" accept="audio/*,.wav,.mp3,.m4a,.flac"></label>
         </div>
+        <details><summary>台詞用の声をOpenAIで作成</summary>
+        <label>声<select id="mvAiVoice"></select></label><label>演技指示<input id="mvAiStyle" maxlength="500" value="自然な日本語で話す"></label>
+        <p>下の台詞欄に200文字以内で入力します。既存の曲があれば冒頭に重ねます。</p>
+        <button id="mvAiSpeak" type="button">台詞を生成・適用（有料）</button></details>
         <label>台詞（歌唱なら歌詞の一節・任意）<input id="mvSingLine" maxlength="280"></label>
         <p>台詞は人物・開始時刻・発話文を指定します。BGMの入っていない声を同じ位置にそろえると、口の動きを声だけに合わせられます。声のトラックを省略すると基準の曲を使います。</p>
       </details>
@@ -406,7 +421,9 @@
 <div class="row"><b id="num"></b><div><button id="prev">←</button> <button id="next">→</button> <button id="remove">削除</button></div></div>
 <label>カット名<input id="label" maxlength="120"></label>
 <label>テイク番号（シード）<input type="number" min="0" step="1" id="seed"></label>
-<div class="fields"><label>話者<input id="actor"></label><label>声<select id="voice"></select></label><label>秒数<input id="seconds" type="number" min="0.25" max="30" step="0.01"></label></div>
+<div class="fields roleChoices"><label id="roleLabel" hidden>この話者の音声AI<select id="roleProvider"><option value="inherit">基本音声を使用</option><option value="gemini">Gemini TTS</option><option value="openai">OpenAI Realtime</option></select></label><label id="aiVoiceLabel" hidden>OpenAIの声<select id="openaiVoice"></select></label></div>
+<p id="roleSummary"></p>
+<div class="fields roleDetails"><label>話者<input id="actor"></label><label>Geminiの声<select id="voice"></select></label><label>秒数<input id="seconds" type="number" min="0.25" max="30" step="0.01"></label></div>
 <label>声の区分<select id="range"><option value="female">女性声</option><option value="male">男性声</option><option value="unknown">要確認</option></select></label>
 <section class="audition" aria-label="声の試聴">
 <div class="auditionHead"><strong id="voiceName">声の試聴</strong>
@@ -428,7 +445,7 @@
 <label>カットの長さ<select id="timing"><option value="auto">台詞に合わせる</option><option value="manual">秒数を指定（台詞は最後まで）</option></select></label>
 <div class="pauseFields"><label>話す前（秒）<input id="lead" min="0" max="11" step="0.01" type="number"></label><label>話した後（秒）<input id="tail" min="0" max="11" step="0.01" type="number"></label></div>
 <label id="cueLabel">台詞の開始（手動・秒）<input type="number" id="cue" min="0" max="11" step="0.01"></label>
-<label>口の動き<select id="speechMode"><option value="drive">Geminiの声に合わせて口を動かす</option><option value="off">後から声を重ねる（ナレーションなど）</option></select></label>
+<label>口の動き<select id="speechMode"><option value="drive">選択した声に合わせて口を動かす</option><option value="off">後から声を重ねる（ナレーションなど）</option></select></label>
 <label><input type="checkbox" id="detail"> 精細モード（このカットの台詞と原画）</label><p>音声で口を動かすカットで使用できます。H3を1280×736で生成します。時間とGPUメモリの消費が増えます。</p>
 <p id="timingHint"></p>
 <label>声の演技<input id="style"></label>
@@ -455,7 +472,9 @@
 <div class="row"><button id="change">この映像を別テイクに</button><button id="try">このカットだけ試す</button></div>
 </div>
 <div id="empty"><b>ここにカットが並びます</b><p>おまかせで構成を決めるか、原稿をドラッグして手動でカットを作ります。</p></div>
-<hr><label>音楽エンジン<select id="musicEngine"><option value="flash">ACE Music v1 Flash</option><option value="step">ACE-Step 1.5 Turbo（従来版）</option></select></label>
+<hr><details><summary>SoundなどのWAVを使う</summary>
+<p>CodexのSoundプラグインで別途生成したPCM WAVを取り込めます。全編の先頭から一度再生し、映像の尺で終了します。同じStudioの端末に保存します。</p>
+<label>BGMを置換（BGMオン時にACEを使わず再生）<input type="file" id="soundtrackFile" accept=".wav,audio/wav"></label><span id="soundtrackName"></span><button type="button" id="soundtrackClear" hidden>外す</button><label>効果音・環境音を置換（効果音オン時）<input type="file" id="effectsTrackFile" accept=".wav,audio/wav"></label><span id="effectsTrackName"></span><button type="button" id="effectsTrackClear" hidden>外す</button></details><p id="trackStatus" role="status"></p><label>音楽エンジン<select id="musicEngine"><option value="flash">ACE Music v1 Flash</option><option value="step">ACE-Step 1.5 Turbo（従来版）</option></select></label>
 <p>音楽生成　<a href="https://acemusic.ai" target="_blank" rel="noopener noreferrer">ACE Music</a>　<a href="/LICENSE-ACE-Music.txt" target="_blank" rel="noopener">Flash 利用規約</a></p>
 <label>劇伴のイメージ<input id="music" value="instrumental, bright playful anime score, piano and strings, no vocals"></label>
 <label>書き出し画質<select id="quality"><option value="anime1080">フルHD 1080p ・ AnimeSharpV2</option><option value="preview720">軽量 720p ・ 通常拡大</option></select></label>
@@ -493,11 +512,11 @@
 <div id="normalRender"><div id="renderAction"><div class="outputChoice" role="group" aria-labelledby="outputHeading">
 <strong id="outputHeading">完成時に「ダウンロード」へ自動保存</strong>
 <div class="outputTypes"><label><input type="checkbox" id="outMP4" checked> 動画（MP4）</label><label><input type="checkbox" id="outPNG" checked> サムネイル（PNG）</label></div>
-<p id="outHint" aria-live="polite"></p></div><button class="primary full" id="make" aria-describedby="renderCost">動画作成</button><p id="renderCost">押すと原稿・台詞・指示を使用するAPI（OpenAI・Gemini）に送信し、従量課金の生成を開始します。映像とBGMはPCで生成します。</p></div></div>
+<p id="outHint" aria-live="polite"></p></div><button class="primary full" id="make" aria-describedby="renderCost">動画作成</button><p id="renderCost">確認後、選択した外部APIに必要な原稿・音声・台詞・指示を送信します。API生成は有料です。H3とACEはPCで動作します。</p></div></div>
 </fieldset></article></section>
 <article id="result" hidden><div class="row"><h2 id="step" aria-live="polite"></h2><a id="saveThumb" hidden download="thumbnail.png">サムネイルを保存 ↓</a><a id="save" hidden download="anime.mp4">MP4を保存 ↓</a></div><progress id="busy"></progress><video controls hidden playsinline></video><p id="where"></p><div id="exportStatus" role="status"></div>
 <div id="kitResult" hidden><p id="kitStatus" role="status"></p><button type="button" id="kitSave">動画と資料を別フォルダーに保存</button></div><a href="https://acemusic.ai" target="_blank" rel="noopener noreferrer">ACE Music</a><section id="checkReport" aria-live="polite"></section></article>
-<footer>FURU ANIMATION STUDIO　/　1.7.1 <span>Three.js · MULTI PAGE　 ·　 1080p / 720p　 ·　 24 fps</span></footer>
+<footer>FURU ANIMATION STUDIO　/　1.8.0 <span>Three.js · MULTI PAGE　 ·　 1080p / 720p　 ·　 24 fps</span></footer>
 </main>
 <dialog><div class="row"><h2>環境・API設定</h2><button id="close">閉じる</button></div>
 <p id="mode"></p><div id="form"><label>OpenAI API キー<input type="password" id="oa" autocomplete="off"></label><label>Gemini API キー<input type="password" id="gm" autocomplete="off"></label>

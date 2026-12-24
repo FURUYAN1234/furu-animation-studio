@@ -1,4 +1,14 @@
-# FURU Animation Studio v1.7.1 — Manga animation, music-led editing and trailers
+# FURU Animation Studio v1.8.0 — Manga animation, music-led editing and trailers
+
+## Choosing a voice and image provider in 1.8.0
+
+New projects start with local MiniMax H3. Choosing Auto explicitly allows a registered Muse account to be used. The manga and trailer editor offers Standard (Gemini voices and the existing shot art), OpenAI first (Realtime voices and GPT Image redraws) and Custom (voice per speaker and art by project or shot). All modes preserve direct panel references. Automatic storyboards use OpenAI. You can edit manually or review a proposal from Codex over MCP.
+
+Preview one line before rendering. A voice choice applies to every cut with the same speaker name. Check pronunciation and acting after a change. Review the providers and charges before submitting. When a quota, network or GPU error occurs, check any accepted job before choosing another provider. Studio never changes a cast member's voice in response to an error.
+
+ACE and the built-in sound effects remain available. To replace either track, create audio separately with the Sound plugin and import mono or stereo PCM WAV. Each enabled track plays once from the beginning and ends with the video. The editor stores asset IDs locally. Import the files again when moving a project. For MV and vertical shorts, load a master track and use the paid Realtime dialogue action for speech.
+
+Gemini 3.8 Flash TTS and gpt-realtime-2.1-mini have separate cache keys. The Realtime path sends one response request per WebSocket and stores 24 kHz PCM in WAV. The model, voice, line and direction determine reuse. A project never persists approval to spend.
 
 ## v1.7.1 · Staging and timing in automatic storyboards
 

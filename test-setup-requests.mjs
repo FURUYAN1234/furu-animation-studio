@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {copyFile,mkdtemp,readFile,readdir,rm,writeFile} from 'node:fs/promises';
+import {cp,copyFile,mkdtemp,readFile,readdir,rm,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
@@ -11,6 +11,7 @@ test('installer receives only its own approved fields and exposes child errors',
  const fixture=await mkdtemp(join(tmpdir(),'studio-install-requests-'));
  t.after(()=>rm(fixture,{recursive:true,force:true}));
  const here=new URL('.',import.meta.url);
+ await cp(new URL('vendor/',here),join(fixture,'vendor'),{recursive:true});
  for(const file of await readdir(here,{withFileTypes:true})){
   if(file.isFile()&&/\.(mjs|js|json|html)$/.test(file.name)&&!file.name.startsWith('test')){
    await copyFile(new URL(file.name,here),join(fixture,file.name));

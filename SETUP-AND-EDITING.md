@@ -1,5 +1,29 @@
 # FURU Animation Studio　導入と詳細調整
 
+## 音声と原画の選び方（1.8.0）
+
+「台本・音声・原画」で漫画・予告編の生成先を選びます。新しい作品の動画は **MiniMax H3** が初期設定です。Museにキーを登録していても、動画生成で「自動」「Muse」「試作後にMuse」を指定するまで使いません。
+
+| 設定 | 台詞・語り | 原画 |
+|---|---|---|
+| 標準 | Gemini TTS | カットの原画指定を維持 |
+| OpenAI優先 | OpenAI Realtime | 描き直すカットをGPT Imageに変更 |
+| カスタム | 基本音声と話者ごとの選択 | カット指定・Nano Banana・GPT Image |
+
+漫画の直接参照はどの設定でも維持します。自動台本はOpenAIを使います。手動で編集するか、CodexからMCPで台本を提案する方法もあります。声を変えるときは「カスタム」で対象の話者を選び、声と演技指示を設定して「この台詞」で試聴します。同じ話者の全カットに声を反映します。初回生成は有料です。声の響きや読みが異なるため、変更後は作品を通して確認してください。
+
+APIの上限や通信障害に遭遇したら、まず送信済みの結果を確認します。別の提供元への切替は手動です。APIに送る内容と費用を確認してから生成します。GPUのメモリ不足時にはMuseも選べますが、書き出しや高画質化にはローカル処理が残ります。
+
+**音楽と効果音**　通常はACEと内蔵効果音を使います。CodexのSoundプラグインで作成した曲や効果音は「SoundなどのWAVを使う」から取り込みます。StudioからSoundを直接呼ぶ機能はありません。BGMと効果音のそれぞれを有効にし、モノラルまたはステレオのPCM WAVを指定してください。各ファイルを冒頭から一度だけ再生し、映像の終わりで終了します。素材は同じStudio内のIDで参照します。別のPCでは取り込み直してください。OP・MVと縦型ショートでは「基準の曲」と「台詞用の声をOpenAIで作成」を使えます。
+
+## Choosing a voice and image provider in 1.8.0
+
+New projects start with local MiniMax H3. Choosing Auto explicitly allows a registered Muse account to be used. The manga and trailer editor offers Standard (Gemini voices and the existing shot art), OpenAI first (Realtime voices and GPT Image redraws) and Custom (voice per speaker and art by project or shot). All modes preserve direct panel references. Automatic storyboards use OpenAI. You can edit manually or review a proposal from Codex over MCP.
+
+Preview one line before rendering. A voice choice applies to every cut with the same speaker name. Check pronunciation and acting after a change. Review the providers and charges before submitting. When a quota, network or GPU error occurs, check any accepted job before choosing another provider. Studio never changes a cast member's voice in response to an error.
+
+ACE and the built-in sound effects remain available. To replace either track, create audio separately with the Sound plugin and import mono or stereo PCM WAV. Each enabled track plays once from the beginning and ends with the video. The editor stores asset IDs locally. Import the files again when moving a project. For MV and vertical shorts, load a master track and use the paid Realtime dialogue action for speech.
+
 ## Meta Muse Video 2 のAPIキーを準備する
 
 MiniMax H3だけで映像を作る場合は、Metaの登録を省略して「MiniMax H3 のみ」を選べます。

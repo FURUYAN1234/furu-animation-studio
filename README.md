@@ -24,6 +24,30 @@ Music generation / 音楽生成　[ACE Music](https://acemusic.ai) v1 Flash · [
 
 Author and ending credits are optional and start off for new projects. Edit each label and turn it on when needed. / 作者名と末尾クレジットは新規作品ではオフです。表示の有無と文言はそれぞれ自由に変更できます。
 
+## Choosing a voice and image provider in 1.8.0
+
+New projects start with local MiniMax H3. Choosing Auto explicitly allows a registered Muse account to be used. The manga and trailer editor offers Standard (Gemini voices and the existing shot art), OpenAI first (Realtime voices and GPT Image redraws) and Custom (voice per speaker and art by project or shot). All modes preserve direct panel references. Automatic storyboards use OpenAI. You can edit manually or review a proposal from Codex over MCP.
+
+Preview one line before rendering. A voice choice applies to every cut with the same speaker name. Check pronunciation and acting after a change. Review the providers and charges before submitting. When a quota, network or GPU error occurs, check any accepted job before choosing another provider. Studio never changes a cast member's voice in response to an error.
+
+ACE and the built-in sound effects remain available. To replace either track, create audio separately with the Sound plugin and import mono or stereo PCM WAV. Each enabled track plays once from the beginning and ends with the video. The editor stores asset IDs locally. Import the files again when moving a project. For MV and vertical shorts, load a master track and use the paid Realtime dialogue action for speech.
+
+## 音声と原画の選び方（1.8.0）
+
+「台本・音声・原画」で漫画・予告編の生成先を選びます。新しい作品の動画は **MiniMax H3** が初期設定です。Museにキーを登録していても、動画生成で「自動」「Muse」「試作後にMuse」を指定するまで使いません。
+
+| 設定 | 台詞・語り | 原画 |
+|---|---|---|
+| 標準 | Gemini TTS | カットの原画指定を維持 |
+| OpenAI優先 | OpenAI Realtime | 描き直すカットをGPT Imageに変更 |
+| カスタム | 基本音声と話者ごとの選択 | カット指定・Nano Banana・GPT Image |
+
+漫画の直接参照はどの設定でも維持します。自動台本はOpenAIを使います。手動で編集するか、CodexからMCPで台本を提案する方法もあります。声を変えるときは「カスタム」で対象の話者を選び、声と演技指示を設定して「この台詞」で試聴します。同じ話者の全カットに声を反映します。初回生成は有料です。声の響きや読みが異なるため、変更後は作品を通して確認してください。
+
+APIの上限や通信障害に遭遇したら、まず送信済みの結果を確認します。別の提供元への切替は手動です。APIに送る内容と費用を確認してから生成します。GPUのメモリ不足時にはMuseも選べますが、書き出しや高画質化にはローカル処理が残ります。
+
+**音楽と効果音**　通常はACEと内蔵効果音を使います。CodexのSoundプラグインで作成した曲や効果音は「SoundなどのWAVを使う」から取り込みます。StudioからSoundを直接呼ぶ機能はありません。BGMと効果音のそれぞれを有効にし、モノラルまたはステレオのPCM WAVを指定してください。各ファイルを冒頭から一度だけ再生し、映像の終わりで終了します。素材は同じStudio内のIDで参照します。別のPCでは取り込み直してください。OP・MVと縦型ショートでは「基準の曲」と「台詞用の声をOpenAIで作成」を使えます。
+
 ## v1.7.1 · Staging and timing in automatic storyboards / 自動シナリオで動きと間を設計する
 
 In Automatic mode, load the manga and choose **シナリオ自動作成**. Check the path into the scene and where the character lands. For a single strike, look for one contact and a reaction in the direction of the force. Keep the camera steady for dialogue and reserve an orbit for a moment that benefits from it. / 漫画を読み込み、おまかせで「シナリオ自動作成」を選びます。登場から着地までの動きと、一撃の接触が一度で力の向きに沿って相手が反応するかを確認します。会話は安定した構図を基本にし、見せ場では人物を軸に回り込む撮り方を選べます。
@@ -223,7 +247,7 @@ An Unknown status means the app could not retrieve the information. If the GPU i
 3. In the extracted folder, run `Start.cmd`. It checks the prerequisites on the first run and opens the editor. Use `Setup.cmd` when you want to prepare the environment without opening the editor. To start directly in Ubuntu, run `bash setup.sh` and then `node server.mjs`. The default address is `http://127.0.0.1:18748`. Review the initial download size and enter `y` to install. You can also run the combined setup from Environment & API Settings after launch. / 展開したフォルダーで `Start.cmd` を実行します。初回は必要な環境を確認して編集画面を開きます。準備だけ行う場合は `Setup.cmd` を使えます。Ubuntu で直接実行する場合は bash setup.sh と node server.mjs の順で起動します。既定のURLは http://127.0.0.1:18748 です。初回の取得量を確認し、導入する場合は y を入力します。起動後に「環境・API設定」からまとめて導入することもできます。
 
 4. In Environment & API Settings, check the ComfyUI connection, free space, and missing nodes. Select and download the required models. Installed models are kept. If the model list does not update, wait for other jobs to finish before restarting ComfyUI. / 「環境・API設定」で ComfyUI の接続、空き容量、不足ノードを確認します。必要なモデルを選んで取得します。既存モデルの置換は行いません。追加後にモデル一覧が変わらない場合、他のジョブが終わってから ComfyUI を再起動してください。
-5. Configure both OpenAI and Gemini, then drop in the pages together. Use Free Text for directions such as “Everyone turns around on the last line.” In Manual Create/Edit, drag over the image to select a region or use automatic analysis. / OpenAI と Gemini の両方を登録し、原稿をまとめてドロップします。「自由入力」では「最後のひと言で全員が振り返る」のように指示できます。「手動で作成・編集」では画像をドラッグして範囲を選ぶか、自動解析を使います。
+5. Configure the providers required for your project, then drop in the pages together. Use Free Text for directions such as “Everyone turns around on the last line.” In Manual Create/Edit, drag over the image to select a region or use automatic analysis. / OpenAI と Gemini の両方を登録し、原稿をまとめてドロップします。「自由入力」では「最後のひと言で全員が振り返る」のように指示できます。「手動で作成・編集」では画像をドラッグして範囲を選ぶか、自動解析を使います。
 6. Check speakers and dialogue. Generate key art first if the shot needs it. Use Test This Shot to check acting and audio, then export the whole project. The app reuses generated video and audio when the inputs match. / 話者と台詞を確認し、必要なら原画を先に生成します。「このカットだけ試す」で芝居と音を確認したら、全体を書き出します。生成済みの映像や音声は条件が同じなら再利用されます。
 
 `Start.cmd` starts a ready ComfyUI installation in the background and reuses a running ComfyUI session. Environment & API Settings also provides **Start ComfyUI** when it is offline. Running `Start.cmd` again gives priority to an editor of the same version in the standard local port range. If an older, incompatible Studio uses the default port, the new release opens on an available local port and leaves the older editor running. MCP attachment searches the same standard range. For a custom port, use the address printed by the launcher. / `Start.cmd` は準備済みのComfyUIを背後で起動し、稼働中なら再利用します。停止中は「環境・API設定」の「ComfyUI を起動」からも起動できます。`Start.cmd` の再実行時は、既定のローカルポート範囲で動いている同じ版の編集画面を優先して開きます。旧版と編集画面の互換性がなく既定ポートが使用中の場合、新版は空いているローカルポートで開き、旧版は動作を続けます。MCPも同じ既定の範囲から接続先を探します。独自ポートの場合は起動バッチに表示されたポートを指定してください。
@@ -426,7 +450,7 @@ FURU Animation Studio turns manga into animated scenes with dialogue, music and 
 
 1. On Windows, begin with `start.bat` and follow the setup prompts above for any missing prerequisites. Allow 4 logical CPUs, 32 GiB RAM, 12 GiB VRAM and 20 GiB of free space after installation. Recommended figures are 8 threads, 64 GiB RAM, 16 GiB VRAM and 60 GiB free after installation. / Windowsでは `start.bat` から始め、不足する実行環境は上記の手順に沿って導入します。通常の目安は論理CPU 4、RAM 32 GiB、VRAM 12 GiB、導入後の空き容量20 GiBです。快適に使う目安は8スレッド、RAM 64 GiB、VRAM 16 GiB、導入後の空き容量60 GiBです。
 2. Run `Start.cmd`. For setup only, use `Setup.cmd`. Check space for approximately 40.5 GB of video models, 18 GiB for Flash (example configuration) and 25 GB for a new environment. Use the setup prompt or the settings panel for ComfyUI, required custom nodes, H3, [ACE Music](https://acemusic.ai) v1 Flash and AnimeSharpV2. Check the local prompt and verification services before rendering. / `Start.cmd` を実行します。準備だけ行う場合は `Setup.cmd` を使えます。映像モデル約40.5 GB、Flashの構成例18 GiB、新規環境25 GBの空きを確認します。ComfyUI、必要ノード、H3、ACE Music v1 Flash、AnimeSharpV2はセットアップ画面または設定から導入します。生成前にローカルのプロンプトと検査のサービスを確認します。
-3. Connect both APIs and drop the cover and pages together. In おまかせ, select シナリオ自動作成 to prepare an editable plan. Select 動画作成 to start paid generation. You can change individual shots before rendering. Sound effects start enabled. / 両方のAPIを接続し、表紙と本文をまとめてドロップします。「おまかせ」で「シナリオ自動作成」を選び、編集できる台本を作ります。「動画作成」で有料生成が始まります。生成前にカットごとの調整が可能です。効果音は初期設定で有効です。
+3. Connect the selected APIs and drop the cover and pages together. In おまかせ, select シナリオ自動作成 to prepare an editable plan. Select 動画作成 to start paid generation. You can change individual shots before rendering. Sound effects start enabled. / 両方のAPIを接続し、表紙と本文をまとめてドロップします。「おまかせ」で「シナリオ自動作成」を選び、編集できる台本を作ります。「動画作成」で有料生成が始まります。生成前にカットごとの調整が可能です。効果音は初期設定で有効です。
 4. Save the MP4, thumbnail and editable JSON separately. The JSON includes artwork. Keep it private. Read the [setup guide](SETUP-AND-EDITING.md) and [illustrated manual](manual.pdf) for details. / MP4、サムネイル、編集用JSONを個別に保存します。JSONには原稿が含まれるため公開せずに保管してください。詳しくは上記リンクの導入ガイドと画像付きマニュアルを参照してください。
 
 

@@ -6,7 +6,7 @@ export const model='muse-video-2.0';
 export const origin='https://api.meta.ai';
 const safeId=/^[a-zA-Z0-9_-]{1,256}$/;
 export function videoSettings(p,api,clip=false){
- const requested=p.videoProvider??'auto';
+ const requested=p.videoProvider??'h3';
  const audio=p.videoAudio??'studio';
  const upscale=p.videoUpscale??'anime';
  if(!['auto','h3','muse','review'].includes(requested)||!['studio','muse'].includes(audio)||

@@ -1225,6 +1225,24 @@ async function perform(operation,errorField='mvError'){
  finally{pending=false;buttons()}
 }
 
+import {voicesAI} from './routing.mjs'
+$('mvAiVoice').replaceChildren(...voicesAI.map(x=>new Option(x,x)))
+$('mvAiSpeak').onclick=()=>perform(async()=>{
+ const line=$('mvSingLine').value.trim(),voice=$('mvAiVoice').value,style=$('mvAiStyle').value.trim()
+ if(!line||line.length>200)throw Error('台詞は1〜200文字です')
+ if(cuts.some(c=>c.asset.singing))throw Error('同期済みカットを外してから変更してください')
+ if(!confirm('OpenAI Realtimeに台詞と演技指示を送信し、有料で生成しますか？ '+voice+' / '+line))return
+ const a=await request('/mv-dialogue-openai',JSON.stringify({confirmed:true,line,voice,style}))
+ if(song){
+  const backing=song.backing??song,guide=a.id,duckDb=$('mvMixDb').valueAsNumber
+  const mix=await request('/mv-mix',JSON.stringify({song:backing.id,guide,duckDb}))
+  song={id:mix.id,duration:mix.seconds,guide,backing,duckDb,name:backing.name+' ＋ OpenAI / '+voice}
+  $('mvMixVoice').value=''
+ }else
+ song={id:a.id,name:'OpenAI / '+voice,duration:a.seconds}
+ $('mvListen').src='/mv-audio/'+song.id;$('mvListen').hidden=false;$('mvAudioInfo').textContent=song.name
+ updateSchedule();saveWorkspace()
+})
 $('mvSong').onchange=()=>{
  const file=$('mvSong').files[0];
  if(!file)return;
@@ -1423,6 +1441,7 @@ $('mvGenerate').onclick=()=>void perform(async()=>{
   const guide=guideFile?(await load(guideFile,'audio')).id:(delivery==='speech'?song.guide??null:null);
   singing={delivery,song:song.id,singer,start:framesFor(start),guide,lyrics:$('mvSingLine').value.trim()};
  }
+ if(use==='muse'&&!confirm('映像と指示をMuseへ送信して有料生成しますか？'))return
  const job=await request('/mv-clip',JSON.stringify({...await readImage(file),seconds:length,motion,format:short?'short':'mv',singing,videoProvider,videoAudio,videoUpscale}));
  currentJob=job.id;currentJobMode=activeMode;
  studioBusy=true;
