@@ -228,3 +228,4 @@ dialog > .row:first-child{position:sticky;top:0;background:#fff;z-index:1;paddin
 #editor .roleDetails>label{min-width:0}
 #aiRouting [hidden],#editor .roleChoices [hidden],#editor .roleDetails [hidden]{display:none!important}
 #roleSummary,#trackStatus{overflow-wrap:anywhere}
+@media(max-width:600px){#mvWorkspace .fields:has(>label>#mvSong){grid-template-columns:minmax(0,1fr);display:grid}#mvWorkspace .fields:has(>label>#mvSong)>label{min-width:0;width:100%}}
