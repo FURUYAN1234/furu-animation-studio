@@ -131,6 +131,9 @@ def movie(p,d,references=False):
     effects=imported_track(p['effectsTrack']) if not references and p.get('effectsTrack') and p.get('seEnabled',True) else None
     if external:
         bgm=imported_track(external)
+    elif music and p.get('musicEngine')=='yue2':
+        import yue
+        bgm=yue.score(CACHE.resolve(),music,o,shots[0].get('musicKey'),report)
     elif music and p.get('musicEngine')=='flash':
         import flash
         bgm=flash.score(CACHE.resolve(),music,o,shots[0].get('musicKey'),report)

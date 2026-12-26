@@ -1,6 +1,16 @@
 # FURU Animation Studio　導入と詳細調整
 
-## 音声と原画の選び方（1.8.0）
+## Story and music in v1.9.0 / シナリオと高音質の曲を作る
+
+**Choosing a script model.** Choose Gemini 4 Carbon, Gemini 4 Neon or GPT-6.3 Astra in the scenario selector. A new session starts with Carbon when Gemini is registered. With OpenAI alone, it uses Astra. With one provider, planning, speech and AI redraws use that provider. Direct references, imported tracks and separate motion settings are preserved. Check the selected service before sending pages, dialogue or images. These calls can incur charges. A failed request does not trigger a switch. / **シナリオを選ぶ**　「シナリオ・企画のAI」でGemini 4 Carbon、Gemini 4 Neon、GPT-6.3 Astraを選べます。Geminiがあれば初期値はCarbon、OpenAIだけならAstraです。片方だけ登録した場合、台本・音声・原画の描き直しはそのサービスに揃います。原稿の直接参照、取り込み音源、動画生成の指定は維持します。送信前に原稿・台詞・画像の送信先と費用を確認してください。失敗時に別のサービスへ自動送信しません。
+
+**Music quality.** Prepare ComfyUI and its Python environment. Under Environment and API settings, review the [ACE Music terms](LICENSE-ACE-Music.txt) and select the high-quality installer. It verifies two model files (about 18.4 GB combined) and installs a separate ComfyUI 0.50.0 runtime and audio libraries. Allow additional disk space for these and temporary files. Keep the standard Flash CLI for a smaller additional download when it is already installed. Choose high quality in the BGM engine or the OP/MV and short song controls. ACE Music v1 Flash composes the song. YuE2 renders the same audio codes to a 48 kHz, 24-bit stereo WAV. The video export encodes its own audio. The production skill defaults to high quality for new local music. Existing selections and imported WAVs take priority. / **曲の音質を選ぶ**　ComfyUIとそのPython環境を準備し、「環境・API設定」で[ACE Musicの利用条件](LICENSE-ACE-Music.txt)を確認して「高音質を導入・再開」を押します。モデル2点で約18.4 GB、別途ComfyUI 0.50.0の専用環境、音楽用ライブラリと作業用の空き容量が必要です。導入済みの標準Flashをそのまま使うこともできます。漫画・予告編のBGM欄、またはOP・MVや縦型ショートの曲の「音質」で高音質を選びます。ACE Music v1 Flashで作曲し、YuE2で48 kHz・24 bitステレオのWAVにします。動画への書き出し時には音声を再エンコードします。制作スキルで新しくローカル生成する曲は高音質が初期案です。指定済みの音源や取り込んだWAVを優先します。
+
+**Example.** For a short ballad, choose vocals, enter your own lyrics and leave room for the intro and last chord. The requested length is a limit. Listen through the ending. If the last line is missing, increase the length. The end warning checks the last 120 ms for sustained energy and cannot verify lyrics. In MCP use `studio_environment` to check `yue2.ready`, then `musicEngine: "yue2"` for `studio_mv_score` or `studio_propose`. Choose `flash` for standard quality. / **歌入りの例**　バラードなら「歌入り」を選び、歌詞を入れて前奏と余韻を含めた秒数を指定します。秒数は上限です。最後の一行まで聴き、途中で切れたら秒数を増やします。終端の注意表示は末尾120ミリ秒の音量が基準で、歌詞の一致は判定しません。MCPでは `studio_environment` の `yue2.ready` を確認し、`studio_mv_score` または `studio_propose` に `musicEngine: "yue2"` を指定します。標準は `flash` です。
+
+Gemini alone uses Nano Banana 3 for title artwork and Gemini TTS for spoken lines. Review the resulting transparency and pronunciation. / Geminiだけを登録したときは題字にNano Banana 3、台詞にGemini TTSを使います。透過と発音を確認してください。
+
+## 音声と原画の選び方（1.9.0）
 
 「台本・音声・原画」で漫画・予告編の生成先を選びます。新しい作品の動画は **MiniMax H3** が初期設定です。Museにキーを登録していても、動画生成で「自動」「Muse」「試作後にMuse」を指定するまで使いません。
 
@@ -10,15 +20,15 @@
 | OpenAI優先 | OpenAI Realtime | 描き直すカットをGPT Imageに変更 |
 | カスタム | 基本音声と話者ごとの選択 | カット指定・Nano Banana・GPT Image |
 
-漫画の直接参照はどの設定でも維持します。自動台本はOpenAIを使います。手動で編集するか、CodexからMCPで台本を提案する方法もあります。声を変えるときは「カスタム」で対象の話者を選び、声と演技指示を設定して「この台詞」で試聴します。同じ話者の全カットに声を反映します。初回生成は有料です。声の響きや読みが異なるため、変更後は作品を通して確認してください。
+漫画の直接参照はどの設定でも維持します。自動台本は選択したシナリオAIを使います。手動で編集するか、CodexからMCPで台本を提案する方法もあります。声を変えるときは「カスタム」で対象の話者を選び、声と演技指示を設定して「この台詞」で試聴します。同じ話者の全カットに声を反映します。初回生成は有料です。声の響きや読みが異なるため、変更後は作品を通して確認してください。
 
 APIの上限や通信障害に遭遇したら、まず送信済みの結果を確認します。別の提供元への切替は手動です。APIに送る内容と費用を確認してから生成します。GPUのメモリ不足時にはMuseも選べますが、書き出しや高画質化にはローカル処理が残ります。
 
 **音楽と効果音**　通常はACEと内蔵効果音を使います。CodexのSoundプラグインで作成した曲や効果音は「SoundなどのWAVを使う」から取り込みます。StudioからSoundを直接呼ぶ機能はありません。BGMと効果音のそれぞれを有効にし、モノラルまたはステレオのPCM WAVを指定してください。各ファイルを冒頭から一度だけ再生し、映像の終わりで終了します。素材は同じStudio内のIDで参照します。別のPCでは取り込み直してください。OP・MVと縦型ショートでは「基準の曲」と「台詞用の声をOpenAIで作成」を使えます。
 
-## Choosing a voice and image provider in 1.8.0
+## Choosing a voice and image provider in 1.9.0
 
-New projects start with local MiniMax H3. Choosing Auto explicitly allows a registered Muse account to be used. The manga and trailer editor offers Standard (Gemini voices and the existing shot art), OpenAI first (Realtime voices and GPT Image redraws) and Custom (voice per speaker and art by project or shot). All modes preserve direct panel references. Automatic storyboards use OpenAI. You can edit manually or review a proposal from Codex over MCP.
+New projects start with local MiniMax H3. Choosing Auto explicitly allows a registered Muse account to be used. The manga and trailer editor offers Standard (Gemini voices and the existing shot art), OpenAI first (Realtime voices and GPT Image redraws) and Custom (voice per speaker and art by project or shot). All modes preserve direct panel references. Automatic storyboards use the selected scenario model. You can edit manually or review a proposal from Codex over MCP.
 
 Preview one line before rendering. A voice choice applies to every cut with the same speaker name. Check pronunciation and acting after a change. Review the providers and charges before submitting. When a quota, network or GPU error occurs, check any accepted job before choosing another provider. Studio never changes a cast member's voice in response to an error.
 
@@ -94,9 +104,9 @@ Windows 11で配布ZIPを展開し、`start.bat` を実行します。最初にC
 - 時間帯、天候、カメラ、移動距離、画角を選び、構図を試写します。本描画は1〜30秒、720pまたは1080pで、縦型も選択できます。完成後はMP4を保存するか、「現在の編集に取り込む」を押します。
 - OP・MVの「3D背景とカメラ」では、曲と映像を並べた後で演出案を作ります。各カットの設計を確認して採用し、描画後は曲の同期、背景と人物の視差、足元を確認します。OpenAIの演出案は登録済みのキーと送信確認が必要です。
 
-## OP・MVの題字とOpenAIの設定
+## OP・MVの題字と生成AIの設定
 
-「作品名・題字」で表示位置と登場演出を設定します。「AIで描き起こす」を選ぶと、画風や希望からローカルでデザイン案を作るか、確認を経てOpenAIに提案を依頼できます。プロンプトをコピーして外部で制作することもできます。「画像生成の条件を確認」からOpenAIで画像を生成する場合、GPT Image 2.6のmediumで横1536×864または縦864×1536の透過PNGを取得します。作品名・説明・画風・採用したデザイン案と、生成用の画像を使用します。OpenAIによる提案と画像生成にはそれぞれ利用料金がかかります。
+「作品名・題字」で表示位置と登場演出を設定します。「AIで描き起こす」を選ぶと、画風や希望からローカルでデザイン案を作るか、確認を経て選択したAIに提案を依頼できます。プロンプトをコピーして外部で制作することもできます。「画像生成の条件を確認」からOpenAIで画像を生成する場合、GPT Image 2.6のmediumで横1536×864または縦864×1536の透過PNGを取得します。作品名・説明・画風・採用したデザイン案と、生成用の画像を使用します。OpenAIによる提案と画像生成にはそれぞれ利用料金がかかります。
 
 手元の透過PNGを使う場合は「透過PNGを使う」を選び、8 MiB以内の画像を登録します。生成・登録した画像は正しい文字と透過を確かめ、「この題字を使う」で採用します。カット内に設定したロゴや透過WebMと重複しないか、冒頭と末尾を再生して確認してください。
 
@@ -124,7 +134,7 @@ MCPでは `studio_mv_logo` で案の作成・画像生成・透過PNGの登録�
 
 「キーフレームからH3映像を作る」の「撮影案とカットの設定」で、PNG・JPEG・WebPの参考画像を1〜4枚選びます。画像は1枚6 MiB、合計16 MiBまでです。原画欄の画像も企画の参考として使えます。作品の内容、守りたい要素、活かしたい部分は必要に応じて入力し、全体の尺を指定します。
 
-「画像から企画と台本を作る（OpenAI）」を選び、画像を送る確認に同意すると、AIが画像と依頼をもとに異なる映像案を考え、冒頭の引きと見せ場で一案を選びます。採用理由とカット台本を画面に表示し、最初のカットをH3欄に読み込みます。生成前に原画と動きが合うか確かめ、歌唱カットでは曲、歌手、開始時刻を指定します。
+「画像から企画と台本を作る」を選び、画像を送る確認に同意すると、AIが画像と依頼をもとに異なる映像案を考え、冒頭の引きと見せ場で一案を選びます。採用理由とカット台本を画面に表示し、最初のカットをH3欄に読み込みます。生成前に原画と動きが合うか確かめ、歌唱カットでは曲、歌手、開始時刻を指定します。
 
 カットを手入力で作る場合も、尺、被写体、動き、照明、画角、撮影位置、音の合図、つなぎを調整できます。2D人物と3D背景を合成するカットでは、人物が向きを変えるタイミングと、背景の柱や床の視差が一致するように撮影します。「撮影案をMCPに渡す」で手動修正した台本をエージェントから読み直せます。
 

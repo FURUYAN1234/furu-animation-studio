@@ -1,13 +1,13 @@
 import {record,model as speechModel} from './openai-dialogue.mjs';
 import {localChannel} from './local-speech.mjs';
-import {voiceRoute,validateRoutes} from './routing.mjs';
+import {scenarioModels,scenarioRoute,voiceRoute,validateRoutes} from './routing.mjs';
 import {normalizeChecks,finishSpecs,planSounds,validateSounds,sounds,validateFinish,validatePages,pagePrompt,readingOrder} from './ui.js';
 import {motionNotes,stagingRule} from './mv-direction.mjs';
 import { createHash } from 'node:crypto';
 import { access,writeFile,rename } from 'node:fs/promises';
 import { join } from 'node:path';
 import {localMuse,model as museModel,origin as metaOrigin} from './muse.mjs';
-export const models={openai:'gpt-6.3-astra',gemini:'gemini-3.8-flash-tts',muse:museModel};
+export const models={openai:'gpt-6.3-astra',gemini:'gemini-3.8-flash-tts',muse:museModel,scenarios:Object.keys(scenarioModels)};
 export const voices=['Aoede','Kore','Zephyr','Leda','Callirrhoe','Puck','Charon','Fenrir','Orus','Achird'];
 const urls={openai:'https://api.openai.com/v1/responses',gemini:'https://generativelanguage.googleapis.com/v1beta/interactions'};
 export function local(){
@@ -84,7 +84,7 @@ export function completeAutomatic(a){
 export function validate(p){
  validateFinish(p.finish);
  if(p.quality!==undefined&&!['anime1080','preview720'].includes(p.quality))throw Error('書き出し画質を確認してください');
- if(p.musicEngine!==undefined&&!['flash','step'].includes(p.musicEngine))throw Error('音楽エンジンを確認してください')
+ if(p.musicEngine!==undefined&&!['flash','yue2','step'].includes(p.musicEngine))throw Error('音楽エンジンを確認してください')
  normalizeChecks(p.checks);
  if(p.repair!==undefined&&typeof p.repair!=='boolean')throw Error('補修設定を確認してください')
  if(p.seEnabled!==undefined&&typeof p.seEnabled!=='boolean')throw Error('SE設定を確認してください');
@@ -143,6 +143,32 @@ const automaticDirection=[
  '出力前に前後のカットを通して点検。尺を変えたら発話と字幕に使うline、口の動き、間、動作音のevents.percent、音楽の強弱を新しい動作位置に合わせ直す。'
 ].join('\n');
 
+export function planner(api,p){
+ const keys={openai:api.hasKey?.('openai'),gemini:api.hasKey?.('gemini')}
+ const route=scenarioRoute(p,keys)
+ if(api.allowWrite===false)throw Error('この接続ではシナリオ生成が許可されていません')
+ if(api.hasKey&&!keys[route.provider])throw Error(route.label+' 未接続。接続済みのシナリオAIを選んでください')
+ return route
+}
+export async function scenarioRequest(api,p,request){
+ const {model,provider,label}=planner(api,p)
+ let payload={...request,model,store:false}
+ if(provider==='gemini'){
+  const input=request.input.flatMap(({content})=>typeof content==='string'?[{type:'text',text:content}]:content.map(part=>{
+   if(part.type==='input_text')return {type:'text',text:part.text}
+   const parts=/^data:(image\/(?:png|webp|jpeg));base64,([a-zA-Z0-9+/]+=*)$/.exec(part.image_url)
+   if(!parts)throw Error('シナリオに使う画像を確認してください')
+   return {type:'image',mime_type:parts[1],data:parts[2]}
+  }))
+  payload={model,store:false,input,response_format:{type:'text',mime_type:'application/json',...(request.text?.format?.schema?{schema:request.text.format.schema}:{})}}
+ }
+ const r=await api.send(urls[provider],payload)
+ if(r.model&&r.model!==model&&!String(r.model).startsWith(model+'-'))throw Error('応答モデルが指定と異なります')
+ const text=provider==='openai'?r.output?.flatMap(x=>x.content||[]).find(x=>x.type==='output_text')?.text:
+  [...(r.steps||[]).filter(x=>x.type==='model_output').flatMap(x=>x.content||[]),...(r.outputs||[])].filter(x=>x.type==='text'&&!x.thought).map(x=>x.text).join('')
+ if(!text)throw Error(label+' のシナリオ応答が空です')
+ return {text,model:r.model||model,id:r.id,provider,requested:model,reported:r.model}
+}
 export async function direct(api,p){
  validatePages(p);
  const {actorMotion,worldMotion,cameraWork}=motionNotes(p);
@@ -154,8 +180,8 @@ export async function direct(api,p){
   :textBase;
  const autoManga=p.automatic===true&&p.presentation!=='trailer';
  const direction=(autoManga?'\n'+automaticDirection+'\n':'')+'各shotにvoiceGroupを女性声 female、男性声 male、要確認 unknown から、voiceProfileを年齢感・声の高さ・話速・響きの短い日本語で付ける。原稿と役柄と話し方を考慮し、不明なら要確認。女性声はAoede,Kore,Zephyr,Leda,Callirrhoe、男性声はPuck,Charon,Fenrir,Orus,Achird。声を低くして性格を表すのは避ける。 各場面にtiming=auto、lead（発話前）とtail（発話後）を秒数で指定。動画の長さは実音声と前後の間から決定する。明示指定がない場合の目安として通常の返答ではleadを0.08〜0.25、tailを0.12〜0.28、重要な受けやオチではどちらか片方だけ0.35〜0.7程度。前の余韻と次の出だしを足した時間でリズムを考える。明示の間は尊重。無言のカットはsecondsに実際の演技尺。人物はページ内で一貫した話者名。口を動かす場合はsubjectの一人目に発話者の位置と容貌を明示。目と口を明瞭に見せ、発話前後は閉口。声だけの話者は画面に追加しない。聞き手は喋らない。actionは画面内の具体的な演技を一つに絞る。';
- const r=await api.send(urls.openai,{model:models.openai,store:false,input:[{role:'user',content:[{type:'input_text',text:text+direction+'\n'+staging+'\n動作音が必要なshotだけeventsを提案。各要素は{kind,percent,gain,pan}。kindは'+Object.keys(sounds).join(',')+' から選択。percentはカット内の位置0〜99、gainは音量0〜200、panは左右-100〜100の整数。最大24件。不要なら空配列。環境音ambienceは雨ならrain、それ以外は空文字。'},{type:'input_image',image_url:p.image}]}]});
- const out=r.output?.flatMap(x=>x.content||[]).find(x=>x.type==='output_text')?.text||'';
+ const r=await scenarioRequest(api,p,{input:[{role:'user',content:[{type:'input_text',text:text+direction+'\n'+staging+'\n各shotのscreenTextは映像に別途重ねる短い文字のみ。通常は空文字。必要な場合は文字列で各行32文字以内、最大2行。配列禁止。端末画面の文面や背景に描く文字はactionに記載し、台詞は省略せずlineに入れる。動作音が必要なshotだけeventsを提案。各要素は{kind,percent,gain,pan}。kindは'+Object.keys(sounds).join(',')+' から選択。percentはカット内の位置0〜99、gainは音量0〜200、panは左右-100〜100の整数。最大24件。不要なら空配列。環境音ambienceは雨ならrain、それ以外は空文字。'},{type:'input_image',image_url:p.image}]}]});
+ const out=r.text;
  let plan;try{plan=JSON.parse(out.replace(/^\x60{3}(json)?\s*|\s*\x60{3}\s*$/gi,''))}catch{throw Error('絵コンテを読み取れません。原稿と指示を確認してください。')}
  if(p.automatic===true)plan=completeAutomatic(plan);
  // Credit visibility comes from the editor or explicit MCP choice.
@@ -185,7 +211,7 @@ export async function direct(api,p){
   Object.assign(s,cast.get(role));s.timing='auto';s.lead??=i===0?.4:.16;s.tail??=i===plan.shots.length-1?.55:.2;if(!s.art||s.art==='raw')s.art='gpt'
  }
  plan.shots=plan.shots.map(planSounds);
- return {...readingOrder(validate(plan),p),model:r.model,id:r.id};
+ return {...readingOrder(validate(plan),p),model:r.model,id:r.id,scenarioModel:r.requested,reportedModel:r.reported};
 }
 function speechPayload(s){
  const group=castVoice(s);

@@ -1,4 +1,4 @@
-import {models} from './providers.mjs';
+import {scenarioRequest} from './providers.mjs';
 import {stagingRule,adoptMvIdeas,ideaFields,mvIdeaContext,planMvDirection,shotNoteFields} from './mv-direction.mjs';
 
 function imageParts(images=[],required=false){
@@ -19,13 +19,11 @@ function imageParts(images=[],required=false){
   });
 }
 
-async function askForDirection(api,instructions,input,images){
-  if(api.allowWrite===false||!api.hasKey('openai'))throw Error('企画の提案にはOpenAIの接続が必要です');
-  const result=await api.send('https://api.openai.com/v1/responses',{
-    model:models.openai,store:false,text:{format:{type:'json_object'}},
+async function askForDirection(api,instructions,input,images,request){
+  const {text:content}=await scenarioRequest(api,request,{
+    text:{format:{type:'json_object'}},
     input:[{role:'developer',content:instructions},{role:'user',content:[{type:'input_text',text:JSON.stringify(input)},...images]}],
   });
-  const content=result.output?.flatMap(item=>item.content??[]).find(item=>item.type==='output_text')?.text;
   try{return JSON.parse(content);}
   catch{throw Error('企画の応答を読み取れません');}
 }
@@ -53,7 +51,7 @@ export async function suggestMvIdeas(api,request){
     '出力形は {"ideas":[{"title":"","premise":"","opening":"","turn":"","ending":"","sound":"","technique":""}],"selectedIndex":0,"selectionReason":"","shots":[{"label":"","frames":72,"settings":{"subject":"","action":"","setting":"","light":"","framing":"wide","motion":"hold","angle":"eye","direction":"center","fov":40,"endFov":40,"orbitDegrees":60,"vocal":false},"notes":{"visualBeat":"","soundCue":"","transition":""}}]}。',
     '設定値はframing=wide/medium/close、motion=hold/dolly/pullback/orbit/truck/crane/craneDown/zoom、angle=eye/low/high、direction=center/left/right。文面は180字以内。開始・終了画角は10〜75度。',
     '各文字欄の上限 '+JSON.stringify(ideaFields),
-  ].join('\n'),{...context,totalFrames:guide.frames},parts);
+  ].join('\n'),{...context,totalFrames:guide.frames},parts,request);
   const result=adoptMvIdeas(context,answer??{});
   if(!result.plan)throw Error('選んだ企画の台本を確認できません');
   return result;
@@ -73,7 +71,7 @@ export async function expandMvIdea(api,request){
     '出力形は {"shots":[{"frames":72,"label":"","settings":{"subject":"","action":"","setting":"","light":"","framing":"wide","motion":"hold","angle":"eye","direction":"center","fov":40,"endFov":40,"orbitDegrees":60,"vocal":false},"notes":{"visualBeat":"","soundCue":"","transition":""}}]}。',
     'notesの文字数上限 '+JSON.stringify(shotNoteFields),
   ].join('\n'),{...context,idea:guide.idea,totalFrames:guide.frames,
-    timingGuide:guide.shots.map(({startFrame,frames})=>({startFrame,frames}))},imageParts(request.referenceImages));
+    timingGuide:guide.shots.map(({startFrame,frames})=>({startFrame,frames}))},imageParts(request.referenceImages),request);
   if(!Array.isArray(answer?.shots))throw Error('カットごとの撮影案を読み取れません');
   return planMvDirection({...options,shots:answer.shots});
 }

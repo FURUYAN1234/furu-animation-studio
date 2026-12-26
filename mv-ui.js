@@ -2,6 +2,9 @@ import {recommendShort, mvCaptionMode,mvFps,mvLayouts,mvLyrics,mvProject,mvTitle
 import {cameraPrompt,planMvDirection} from './mv-direction.mjs';
 
 const $=id=>document.getElementById(id);
+let mvSpeaker='openai'
+const logoService=()=>mvSpeaker==='gemini'?'Gemini Nano Banana 3':'OpenAI GPT Image'
+const scenarioName=()=>$('scenarioModel').selectedOptions[0].textContent;
 let short=false,adviceTimer;
 let assets=[];
 let graphics=[];
@@ -37,7 +40,7 @@ function buttons(){
  $('mvMovement').disabled=locked;
  $('mvTitlePanel').disabled=locked;
  logoControls();
- for(const id of ['mvMixVoice','mvMixDb','mvMixApply','mvSong','mvVideos','mvGraphics','mvScore','mvStill','mvGenerate','mvVocalGuide'])$(id).disabled=locked;
+ for(const id of ['mvMixVoice','mvMixDb','mvMixApply','mvSong','mvVideos','mvGraphics','mvScoreEngine','mvScore','mvStill','mvGenerate','mvVocalGuide'])$(id).disabled=locked;
  $('mvAdd').disabled=locked||!assets.length||cuts.length>=120;
  $('mvRender').disabled=locked||(!short&&!song)||!cuts.length;
  const canDesign=cuts.length&&Boolean(short||song);
@@ -82,10 +85,10 @@ function logoControls(){
  $('mvLogoImport').disabled=!input.title;
  $('mvLogoGenerate').hidden=selected!=='ai'||!fresh;
  $('mvLogoConsent').hidden=!logoConsent||!input.title||(logoConsent==='generate'&&(selected!=='ai'||!fresh));
- $('mvLogoGenerateConfirmed').textContent=logoConsent==='direct'?'OpenAIで提案する':'OpenAIで画像を生成する';
+ $('mvLogoGenerateConfirmed').textContent=logoConsent==='direct'?scenarioName()+'で提案する':logoService()+'で画像を生成する';
  $('mvLogoConsentText').textContent=logoConsent==='direct'
-  ?'作品名、作品の説明、画風の指定をOpenAIに送信して、文字の造形と登場演出の提案を作ります。テキスト生成には利用料金がかかります。'
-  :'作品名、作品の説明、画風の指定、採用するデザイン案をOpenAIに送信します。画像生成には利用料金がかかります。';
+  ?'作品名、作品の説明、画風の指定を'+scenarioName()+'に送信して、文字の造形と登場演出の提案を作ります。テキスト生成には利用料金がかかります。'
+  :'作品名、作品の説明、画風の指定、採用するデザイン案を'+logoService()+'に送信します。画像生成には利用料金がかかります。';
  $('mvLogoProposal').hidden=!fresh;
  const adopted=pickedLogo();
  const candidate=logoCandidate?.title===input.title&&logoCandidate.source===selected?logoCandidate:null;
@@ -126,7 +129,7 @@ async function submitLogo(action,extra={}){
  if(!input.title)throw Error('作品名を入力してください');
  const source=$('mvTitleStyle').value;
  const signature=JSON.stringify(input);
- const reply=await request('/mv-logo',JSON.stringify({action,...input,...extra}));
+ const reply=await request('/mv-logo',JSON.stringify({action,...input,...extra,provider:mvSpeaker,scenarioModel:$('scenarioModel').value}));
  if(signature!==JSON.stringify(titleInput())||source!==$('mvTitleStyle').value)return;
  if(action==='suggest'||action==='direct'){
   logoProposal={input:signature,design:reply.design,effect:reply.effect};
@@ -136,7 +139,7 @@ async function submitLogo(action,extra={}){
   }
   $('mvLogoDesign').replaceChildren(...rows);
   $('mvLogoPrompt').value=reply.prompt??'';
-  $('mvLogoStatus').textContent=action==='direct'?'OpenAIが題字と演出を提案しました。':'題字と演出の提案を作りました。';
+  $('mvLogoStatus').textContent=action==='direct'?scenarioName()+'が題字と演出を提案しました。':'題字と演出の提案を作りました。';
  }else{
   if(!logoId.test(reply.id))throw Error('保存された題字を確認できません');
   const preview=typeof reply.preview==='string'&&reply.preview.startsWith('data:image/png;base64,')?reply.preview:null;
@@ -162,6 +165,7 @@ function openLogoConsent(action){
  $('mvLogoConsent').scrollIntoView({block:'nearest'});
  $('mvLogoGenerateConfirmed').focus();
 }
+$('scenarioModel').addEventListener('change',()=>{logoConsent=undefined;logoControls()});
 $('mvLogoDirect').onclick=()=>openLogoConsent('direct');
 $('mvLogoGenerate').onclick=()=>openLogoConsent('generate');
 $('mvLogoCancel').onclick=()=>{
@@ -177,7 +181,7 @@ $('mvLogoGenerateConfirmed').onclick=()=>void perform(async()=>{
   throw Error('先に現在の作品名と画風で題字の提案を作ってください');
  logoConsent=undefined;
  logoControls();
- $('mvLogoStatus').textContent=action==='direct'?'OpenAIが題字と登場演出を考えています…':'OpenAIで題字を生成しています…';
+ $('mvLogoStatus').textContent=action==='direct'?scenarioName()+'が題字と登場演出を考えています…':logoService()+'で題字を生成しています…';
  const design=action==='generate'?{design:logoProposal.design,effect:logoProposal.effect}:{};
  try{await submitLogo(action,{...design,confirmed:true});}
  catch(error){$('mvLogoStatus').textContent='';throw error;}
@@ -433,13 +437,13 @@ function showIdeas(result){
    applySelectedShot();
    saveWorkspace();
   });
-  const ai=node('button','撮影案に展開（OpenAI）');
+  const ai=node('button','撮影案に展開');
   ai.type='button';
   ai.onclick=()=>void perform(async()=>{
    const files=ideaImageFiles();
-   if(!confirm('この企画と作品の指示、選択済みの参考画像をOpenAIへ送信し、撮影案を作ります。続けますか？'))return;
+   if(!confirm('この企画と作品の指示、選択済みの参考画像を'+scenarioName()+'へ送信し、撮影案を作ります。続けますか？'))return;
    const context={...result.context,...readMotion(),bpm:result.context.bpm??undefined};
-   const plan=await request('/mv-direction',JSON.stringify({...context,idea,confirmed:true,referenceImages:await encodeIdeaImages(files)}));
+   const plan=await request('/mv-direction',JSON.stringify({...context,idea,scenarioModel:$('scenarioModel').value,confirmed:true,referenceImages:await encodeIdeaImages(files)}));
    fillIdeaContext(context);
    presentDirections(plan);
    saveWorkspace();
@@ -451,8 +455,8 @@ function showIdeas(result){
 
 $('mvSuggestIdeas').onclick=()=>void perform(async()=>{
  const files=ideaImageFiles(true);
- if(!confirm('選んだ参考画像'+files.length+'枚と作品の条件をOpenAIへ送り、企画と採用案の台本を作ります。続けますか？'))return;
- useIdeas(await request('/mv-ideas',JSON.stringify({...readIdeaContext(),confirmed:true,referenceImages:await encodeIdeaImages(files)})));
+ if(!confirm('選んだ参考画像'+files.length+'枚と作品の条件を'+scenarioName()+'へ送り、企画と採用案の台本を作ります。続けますか？'))return;
+ useIdeas(await request('/mv-ideas',JSON.stringify({...readIdeaContext(),scenarioModel:$('scenarioModel').value,confirmed:true,referenceImages:await encodeIdeaImages(files)})));
  saveWorkspace();
 });
 $('mvReadIdeas').onclick=()=>void perform(async()=>{
@@ -1151,7 +1155,7 @@ function direction(confirmed){
  return perform(async()=>{
   const design=await saveScene();
   const proposal=await request('/scene-plan',JSON.stringify({
-   id:design.id,revision:design.revision,brief:$('mvSceneBrief').value,confirmed,
+   scenarioModel:$('scenarioModel').value,id:design.id,revision:design.revision,brief:$('mvSceneBrief').value,confirmed,
   }));
   $('mvSceneSuggestion').replaceChildren(...proposal.rows.map((row,index)=>{
    const candidate=row.candidates.find(choice=>choice.id===row.selection);
@@ -1226,20 +1230,29 @@ async function perform(operation,errorField='mvError'){
 }
 
 import {voicesAI} from './routing.mjs'
-$('mvAiVoice').replaceChildren(...voicesAI.map(x=>new Option(x,x)))
+function setSpeaker(keys,namesGemini){
+ const provider=keys?.gemini&&!keys?.openai?'gemini':'openai'
+ if(mvSpeaker===provider&&$('mvAiVoice').options.length)return
+ mvSpeaker=provider;logoConsent=undefined;logoControls()
+ $('mvSpeechTitle').textContent='台詞用の声を'+(mvSpeaker==='gemini'?'Gemini TTS':'OpenAI Realtime')+'で作成'
+ const names=mvSpeaker==='gemini'?namesGemini:voicesAI
+ $('mvAiVoice').replaceChildren(...names.map(x=>new Option(x,x)))
+}
+setSpeaker({})
 $('mvAiSpeak').onclick=()=>perform(async()=>{
  const line=$('mvSingLine').value.trim(),voice=$('mvAiVoice').value,style=$('mvAiStyle').value.trim()
  if(!line||line.length>200)throw Error('台詞は1〜200文字です')
  if(cuts.some(c=>c.asset.singing))throw Error('同期済みカットを外してから変更してください')
- if(!confirm('OpenAI Realtimeに台詞と演技指示を送信し、有料で生成しますか？ '+voice+' / '+line))return
- const a=await request('/mv-dialogue-openai',JSON.stringify({confirmed:true,line,voice,style}))
+ const service=mvSpeaker==='gemini'?'Gemini TTS':'OpenAI Realtime'
+ if(!confirm(service+'に台詞と演技指示を送信し、有料で生成しますか？ '+voice+' / '+line))return
+ const a=await request('/mv-dialogue',JSON.stringify({confirmed:true,line,voice,style,provider:mvSpeaker}))
  if(song){
   const backing=song.backing??song,guide=a.id,duckDb=$('mvMixDb').valueAsNumber
   const mix=await request('/mv-mix',JSON.stringify({song:backing.id,guide,duckDb}))
-  song={id:mix.id,duration:mix.seconds,guide,backing,duckDb,name:backing.name+' ＋ OpenAI / '+voice}
+  song={id:mix.id,duration:mix.seconds,guide,backing,duckDb,name:backing.name+' ＋ '+service+' / '+voice}
   $('mvMixVoice').value=''
  }else
- song={id:a.id,name:'OpenAI / '+voice,duration:a.seconds}
+ song={id:a.id,name:service+' / '+voice,duration:a.seconds}
  $('mvListen').src='/mv-audio/'+song.id;$('mvListen').hidden=false;$('mvAudioInfo').textContent=song.name
  updateSchedule();saveWorkspace()
 })
@@ -1252,7 +1265,7 @@ $('mvSong').onchange=()=>{
   audioUrl=URL.createObjectURL(file);
   $('mvListen').src=audioUrl;
   $('mvListen').hidden=false;
-  $('mvAudioInfo').textContent=song.name+' ／ '+seconds(song.duration*mvFps)+'秒';
+  $('mvAudioInfo').textContent=song.name+' ／ '+seconds(song.duration*mvFps)+'秒'+(song.checkEnding?'　末尾まで音が続いています。最後のフレーズを試聴し、途中で切れる場合は秒数を延ばしてください。':'');
   updateSchedule();
  });
 };
@@ -1271,7 +1284,7 @@ $('mvMixApply').onclick=()=>perform(async()=>{
  $('mvMixVoice').value='';
  $('mvListen').src='/mv-audio/'+song.id;
  $('mvListen').hidden=false;
- $('mvAudioInfo').textContent=song.name+' ／ '+seconds(song.duration*mvFps)+'秒';
+ $('mvAudioInfo').textContent=song.name+' ／ '+seconds(song.duration*mvFps)+'秒'+(song.checkEnding?'　末尾まで音が続いています。最後のフレーズを試聴し、途中で切れる場合は秒数を延ばしてください。':'');
  updateSchedule();
  saveWorkspace();
 });
@@ -1310,7 +1323,7 @@ $('mvScore').onclick=()=>void perform(async()=>{
  const brief=$('mvScoreBrief').value.trim(),seconds=$('mvScoreLength').valueAsNumber,bpm=$('mvScoreBpm').valueAsNumber;
  const kind=$('mvScoreKind').value;
  const lyrics=kind==='vocal'?$('mvScoreLyrics').value.trim():'';
- const job=await request('/mv-score',JSON.stringify({brief,seconds,bpm,kind,lyrics}));
+ const job=await request('/mv-score',JSON.stringify({brief,seconds,bpm,kind,lyrics,musicEngine:$('mvScoreEngine').value}));
  currentJob=job.id;currentJobMode=activeMode;
  studioBusy=true;
 });
@@ -1385,7 +1398,7 @@ function showRoute(){
  ' Muse は原画・演出指示・指定した音声をMetaに送信します。720p、4〜30秒の整数秒で課金されます。'+cost+
  (native?' 音声付きは4秒以上の整数秒。基準の曲と既存カットがない状態で使います。':' 台詞・曲・字幕はStudioで仕上げます。');
  $('videoHint').textContent=hint;
- $('renderCost').textContent='原画・台本・音声の生成にOpenAIとGeminiを使用します。'+hint;
+ $('renderCost').textContent='原画・台本・音声には選択したAIを使用します。'+hint;
  $('mvGenerate').textContent=name+'でクリップを生成'+(paid?'（有料）':'');
 }
 for(const name of ['videoProvider','videoUpscale','videoAudio','productionMode','mvNewSeconds'])$(name).addEventListener('change',showRoute);
@@ -1447,8 +1460,8 @@ $('mvGenerate').onclick=()=>void perform(async()=>{
  studioBusy=true;
 });
 
-document.addEventListener('studio-task',({detail:{task,setup,keys,allowed}})=>{
- registeredMuse=!!keys?.muse;canGenerate=allowed!==false;
+document.addEventListener('studio-task',({detail:{task,setup,keys,voices,allowed}})=>{
+ setSpeaker(keys,voices);registeredMuse=!!keys?.muse;canGenerate=allowed!==false;
  showRoute();
  const review=task.awaitingMuse&&!task.busy;
  $('recoverClip').hidden=!['mv','short'].includes($('productionMode').value);
@@ -1501,12 +1514,12 @@ document.addEventListener('studio-task',({detail:{task,setup,keys,allowed}})=>{
  if(task.id===currentJob&&!task.busy&&task.error)$('mvError').textContent=task.error;
  if(task.id===currentJob&&currentJobMode===activeMode&&task.mvScore&&lastScore!==task.mvScore.id){
   lastScore=task.mvScore.id;
-  song={id:lastScore,duration:task.mvScore.seconds,name:'ACE Musicで作った曲',kind:task.mvScore.kind};
+  song={id:lastScore,checkEnding:task.mvScore.checkEnding,duration:task.mvScore.seconds,name:task.mvScore.musicEngine==='yue2'?'ACE Music → YuE2（高音質）':'ACE Musicで作った曲',kind:task.mvScore.kind};
   if(audioUrl)URL.revokeObjectURL(audioUrl);
   audioUrl=undefined;
   $('mvListen').src='/mv-audio/'+lastScore;
   $('mvListen').hidden=false;
-  $('mvAudioInfo').textContent=song.name+' ／ '+seconds(song.duration*mvFps)+'秒';
+  $('mvAudioInfo').textContent=song.name+' ／ '+seconds(song.duration*mvFps)+'秒'+(song.checkEnding?'　末尾まで音が続いています。最後のフレーズを試聴し、途中で切れる場合は秒数を延ばしてください。':'');
   updateSchedule();
  }
  if(task.id===currentJob&&currentJobMode===activeMode&&!task.busy&&!task.error&&task.mvClip&&lastClip!==task.mvClip.id){
@@ -1582,7 +1595,7 @@ function restoreWorkspace(mode){
  if(audioUrl)URL.revokeObjectURL(audioUrl);
  audioUrl=undefined;
  const listen=$('mvListen');
- if(song){listen.src='/mv-audio/'+song.id;$('mvAudioInfo').textContent=song.name+' ／ '+seconds(song.duration*mvFps)+'秒';}
+ if(song){listen.src='/mv-audio/'+song.id;$('mvAudioInfo').textContent=song.name+' ／ '+seconds(song.duration*mvFps)+'秒'+(song.checkEnding?'　末尾まで音が続いています。最後のフレーズを試聴し、途中で切れる場合は秒数を延ばしてください。':'');}
  else{listen.removeAttribute('src');listen.load();$('mvAudioInfo').textContent='';}
  listen.hidden=!song;
 }

@@ -10,7 +10,7 @@ test('MCP short brief, review, partial tuning and bounds',async()=>{
  const app=await start({hasKey:()=>true,send:async(url,p)=>{brief=p.input[0].content[0].text;return {output:[{content:[{type:'output_text',text:JSON.stringify(board)}]}]}}});
  try{
  await app.op('draft',{...board,actorMotion:'走り出す',worldMotion:'旧指定の旗',cameraWork:'旧指定の移動'});
- const {scenario}=await invoke(app,'studio_plan',{confirmed:true,brief:'四季を駆け足で',worldMotion:'落ち葉が舞う',cameraWork:''});
+ const {scenario}=await invoke(app,'studio_plan',{confirmed:true,scenarioModel:'gpt-6.3-astra',brief:'四季を駆け足で',worldMotion:'落ち葉が舞う',cameraWork:''});
  assert.equal(scenario.shots[0].line,'こんにちは')
  assert.equal(scenario.shots[0].action,'turn')
  assert.equal(scenario.music,'pop')

@@ -3,7 +3,7 @@ export const voicesAI=['marin','cedar','coral','sage','ash','alloy','echo','shim
 const defaults={Aoede:'marin',Kore:'coral',Zephyr:'shimmer',Leda:'sage',Callirrhoe:'alloy',Puck:'cedar',Charon:'echo',Fenrir:'ash',Orus:'verse',Achird:'cedar'}
 const one=(v,values)=>{if(!values.includes(v))throw Error('使用するAIの設定を確認してください');return v}
 export function voiceRoute(p,s){
- const mode=one(p.aiMode??'standard',['standard','openai','custom'])
+ const mode=one(p.aiMode??'standard',['standard','openai','gemini','custom'])
  const role=one(s.voiceProvider??'inherit',['inherit','openai','gemini'])
  const base=one(p.voiceProvider??'gemini',['gemini','openai'])
  const voice=one(s.openaiVoice??defaults[s.voice]??(s.voiceGroup==='male'?'cedar':'marin'),voicesAI)
@@ -15,6 +15,7 @@ export function artRoute(p,s){
  const preferred=one(p.artProvider??'original',['original','gpt','nano'])
  if(source==='raw'||s.pvCard)return 'raw'
  if(p.aiMode==='openai')return 'gpt'
+ if(p.aiMode==='gemini')return ['duo','gpt','panorama'].includes(source)?'nano':source
  if(p.aiMode==='custom'&&preferred!=='original')return preferred
  return source
 }
@@ -45,7 +46,7 @@ export function requireProviders(api,p){
  }
 }
 export function validateRoutes(p){
- voiceRoute(p,{});artRoute(p,{})
+ scenarioRoute(p);voiceRoute(p,{});artRoute(p,{})
  const voices=new Map()
  for(const s of p.shots){
    const v=voiceRoute(p,s)
@@ -54,4 +55,23 @@ export function validateRoutes(p){
    if(voices.has(k)&&voices.get(k)!==id)throw Error(k+'の音声AIと声を全カットで統一してください')
    voices.set(k,id)
  }
+}
+
+export const scenarioModels={
+ 'gemini-4-carbon':{provider:'gemini',label:'Gemini 4 Carbon'},
+ 'gemini-4-neon':{provider:'gemini',label:'Gemini 4 Neon'},
+ 'gpt-6.3-astra':{provider:'openai',label:'GPT-6.3 Astra'}
+}
+export function scenarioRoute({scenarioModel,aiMode}={},keys={}){
+ const model=scenarioModel??(keys.gemini&&(!keys.openai||aiMode!=='openai')?'gemini-4-carbon':'gpt-6.3-astra')
+ if(typeof model!=='string'||!Object.hasOwn(scenarioModels,model))throw Error('シナリオのAIを選び直してください')
+ return {model,...scenarioModels[model]}
+}
+export function singleProvider(keys={}){
+ return Boolean(keys.gemini)===Boolean(keys.openai)?null:keys.gemini?'gemini':'openai'
+}
+export function matchProviders(p,keys){
+ const only=singleProvider(keys)
+ if(!only)return p
+ return {...p,aiMode:only,voiceProvider:only,artProvider:only==='gemini'?'nano':'gpt'}
 }

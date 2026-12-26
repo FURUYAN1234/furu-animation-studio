@@ -14,7 +14,7 @@ def build(tag):
     if tag!='v'+version:raise ValueError('Tag does not match package version')
     if ('FURU ANIMATION STUDIO　/　'+version+' <span>').encode() not in files['studio.html']:
         raise ValueError('The editor footer does not match the package version')
-    for required in ['downloads.mjs','NodeSetup.cmd','flash.py','NOTICE','LICENSE-ACE-Music.txt','Update.cmd','appearance.py','review.mjs','frame_audit.py','studio-nodes.zip','hardware.py','bootstrap.py','studio_runtime.py','finish.py','sound.py','effects.py','manual.pdf','mv-plan.mjs','mv-ui.js','mv_worker.py','mv_visual.py','skill_archive.py','skill/furu-animation-studio/SKILL.md','skill/furu-animation-studio/agents/openai.yaml']:
+    for required in ['downloads.mjs','NodeSetup.cmd','flash.py','yue.py','NOTICE','LICENSE-ACE-Music.txt','Update.cmd','appearance.py','review.mjs','frame_audit.py','studio-nodes.zip','hardware.py','bootstrap.py','studio_runtime.py','finish.py','sound.py','effects.py','manual.pdf','mv-plan.mjs','mv-ui.js','mv_worker.py','mv_visual.py','skill_archive.py','skill/furu-animation-studio/SKILL.md','skill/furu-animation-studio/agents/openai.yaml']:
         if not files.get(required):raise ValueError('Missing '+required)
     for required in ('start.bat','WindowsBootstrap.cmd','WindowsSetup.ps1','windows-runtime.mjs','studio-hardware.json',
                      'skill/creative-video-direction/SKILL.md',

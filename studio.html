@@ -35,9 +35,11 @@
   </label>
 </div>
 <article id="videoSettings">
+ <label>シナリオ・企画のAI<select id="scenarioModel"></select></label>
+ <p id="scenarioHelp" role="status"></p>
  <section id="aiRouting">
  <h2>台本・音声・原画</h2>
- <label>漫画・予告編のAI設定<select id="aiMode"><option value="standard">標準（Gemini音声・カット指定の原画）</option><option value="openai">OpenAI優先（Realtime音声・GPT Image）</option><option value="custom">カスタム（工程・話者ごと）</option></select></label>
+ <label>漫画・予告編のAI設定<select id="aiMode"><option value="standard">標準（Gemini音声・カット指定の原画）</option><option value="gemini">Gemini（Gemini音声・Nano Banana）</option><option value="openai">OpenAI優先（Realtime音声・GPT Image）</option><option value="custom">カスタム（工程・話者ごと）</option></select></label>
  <div id="routeControls" hidden><div class="fields">
  <label>台詞・語りの基本音声<select id="voiceProvider"><option value="gemini">Gemini TTS</option><option value="openai">OpenAI Realtime</option></select></label>
  <label>原画の生成先<select id="artProvider"><option value="original">各カットの指定</option><option value="nano">Nano Banana 3</option><option value="gpt">GPT Image 2.6</option></select></label></div></div>
@@ -182,6 +184,8 @@
     <label>透過ロゴ・文字画像（WebM）<input id="mvGraphics" type="file" accept=".webm,video/webm" multiple></label>
     <audio id="mvListen" controls hidden></audio>
     <details><summary>新しい曲を作る</summary>
+      <label>音質<select id="mvScoreEngine"><option value="flash">標準（ACE Music v1 Flash）</option><option value="yue2">高音質（ACE Music → YuE2）</option></select></label>
+      <p>高音質は48 kHz・24 bitステレオ。初回は「環境・API設定」から専用モデルを導入してください。</p>
       <label>曲の方向性<textarea id="mvScoreBrief" rows="3" maxlength="1000" placeholder="楽器、テンポ、歌詞、始まりとサビの変化"></textarea></label>
       <div id="mvScoreFields" class="fields">
         <label>長さ（秒）<input id="mvScoreLength" type="number" min="10" max="180" value="30"></label>
@@ -215,7 +219,7 @@
           <label>元曲の開始時刻（秒）<input id="mvSingStart" type="number" min="0" step="any"></label>
           <label>同じ時刻にそろえた声のトラック（任意）<input id="mvVocalGuide" type="file" accept="audio/*,.wav,.mp3,.m4a,.flac"></label>
         </div>
-        <details><summary>台詞用の声をOpenAIで作成</summary>
+        <details><summary id="mvSpeechTitle">台詞用の声を作成</summary>
         <label>声<select id="mvAiVoice"></select></label><label>演技指示<input id="mvAiStyle" maxlength="500" value="自然な日本語で話す"></label>
         <p>下の台詞欄に200文字以内で入力します。既存の曲があれば冒頭に重ねます。</p>
         <button id="mvAiSpeak" type="button">台詞を生成・適用（有料）</button></details>
@@ -240,7 +244,7 @@
 </fieldset>
         <label>企画の参考画像（PNG・JPEG・WebP、1〜4枚）<input id="mvIdeaImages" type="file" accept="image/png,image/jpeg,image/webp" multiple></label>
         <label>画像で活かしたい部分（任意）<textarea id="mvDirectionImageNotes" maxlength="800" rows="2"></textarea></label>
-        <button id="mvSuggestIdeas" type="button">画像から企画と台本を作る（OpenAI）</button>
+        <button id="mvSuggestIdeas" type="button">画像から企画と台本を作る</button>
         <button id="mvReadIdeas" type="button">MCPの企画を読み込む</button>
         <div id="mvIdeas" hidden></div>
         <details id="mvStudy">
@@ -315,7 +319,7 @@
       <div id="mvSceneRows"></div>
       <div class="row">
         <button id="mvSceneSuggest" type="button">演出案を見る</button>
-        <button id="mvSceneAi" type="button">OpenAIで演出案を作る</button>
+        <button id="mvSceneAi" type="button">選択したAIで演出案を作る</button>
         <button id="mvSceneRender" type="button" disabled>現在の設計を採用して描画</button>
       </div>
       <ul id="mvSceneSuggestion"></ul>
@@ -351,7 +355,7 @@
         <label>作品の説明・題字への希望（任意）<textarea id="mvLogoBrief" rows="2" maxlength="600" placeholder="例　波の形を文字に取り入れる"></textarea></label>
         <div class="row">
           <button type="button" id="mvLogoSuggest">ローカルで提案する</button>
-          <button type="button" id="mvLogoDirect">OpenAIで提案する</button>
+          <button type="button" id="mvLogoDirect">選択したAIで提案する</button>
           <button type="button" id="mvLogoGenerate" hidden>画像生成の条件を確認</button>
         </div>
         <label id="mvLogoImportField" hidden>題字の透過PNG（8 MiBまで）
@@ -362,7 +366,7 @@
           <label>外部AI用プロンプト<textarea id="mvLogoPrompt" rows="5" readonly></textarea></label>
           <button type="button" id="mvLogoCopy">プロンプトをコピー</button>
         </section>
-        <section id="mvLogoConsent" class="mv-logo-proposal" aria-label="OpenAI利用の確認" hidden>
+        <section id="mvLogoConsent" class="mv-logo-proposal" aria-label="生成AI利用の確認" hidden>
           <p id="mvLogoConsentText"></p>
           <div class="row">
             <button type="button" id="mvLogoGenerateConfirmed" class="primary">OpenAIで生成する</button>
@@ -414,7 +418,7 @@
   <label>カメラの追い方<textarea id="storyCameraWork" rows="2" maxlength="180" placeholder="例　足元から追い、振り向く瞬間に顔の高さまで上がる"></textarea></label>
 </fieldset>
 <button id="auto" class="primary full">①　シナリオ自動作成</button>
-<p>原稿と指示をOpenAIに送信します。生成は従量課金です。</p></article>
+<p id="scenarioNotice">選択したAIに原稿と指示を送信します。生成は従量課金です。</p></article>
 <article><h2>シナリオ確認</h2><p id="reviewHint">解析結果を確認し、カットを選んで手直しできます。動画は生成開始を押すまで作りません。</p>
 <fieldset id="editor"><div id="quickRender" hidden></div><div id="lines"></div><div class="row"><h2>カット編集</h2><button id="add">＋ カット</button></div>
 <div id="strip"></div><p id="cost"></p><div id="edit" hidden>
@@ -474,7 +478,7 @@
 <div id="empty"><b>ここにカットが並びます</b><p>おまかせで構成を決めるか、原稿をドラッグして手動でカットを作ります。</p></div>
 <hr><details><summary>SoundなどのWAVを使う</summary>
 <p>CodexのSoundプラグインで別途生成したPCM WAVを取り込めます。全編の先頭から一度再生し、映像の尺で終了します。同じStudioの端末に保存します。</p>
-<label>BGMを置換（BGMオン時にACEを使わず再生）<input type="file" id="soundtrackFile" accept=".wav,audio/wav"></label><span id="soundtrackName"></span><button type="button" id="soundtrackClear" hidden>外す</button><label>効果音・環境音を置換（効果音オン時）<input type="file" id="effectsTrackFile" accept=".wav,audio/wav"></label><span id="effectsTrackName"></span><button type="button" id="effectsTrackClear" hidden>外す</button></details><p id="trackStatus" role="status"></p><label>音楽エンジン<select id="musicEngine"><option value="flash">ACE Music v1 Flash</option><option value="step">ACE-Step 1.5 Turbo（従来版）</option></select></label>
+<label>BGMを置換（BGMオン時にACEを使わず再生）<input type="file" id="soundtrackFile" accept=".wav,audio/wav"></label><span id="soundtrackName"></span><button type="button" id="soundtrackClear" hidden>外す</button><label>効果音・環境音を置換（効果音オン時）<input type="file" id="effectsTrackFile" accept=".wav,audio/wav"></label><span id="effectsTrackName"></span><button type="button" id="effectsTrackClear" hidden>外す</button></details><p id="trackStatus" role="status"></p><label>音楽エンジン<select id="musicEngine"><option value="flash">ACE Music v1 Flash</option><option value="yue2">高音質（ACE Music → YuE2）</option><option value="step">ACE-Step 1.5 Turbo（従来版）</option></select></label>
 <p>音楽生成　<a href="https://acemusic.ai" target="_blank" rel="noopener noreferrer">ACE Music</a>　<a href="/LICENSE-ACE-Music.txt" target="_blank" rel="noopener">Flash 利用規約</a></p>
 <label>劇伴のイメージ<input id="music" value="instrumental, bright playful anime score, piano and strings, no vocals"></label>
 <label>書き出し画質<select id="quality"><option value="anime1080">フルHD 1080p ・ AnimeSharpV2</option><option value="preview720">軽量 720p ・ 通常拡大</option></select></label>
@@ -516,7 +520,7 @@
 </fieldset></article></section>
 <article id="result" hidden><div class="row"><h2 id="step" aria-live="polite"></h2><a id="saveThumb" hidden download="thumbnail.png">サムネイルを保存 ↓</a><a id="save" hidden download="anime.mp4">MP4を保存 ↓</a></div><progress id="busy"></progress><video controls hidden playsinline></video><p id="where"></p><div id="exportStatus" role="status"></div>
 <div id="kitResult" hidden><p id="kitStatus" role="status"></p><button type="button" id="kitSave">動画と資料を別フォルダーに保存</button></div><a href="https://acemusic.ai" target="_blank" rel="noopener noreferrer">ACE Music</a><section id="checkReport" aria-live="polite"></section></article>
-<footer>FURU ANIMATION STUDIO　/　1.8.0 <span>Three.js · MULTI PAGE　 ·　 1080p / 720p　 ·　 24 fps</span></footer>
+<footer>FURU ANIMATION STUDIO　/　1.9.0 <span>Three.js · MULTI PAGE　 ·　 1080p / 720p　 ·　 24 fps</span></footer>
 </main>
 <dialog><div class="row"><h2>環境・API設定</h2><button id="close">閉じる</button></div>
 <p id="mode"></p><div id="form"><label>OpenAI API キー<input type="password" id="oa" autocomplete="off"></label><label>Gemini API キー<input type="password" id="gm" autocomplete="off"></label>

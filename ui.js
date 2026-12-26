@@ -72,8 +72,8 @@ export function dialogueMismatch(source,shots){
  }
  return '';
 }
-export function currentOperation(task,setup,planningStarted=0,submitting=false){
- if(planningStarted)return {message:'台本解析（Astra） • 原稿を読んでいます',start:planningStarted};
+export function currentOperation(task,setup,planningStarted=0,submitting=false,label='Astra'){
+ if(planningStarted)return {message:'台本解析（'+label+'） • 原稿を読んでいます',start:planningStarted};
  if(task.busy){
   const stage=task.stage||'動画の準備中';
   const cut=stage.match(/(\d+)\s*\/\s*(\d+)/u);
@@ -380,7 +380,7 @@ export function normalizeChecks(x={}){
  return Object.fromEntries(Object.keys(checkLabels).map(k=>[k,x[k]!==false]))
 }
 
-import {voiceRoute,artRoute,voicesAI,needs,advice} from './routing.mjs';
+import {scenarioModels,scenarioRoute,singleProvider,matchProviders,voiceRoute,artRoute,voicesAI,needs,advice} from './routing.mjs';
 if(typeof document!=='undefined')await startEditor();
 async function startEditor(){
 const $=id=>document.getElementById(id),q=s=>document.querySelector(s);
@@ -455,15 +455,35 @@ function readStoryMotion(){return Object.fromEntries(Object.entries(storyMotion)
 function restoreStoryMotion(p){
  for(const [key,id] of Object.entries(storyMotion))$(id).value=typeof p[key]==='string'?p[key].slice(0,180):'';
 }
-const routeIds=['aiMode','voiceProvider','artProvider','videoProvider','videoUpscale']
+const scenario=$('scenarioModel')
+for(const [id,info] of Object.entries(scenarioModels))scenario.add(new Option(info.label,id))
+let keyPair='',planningLabel=''
+function syncProviders(keys){
+ const pair=[!!keys.openai,!!keys.gemini].join('/')
+ if(pair===keyPair)return
+ const initial=!keyPair||keyPair==='false/false';keyPair=pair
+ const only=singleProvider(keys)
+ if(initial||only&&!keys[scenarioRoute({scenarioModel:scenario.value}).provider])scenario.value=scenarioRoute({},keys).model
+ for(const o of scenario.options)o.disabled=!!only&&scenarioModels[o.value].provider!==only
+ if(only)$('aiMode').value=only
+ for(const o of $('aiMode').options)o.disabled=!!only&&o.value!==only
+ refreshRoutes()
+ if(cuts[idx]){options(cuts[idx]);artInfo()}
+}
+const routeIds=['scenarioModel','aiMode','voiceProvider','artProvider','videoProvider','videoUpscale']
 const tracks={}
-function routes(){return {...Object.fromEntries(routeIds.map(id=>[id,$(id).value])),...tracks}}
+function routes(){return matchProviders({...Object.fromEntries(routeIds.map(id=>[id,$(id).value])),...tracks},state?.keys)}
 function refreshRoutes(){
- const custom=$('aiMode').value==='custom'
+ const route=scenarioRoute(routes(),state?.keys),only=singleProvider(state?.keys)
+ const custom=routes().aiMode==='custom'
+ $('scenarioHelp').textContent=(only?'登録済みの'+(only==='openai'?'OpenAI':'Gemini')+'で台本・音声・原画を作成。':'')+({ 'gemini-4-carbon':'複数ページの構成や人物のつながりを重視。','gemini-4-neon':'初稿や短い企画を素早く試す。','gpt-6.3-astra':'OpenAIで原稿を読み、カットを構成。'})[route.model]
+ $('scenarioNotice').textContent='原稿と指示を'+route.label+'に送信します。生成は従量課金です。'
+ $('mvSuggestIdeas').textContent='画像から企画と台本を作る（'+route.label+'）'
+ $('mvSceneAi').textContent=route.label+'で演出案を作る'
  $('routeControls').hidden=!custom
  $('roleLabel').hidden=!custom
  $('aiRouting').hidden=['mv','short'].includes($('productionMode').value)
- $('routeSummary').textContent='自動台本はOpenAI。基本音声は'+(voiceRoute(routes(),{}).provider==='openai'?'OpenAI Realtime':'Gemini TTS')+'。動画・音楽は個別指定です。'
+ $('routeSummary').textContent='自動台本は'+route.label+'。基本音声は'+(voiceRoute(routes(),{}).provider==='openai'?'OpenAI Realtime':'Gemini TTS')+'。動画・音楽は個別指定です。'
  const labels=[]
  for(const k of ['soundtrack','effectsTrack']){
   $(k+'Name').textContent=tracks[k]?tracks[k].slice(0,8):'未設定'
@@ -486,7 +506,7 @@ for(const k of ['soundtrack','effectsTrack']){
  }
 }
 $('openaiVoice').replaceChildren(...voicesAI.map(x=>new Option(x,x)))
-for(const id of routeIds)$(id).addEventListener('change',()=>{refreshRoutes();if(cuts[idx]){options(cuts[idx]);artInfo();$('still').hidden=true}changed()})
+for(const id of routeIds)$(id).addEventListener('change',()=>{if(id==='aiMode'&&['openai','gemini'].includes($('aiMode').value))scenario.value=$('aiMode').value==='openai'?'gpt-6.3-astra':'gemini-4-carbon';refreshRoutes();if(cuts[idx]){options(cuts[idx]);artInfo();$('still').hidden=true}changed()})
 $('productionMode').addEventListener('change',refreshRoutes)
 $('roleProvider').onchange=()=>syncVoice(cuts[idx],{voiceProvider:$('roleProvider').value})
 $('openaiVoice').onchange=()=>syncVoice(cuts[idx],{openaiVoice:$('openaiVoice').value})
@@ -1018,7 +1038,10 @@ function thumbCuts(value){
  e.value=String(Math.max(1,Math.min(Number(value)||1,n)))
 }
 function restoreCredits(p){
- for(const id of routeIds)$(id).value=p[id]??({videoProvider:'h3',videoUpscale:'anime',aiMode:'standard',voiceProvider:'gemini',artProvider:'original'})[id]
+ const settings={...matchProviders(p,state?.keys)}
+ const selected=scenarioModels[p.scenarioModel]
+ settings.scenarioModel=selected&&(!singleProvider(state?.keys)||state.keys[selected.provider])?p.scenarioModel:scenarioRoute({aiMode:settings.aiMode},state?.keys).model
+ for(const id of routeIds)$(id).value=settings[id]??({videoProvider:'h3',videoUpscale:'anime',aiMode:'standard',voiceProvider:'gemini',artProvider:'original'})[id]
  for(const k of ['soundtrack','effectsTrack']){delete tracks[k];if(p[k])tracks[k]=p[k]}
  refreshRoutes()
  $('musicEngine').value=p.musicEngine||'step'
@@ -1094,7 +1117,8 @@ async function request(single,auto=false){
  if(sceneRunId&&background)return say('描画IDかカットへの背景指定の一方を選んでください');
  if(!img.naturalWidth||loading||planning)return say('原稿の読み込みを確認してください');
  if(state.generationAllowed===false)return say('現在の接続では生成が許可されていません。');
- if(auto&&!state.keys.openai)return say(advice('plan','未接続'));
+ const route=scenarioRoute(routes(),state.keys);
+ if(auto&&!state.keys[route.provider])return say(route.label+' 未接続。'+advice('plan','未接続'));
  if(!auto&&$('finishFields').querySelector(':invalid')){$('fine').open=true;q('#finishFields :invalid').reportValidity();return}
  if(!auto&&$('editor').disabled)return say('シナリオを確認してください');
  if(!auto&&$('showTitle').checked&&$('three').checked&&!$('title').value.trim())return say('立体タイトルを入力してください');
@@ -1111,10 +1135,10 @@ async function request(single,auto=false){
  if(!auto&&p.shots.length&&!confirm([costNote(background?{...p,sceneCuts:p.shots.map((s,i)=>i+1===background.shot)}:p),single?'選択カットを生成':'シナリオを確認して生成開始',p.showTitle?p.title:'題名なし',p.showAuthor?p.author:'作者表示なし',p.showWatermark?p.watermark:'透かしなし',...(sceneRunId?['使う3D描画 '+sceneRunId]:[]),...(background?['カット '+background.shot+' の映像を背景に差し替え']:[]),...p.shots.map((s,i)=>(i+1)+'　'+s.actor+'　'+(s.line||s.screenText||'無言')),'使用するAPIに原稿・指示・台詞を送信します。生成を開始しますか？'].join('\n')))return;
  if(!auto&&!p.shots.length)return say('先にカットを作成してください');
  if(auto){
-  if(!confirm('台本作成のため原稿と指示をOpenAIに送信します。API利用料がかかります。続けますか？'))return;
+  if(!confirm('台本作成のため原稿と指示を'+route.label+'に送信します。API利用料がかかります。続けますか？'))return;
   if(cuts.length&&!confirm('解析結果で現在のカットを置き換えますか？'))return;
-  planning=true;planningStarted=Date.now();showOperation();mode();$('auto').textContent='Astra が原稿を読んでいます…';const rev=revision;
-  try{const response=await api('plan',{...readStoryMotion(),automatic:$('method').value==='auto',image:p.image,note:p.note,width:p.width,height:p.height,
+  planningLabel=route.label;planning=true;planningStarted=Date.now();showOperation();mode();$('auto').textContent=route.label+' が原稿を読んでいます…';const rev=revision;
+  try{const response=await api('plan',{scenarioModel:route.model,...readStoryMotion(),automatic:$('method').value==='auto',image:p.image,note:p.note,width:p.width,height:p.height,
     ...(preview?{presentation:'trailer'}:{pages,pageOrder,fixedOrder})});
    const a=preview?{...response,shots:trailerStoryboard(response,p)}:readingOrder(response,p);
    if(preview&&trailerLogo)a.shots.at(-1).pvLogoImage=trailerLogo;
@@ -1124,7 +1148,7 @@ async function request(single,auto=false){
    if(automaticReady){
     $('stable').checked=a.stabilize;$('subs').checked=a.subtitles;$('bgm').checked=!!a.music
     $('seEnabled').checked=a.seEnabled;seState();$('quality').value=a.quality;$('three').checked=a.blender
-    restoreCredits({...a,...routes(),showAuthor:p.showAuthor,author:p.author||a.author||'',showWatermark:p.showWatermark,watermark:p.watermark})
+    restoreCredits({...a,...routes(),musicEngine:p.musicEngine,showAuthor:p.showAuthor,author:p.author||a.author||'',showWatermark:p.showWatermark,watermark:p.watermark})
    }else{
     $('method').value='manual';$('author').value=p.author||a.author||''
    }
@@ -1146,8 +1170,9 @@ $('connect').onclick=async()=>{const p={openai:$('oa').value,gemini:$('gm').valu
 $('reset').onclick=async()=>{await api('clear');await poll();say('キーを消去しました')};
 $('setup').onclick=settings;$('close').onclick=()=>dialog.close();$('pause').onclick=async()=>{await api('pause');say('通信の区切りで停止します')};
 async function installGroup(group){
- const license=group.includes('Flash')
- if(license&&!confirm('ACE Music v1 Flash の利用規約と用途制限を確認し、同意して公式CLIとモデルを取得しますか？\nhttps://huggingface.co/ACE-Music/ACE-Music-V1-Flash/blob/main/LICENSE'))return
+ const license=group.includes('Flash')||group==='YuE2'
+ if(group==='YuE2'&&!confirm('高音質用のACE MusicとYuE2（モデル約18.4 GB）を取得します。ACE Musicの利用条件を確認して同意し、専用環境へ導入しますか？'))return
+ if(license&&group!=='YuE2'&&!confirm('ACE Music v1 Flash の利用規約と用途制限を確認し、同意して公式CLIとモデルを取得しますか？\nhttps://huggingface.co/ACE-Music/ACE-Music-V1-Flash/blob/main/LICENSE'))return
  await api('install',{group,confirm:true,license});
  refresh=true;
  await poll();
@@ -1254,6 +1279,15 @@ async function settings(){
    const b=document.createElement('button');b.textContent=name;b.disabled=state.setup.busy||state.task.busy;b.onclick=()=>installGroup(key);flashBox.append(b)
  }
  $('list').append(flashBox)
+ const hq=document.createElement('div');hq.className='model'
+ hq.append('高音質　ACE Music → YuE2　'+(a.yue2?.ready?'導入済み':'未導入'))
+ const text=document.createElement('p')
+ text.textContent='48 kHz・24 bitステレオ。モデル約18.4 GB。ComfyUI の .venv が必要です。通常のComfyUI本体は変更しません。'
+ const button=document.createElement('button')
+ button.textContent=a.yue2?.ready?'高音質モデルを再検証':'高音質を導入・再開'
+ button.disabled=state.setup.busy||state.task.busy
+ button.onclick=()=>installGroup('YuE2')
+ hq.append(text,terms.cloneNode(true),' ',button);$('list').append(hq)
  const defaults=a.items.filter(x=>['H3','AnimeSharpV2'].includes(x.group));
  const pending=defaults.filter(x=>x.status==='未導入');
  const r=a.runtime;
@@ -1398,7 +1432,7 @@ function displayReport(t){
 }
 function showOperation(){
  if(!state)return;
- const op=currentOperation(state.task,state.setup,planningStarted,submitting);
+ const op=currentOperation(state.task,state.setup,planningStarted,submitting,planningLabel);
  $('operation').hidden=!op;
  if(!op)return;
  const message=$('operationStage');
@@ -1421,7 +1455,7 @@ async function poll(){
  // Keep the current preview playing without rebuilding controls between frames.
  const player=$('draftPlayer');
  if(!player.paused&&!player.ended&&!$('draftPanel').hidden)return;
- state=await api('status');const {task:t,setup:s,keys:k}=state;
+ state=await api('status');const {task:t,setup:s,keys:k}=state;syncProviders(k);
  syncStoryBackground();
  mcpControl=state.mcp;
  const toggle=$('mcpToggle');
@@ -1439,14 +1473,14 @@ async function poll(){
    if(t.videoAudio)$('videoAudio').value=t.videoAudio;
    if(t.videoUpscale)$('videoUpscale').value=t.videoUpscale;
  }
- document.dispatchEvent(new CustomEvent('studio-task',{detail:{task:t,setup:s,keys:k,allowed:state.generationAllowed}}));
+ document.dispatchEvent(new CustomEvent('studio-task',{detail:{task:t,setup:s,keys:k,voices:state.voices,allowed:state.generationAllowed}}));
  $('proposal').hidden=!state.review;
  if(state.review){const a=state.review.proposal;$('summary').textContent=Object.entries(a.finish||{}).filter(([k,v])=>finishSpecs[k]&&String(v)!==$(k).value).map(([k,v])=>finishSpecs[k][0]+' '+v+' ／ ').join('')+['SE '+(a.seEnabled===false?'オフ':'オン'),'タイトル '+(a.showTitle===false?'非表示':a.title||'未入力'),'作者 '+(a.showAuthor===false?'非表示':a.author||'未入力'),'透かし '+(a.showWatermark===false?'非表示':a.watermark||'なし'),'サムネイル '+(a.showFooter===false?'説明なし':[a.footer1,a.footer2].filter(Boolean).join(' / '))].join(' ｜ ')+' ／ '+a.shots.map((v,i)=>(i+1)+' '+v.actor+'「'+v.line+'」 '+(v.motionAction||v.action)+(v.screenText?' ［'+v.screenText+'］':'')).join(' ／ ')}
  if(!$('voice').options.length)state.voices.forEach(x=>$('voice').add(new Option(x,x)));
  $('artpanel').hidden=!state.imageModels;$('sample').hidden=!state.sample;$('recent').hidden=!state.recent;
  $('keys').textContent=['openai','gemini','muse'].map((n,i)=>['OpenAI','Gemini','Muse'][i]+(k[n]?' ● 登録済み':' ○ 未登録')).join('　');
  if(state.generationAllowed===false)$('keys').textContent+='　接続確認専用（検証アプリで生成を有効にして開いてください）';
- $('mode').textContent=$('keys').textContent+'　'+(state.linked?'接続元で登録したキーを使用しています。':'台本と原画・音声はOpenAIとGemini、Muse映像はMetaを利用します。キーは起動中のメモリだけに保持します。');
+ $('mode').textContent=$('keys').textContent+'　'+(state.linked?'接続元で登録したキーを使用しています。':'台本と原画・音声はOpenAIまたはGemini、Muse映像はMetaを利用します。キーは起動中のメモリだけに保持します。');
  $('form').hidden=state.linked;
  if(s.busy&&!dialog.open)$('mode').textContent+='　導入中';
  for(const i of ['try','make','auto'])$(i).disabled=!!(planning||submitting||t.busy||t.awaitingMuse||s.busy);

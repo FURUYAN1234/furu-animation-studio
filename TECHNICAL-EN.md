@@ -1,8 +1,18 @@
-# FURU Animation Studio v1.8.0 — Manga animation, music-led editing and trailers
+# FURU Animation Studio v1.9.0 — Manga animation, music-led editing and trailers
 
-## Choosing a voice and image provider in 1.8.0
+## Scenario routing and music rendering
 
-New projects start with local MiniMax H3. Choosing Auto explicitly allows a registered Muse account to be used. The manga and trailer editor offers Standard (Gemini voices and the existing shot art), OpenAI first (Realtime voices and GPT Image redraws) and Custom (voice per speaker and art by project or shot). All modes preserve direct panel references. Automatic storyboards use OpenAI. You can edit manually or review a proposal from Codex over MCP.
+**Choosing a script model.** Choose Gemini 4 Carbon, Gemini 4 Neon or GPT-6.3 Astra in the scenario selector. A new session starts with Carbon when Gemini is registered. With OpenAI alone, it uses Astra. With one provider, planning, speech and AI redraws use that provider. Direct references, imported tracks and separate motion settings are preserved. Check the selected service before sending pages, dialogue or images. These calls can incur charges. A failed request does not trigger a switch.
+
+**Music quality.** Prepare ComfyUI and its Python environment. Under Environment and API settings, review the [ACE Music terms](LICENSE-ACE-Music.txt) and select the high-quality installer. It verifies two model files (about 18.4 GB combined) and installs a separate ComfyUI 0.50.0 runtime and audio libraries. Allow additional disk space for these and temporary files. Keep the standard Flash CLI for a smaller additional download when it is already installed. Choose high quality in the BGM engine or the OP/MV and short song controls. ACE Music v1 Flash composes the song. YuE2 renders the same audio codes to a 48 kHz, 24-bit stereo WAV. The video export encodes its own audio. The production skill defaults to high quality for new local music. Existing selections and imported WAVs take priority.
+
+**Example.** For a short ballad, choose vocals, enter your own lyrics and leave room for the intro and last chord. The requested length is a limit. Listen through the ending. If the last line is missing, increase the length. The end warning checks the last 120 ms for sustained energy and cannot verify lyrics. In MCP use `studio_environment` to check `yue2.ready`, then `musicEngine: "yue2"` for `studio_mv_score` or `studio_propose`. Choose `flash` for standard quality.
+
+Gemini requests use POST /v1beta/interactions. OpenAI planning uses POST /v1/responses. For a single Gemini registration, title artwork uses Nano Banana 3. The two GPU stages run in separate processes. Only numeric audio codes cross the stage boundary, without pickle deserialization. In a test on one six-line manga sample, Carbon, Neon and Astra retained all six lines and the five speaker assignments. Their elapsed times were 33.49, 78.71 and 70.69 seconds. These observations do not establish a general speed ranking. A 49-second cap produced a 48.16-second vocal test with the final line and piano decay intact.
+
+## Choosing a voice and image provider in 1.9.0
+
+New projects start with local MiniMax H3. Choosing Auto explicitly allows a registered Muse account to be used. The manga and trailer editor offers Standard (Gemini voices and the existing shot art), OpenAI first (Realtime voices and GPT Image redraws) and Custom (voice per speaker and art by project or shot). All modes preserve direct panel references. Automatic storyboards use the selected scenario model. You can edit manually or review a proposal from Codex over MCP.
 
 Preview one line before rendering. A voice choice applies to every cut with the same speaker name. Check pronunciation and acting after a change. Review the providers and charges before submitting. When a quota, network or GPU error occurs, check any accepted job before choosing another provider. Studio never changes a cast member's voice in response to an error.
 
@@ -74,7 +84,7 @@ Manga animation times cuts from speech and pauses. OP / MV locks the timeline to
 
 The Manga storyboard and the OP / MV or Short concept tools accept three optional free-text fields for character action, environmental movement and camera work. Their values shape the planning prompt. Each field allows up to 180 characters. The matching MCP inputs are available on Studio planning and MV direction tools. The bundled skill asks for character and environmental motion to respond to each other in the storyboard, and calls for auditioning voices against the character and scene.
 
-OP / MV and Vertical Short accept one to four still reference images, such as manga art and character designs. The application sends the stills and written direction to OpenAI. It derives alternatives with different openings, turns, endings and uses of sound, then returns a selected concept, its rationale and an editable storyboard. Shots use whole frames at 24 fps, and their sum must match the intended duration. Manual editing and MCP use the same storyboard format.
+OP / MV and Vertical Short accept one to four still reference images, such as manga art and character designs. The application sends the stills and written direction to the selected scenario provider. It derives alternatives with different openings, turns, endings and uses of sound, then returns a selected concept, its rationale and an editable storyboard. Shots use whole frames at 24 fps, and their sum must match the intended duration. Manual editing and MCP use the same storyboard format.
 
 ## 2D characters and 3D stages
 
@@ -86,7 +96,7 @@ The application checks the subject matte frame by frame. If the subject disappea
 
 |Stage|Inputs|Processing and output|
 |---|---|---|
-|Planning|Cover, pages and direction|OpenAI returns an editable sequence with reading order, dialogue, speakers and acting notes.|
+|Planning|Cover, pages and direction|The selected scenario provider returns an editable sequence with reading order, dialogue, speakers and acting notes.|
 |Artwork|Selected areas and character references|Use the original artwork or generate backgrounds with Gemini and character or composite images with OpenAI.|
 |Speech and motion|Dialogue, voice, artwork and direction|For manga and trailers, Standard uses Gemini TTS, OpenAI first uses OpenAI Realtime, and Custom follows each speaker’s voice settings. New projects use MiniMax H3 in local ComfyUI. Muse Video 2 is available through direct generation, confirmation after an H3 preview, or explicit Auto selection with a registered Muse key. Switching providers after a failure is manual.|
 |Finishing|Audio, video, captions, score and effects|FFmpeg assembles the track. The movie and thumbnail can be saved separately.|

@@ -12,6 +12,7 @@ BLENDER=TOOLS/'blender-5.2.5-linux-x64/blender'
 def blender():
     return str(BLENDER) if BLENDER.is_file() else shutil.which('blender')
 def target(m):
+    if m["group"]=="YuE2":return yue.ROOT
     return TOOLS if m['group']=='Blender' else BASE
 STOP=ROOT/'data/pause'
 def emit(**info):
@@ -26,7 +27,7 @@ def inspect(m):
     status='配置済み' if f.is_file() and f.stat().st_size==m['size'] else 'サイズ不一致' if f.exists() else '未導入'
     if m['group']=='Blender' and blender():status='配置済み'
     return dict(m,status=status,partial=part.stat().st_size if part.exists() else 0)
-import studio_runtime as rt, flash, three_tools
+import studio_runtime as rt, flash, three_tools, yue
 from graphs import score
 def ace_nodes():
     return {x['class_type'] for x in score('','').values()}
@@ -42,7 +43,7 @@ def inventory():
     free=rt.disk(BASE)
     runtime=rt.status(HOME,nodes)
     music=flash.status()
-    return dict(flash=music,items=items,folder=str(BASE),free=free,online=bool(nodes),
+    return dict(flash=music,yue2=yue.status(),items=items,folder=str(BASE),free=free,online=bool(nodes),
                 threeTools=three_tools.status(),
                 hardware=hardware.report(items,free,runtime,music),
                 missing=sorted(req-nodes),live=sorted((req|ace_nodes())&nodes),runtime=runtime,
@@ -50,7 +51,7 @@ def inventory():
 def source(url,start):
     for _ in range(8):
         u=urlparse(url)
-        if u.scheme!='https' or u.username or u.port not in (None,443) or not (u.hostname in ('github.com','release-assets.githubusercontent.com','objects.githubusercontent.com') or any(u.hostname==d or u.hostname.endswith('.'+d) for d in ['download.blender.org','huggingface.co','hf.co','xethub.hf.co'])):raise ValueError('未許可の取得先です')
+        if u.scheme!='https' or u.username or u.port not in (None,443) or not (u.hostname in ('github.com','codeload.github.com','release-assets.githubusercontent.com','objects.githubusercontent.com') or any(u.hostname==d or u.hostname.endswith('.'+d) for d in ['download.blender.org','huggingface.co','hf.co','xethub.hf.co'])):raise ValueError('未許可の取得先です')
         with requests.Session() as s:
             s.trust_env=False
             r=s.get(url,headers={'Range':f'bytes={start}-','Accept-Encoding':'identity'},timeout=(15,25),stream=True,allow_redirects=False)
@@ -110,6 +111,7 @@ def missing_defaults(items,legacy=True):
     return [m for m in required if m['status']=='未導入']
 
 def run(group,accepted=False):
+    if group=="YuE2":return yue.install(emit,check,install,accepted)
     if group in ('Flash','FlashUpdate','StudioFlash','RequiredFlash'):
         flash.install(emit,check,group=='FlashUpdate',accepted)
         check()
@@ -202,6 +204,6 @@ if __name__=='__main__':
         if sys.argv[1]=='inspect':emit(**inventory())
         elif sys.argv[1] in ('ThreeTools','ThreeToolsUpdate','ThreeToolsRepair','ThreeToolsInspect'):
             install_three(sys.argv[1],sys.stdin.read(1024).strip())
-        else:run(sys.argv[1],sys.stdin.read(1024).strip()=='{"license":true}' if 'Flash' in sys.argv[1] else False)
+        else:run(sys.argv[1],sys.stdin.read(1024).strip()=='{"license":true}' if 'Flash' in sys.argv[1] or sys.argv[1]=='YuE2' else False)
     except InterruptedError as e:emit(stage=str(e),paused=True)
     except Exception as e:emit(error=str(e)[:220]);sys.exit(1)

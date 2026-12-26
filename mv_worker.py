@@ -409,18 +409,27 @@ def mix_voice(settings, target):
     return dict(id=target, seconds=n/rate, guide=settings['guide'], duckDb=settings['duckDb'])
 
 
+def check_score_tail(path):
+    # Inspect the registered track. This cannot certify whether every lyric was sung.
+    import numpy as np
+    buf=subprocess.check_output(['ffmpeg','-nostdin','-v','error','-sseof','-0.12','-i',str(path),'-f','f32le','-'])
+    samples=np.frombuffer(buf,dtype='<f4')
+    return bool(samples.size and np.sqrt(np.mean(samples**2))>0.01)
+
 def make_score(settings, folder):
-    from flash import score
+    hq=settings.get('musicEngine')=='yue2'
+    if hq:from yue import score
+    else:from flash import score
     report(stage='ACE Music • 新曲を生成')
     source=score(CACHE,settings['brief'],dict(musicLength=settings['seconds'],bpm=settings['bpm'],
                  musicSeed=int(folder.name[:8],16)&0x7fffffff,vocal=settings['kind']=='vocal',
                  lyrics=settings.get('lyrics',''),useActualTrackLength=True),None,report)
     ASSETS.mkdir(exist_ok=True,parents=True)
     asset=ASSETS/(folder.name+'.audio')
-    ff('-i',source,'-map','0:a:0','-ar','48000','-ac','2','-f','wav',asset)
-    (ASSETS / (folder.name+'.score.json')).write_text(json.dumps({k:settings.get(k) for k in ('kind','bpm','brief','lyrics')},ensure_ascii=False), encoding='utf8')
+    ff('-i',source,'-map','0:a:0','-ar','48000','-ac','2','-c:a','pcm_s24le' if hq else 'pcm_s16le','-f','wav',asset)
+    (ASSETS / (folder.name+'.score.json')).write_text(json.dumps({k:settings.get(k) for k in ('kind','bpm','brief','lyrics','musicEngine')},ensure_ascii=False), encoding='utf8')
     report(stage='ACE Music • 新曲を基準の曲に追加',
-           mvScore={'id': folder.name, 'seconds': duration(asset), 'kind': settings['kind']})
+           mvScore={'checkEnding':check_score_tail(asset) if hq else False,'musicEngine':settings.get('musicEngine','flash'),'id': folder.name, 'seconds': duration(asset), 'kind': settings['kind']})
 
 
 if __name__ == '__main__':

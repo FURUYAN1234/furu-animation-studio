@@ -1,3 +1,11 @@
 ACE Music v1 Flash is licensed under the ACE Music v1 Flash Community License Agreement, Copyright © 2026 TimeDomain, Inc. All Rights Reserved.
 
 WebSocket client: ws 8.23.4 (MIT). See vendor/ws/LICENSE for copyright and license terms.
+
+Optional high-quality local music / 高音質の音楽生成（任意）
+ACE Music https://acemusic.ai — see LICENSE-ACE-Music.txt.
+The installer retrieves external files separately. / 導入時に外部から個別に取得します。
+ACE Music v1 Flash checkpoint https://huggingface.co/Hippotes/ACE-Music-V1-Flash-ComfyUI
+YuE2 checkpoint https://huggingface.co/Comfy-Org/YuE2
+ComfyUI https://github.com/Comfy-Org/ComfyUI (GPL-3.0)
+Audio workflow reference / 音楽生成の参考 https://github.com/VRAM-Hoarder/ComfyUI_Music_Style_Selector

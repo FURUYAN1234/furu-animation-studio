@@ -23,14 +23,14 @@ PAGES = [
     ]),
     ("MV TITLE", "作品名の題字を作って重ねる", [
         ("作品名・題字", "作品名を入れ、フォント、AIで描き起こす、透過PNGを使う、表示しないから選びます。", "表示位置は冒頭・末尾・両方。最長3秒で、短い曲では全体の3分の1までです。", "登場演出はフェード、文字が集まる、演出なしから選べます。"),
-        ("AIで描き起こす", "画風と希望を記入し「ローカルで提案する」または「OpenAIで提案する」を選びます。", "「画像生成の条件を確認」で送信する内容と課金の案内を確認します。", "生成後は文字と透過を確かめ「この題字を使う」で採用します。"),
+        ("AIで描き起こす", "画風と希望を記入し「ローカルで提案する」または「選択したAIで提案する」を選びます。", "「画像生成の条件を確認」で送信する内容と課金の案内を確認します。", "生成後は文字と透過を確かめ「この題字を使う」で採用します。"),
         ("自分の透過PNGを使う", "8 MiBまでの透過PNGを登録し、見た目を確認して採用します。", "既に題字のあるカットや透過WebMと重複していないか試写で確認します。", "冒頭と末尾それぞれで背景に対する読みやすさを確認します。"),
         ("作者名と末尾のクレジット", "作者名と末尾のクレジットは、新規作品ではそれぞれオフです。", "表示したい項目だけをオンにして文言を入力します。", "編集データを開き直すと、保存済みの表示選択を引き継ぎます。"),
     ]),
     ("API AND MCP", "演出案と題字のAPIを設定する", [
-        ("環境・API設定で登録する", "OpenAIの題字案・題字画像・3D演出案にはOpenAI APIキーを使います。", "専用欄で「接続を確認して登録」を押します。キーはStudioのプロセスに保持し、", "使用後は「キーを消去」で解除できます。発行と料金の案内は4ページにあります。"),
-        ("送信内容と従量課金を確認する", "OpenAIの題字提案は題名と画風・説明を、画像生成は採用案と生成用画像を送ります。", "画像は GPT Image 2.6、medium、横1536×864／縦864×1536の透過PNGです。", "題字案・画像・OpenAIの演出案はそれぞれの確認を経て実行します。"),
-        ("ローカルで進める", "ローカルの題字提案、透過PNGの登録、単独3D背景にはAPIキーは不要です。", "許可や残高に関するエラーが表示されたら、OpenAI側の設定と請求を確認します。", "Gemini対応の原画作成には従来どおりGemini APIキーを使います。"),
+        ("環境・API設定で登録する", "題字案と3D演出案には選択したシナリオAIを使います。", "専用欄で「接続を確認して登録」を押します。キーはStudioのプロセスに保持し、", "使用後は「キーを消去」で解除できます。発行と料金の案内は4ページにあります。"),
+        ("送信内容と従量課金を確認する", "外部AIの題字提案は題名と画風・説明を、画像生成は採用案と生成用画像を送ります。", "題字はGPT Image 2.6、Gemini単独ならNano Banana 3で作り、透過を確認します。", "題字案・画像・AIの演出案はそれぞれの確認を経て実行します。"),
+        ("ローカルで進める", "ローカルの題字提案、透過PNGの登録、単独3D背景にはAPIキーは不要です。", "許可や残高に関するエラーが表示されたら、提供元の設定と請求を確認します。", "Gemini対応の原画作成には従来どおりGemini APIキーを使います。"),
         ("MCPから使う", "起動中の画面には --mcp --attach-running で接続します。画面の照合番号を確認します。", "studio_mv_logo で提案・生成・取り込みを行い、採用IDを titleLogo に渡します。", "studio_background_create の描画状況は studio_scene_status で確認します。"),
     ]),
     ("VIDEO PROVIDER", "映像の作り方を選ぶ", [
@@ -39,7 +39,7 @@ PAGES = [
          "「Create API key」を選び、名前を付けて発行します。キーをコピーし、安全に保管します。",
          "「環境・API設定」の「Meta Muse API キー（任意）」に貼り、「接続を確認して登録」を押します。",
          "登録時にモデル一覧で muse-video-2.0 を確認します。生成権限や利用上限は別途確認します。",
-         "台本はOpenAI、原画と声には選択したOpenAIまたはGeminiを使います。"),
+         "台本、原画、声には登録したOpenAIまたはGeminiを使います。"),
         ("自動、H3のみ、Muse直接生成", "「自動」はMetaのキーを登録すると有料のMuseを使い、未登録ならPCでH3を使います。", "PCで映像を作る場合は「MiniMax H3 のみ」を選びます。", "「Muse で直接生成」では、原画と指示、選択したガイド音声を送信します。",
          "H3にはMetaのキーは不要です。登録済みの場合は、生成前に方式と費用を確認します。",
          "「キーを消去」は全提供元のキーをアプリから消します。Metaでの失効は別途行います。"),
@@ -61,10 +61,24 @@ PAGES = [
         ("前後を通して再生する", "移動の重複は詰め、登場前、台詞の返し、オチの手前は別々に間を取ります。", "前の台詞の後と次の台詞の前を足して聴き、無言の演技は秒数で調整します。", "長さを変えたら効果音、音楽、口元、字幕を前後のカットと一緒に確認します。"),
     ]),
     ("VOICE AND ART", "話者の声と原画を選ぶ", [
-        ("台本・音声・原画", "標準はGemini音声とカットごとの原画指定です。動画の初期設定はMiniMax H3です。", "OpenAI優先では声をRealtime、描き直す原画をGPT Imageにします。", "漫画の直接参照は維持します。台本はOpenAI、手動編集、Codexからの提案が使えます。"),
+        ("台本・音声・原画", "標準はGemini音声とカットごとの原画指定です。動画の初期設定はMiniMax H3です。", "OpenAI優先では声をRealtime、描き直す原画をGPT Imageにします。", "漫画の直接参照は維持します。台本はAIでの作成、手動編集、Codexからの提案が使えます。"),
         ("カスタムで配役を決める", "基本音声を選び、カット編集で話者別に変更します。同じ話者の全カットに適用します。", "「この台詞」で試聴して、発音と演技を確認してください。新規の生成は有料です。"),
         ("音楽・効果音をWAVで取り込む", "Soundプラグインなどで用意したPCM WAVを「SoundなどのWAVを使う」で選択します。", "BGMまたは効果音をオンにします。先頭から一度だけ再生し、映像の終わりで終了します。", "別のPCで編集するときは元のWAVを取り込み直します。"),
         ("障害時の切替", "送信済みの結果を確認します。別の生成先に自動で切り替わることはありません。", "声や原画の設定を変更し、送信先と費用を確認してから再度生成します。"),
+    ]),
+    ("STORY AND MUSIC", "シナリオと曲の音質を選ぶ", [
+        ("使うサービスを決める", "「シナリオ・企画のAI」でGemini 4 Carbon、Neon、GPT-6.3 Astraから選びます。",
+         "GeminiがあればCarbonが初期値です。OpenAIだけならAstraになります。",
+         "片方だけ登録した場合、音声と原画の再生成も登録したサービスを使います。"),
+        ("高音質を準備する", "ComfyUIを準備して「環境・API設定」でACE Musicの条件を確認します。",
+         "「高音質を導入・再開」でモデル約18.4 GBと専用環境を取得します。",
+         "既存のモデルは検証して再利用します。初回取得には別途、展開用の空き容量が必要です。"),
+        ("新しい曲を作る", "漫画や予告編ではBGMの音楽エンジン、OP・MVやショートでは曲の音質で選びます。",
+         "高音質ではACE Musicの作曲データをYuE2で48 kHz・24 bitのステレオ音源にします。",
+         "制作スキルは新曲に高音質を選びます。既存の曲と読み込んだWAVも使えます。"),
+        ("最後の歌詞まで聴く", "歌入りなら歌詞を入力し、前奏と最後の余韻を含めて曲の長さを決めます。",
+         "末尾の確認が出たら試聴します。歌が途中で切れた場合は尺を延ばして作り直します。",
+         "末尾の検査は音量が基準です。歌詞の一致と終わり方は耳でも確かめてください。"),
     ]),
 ]
 
@@ -100,11 +114,11 @@ def revise(page, total):
     substitutions = []
     for x, y, right, bottom, text, *_ in page.get_text("words"):
         if "1.5.0" in text:
-            replacement = text.replace("1.5.0", "1.8.0")
+            replacement = text.replace("1.5.0", "1.9.0")
         elif page.number == 1 and text == "1.3.1" and 100 < y < 125:
-            replacement = "1.8.0"
+            replacement = "1.9.0"
         elif page.number == 1 and 100 < y < 125 and 348 < x < 370 and text.startswith("1.3"):
-            substitutions.append((pymupdf.Rect(x, y, 371, bottom), "1.8.0", "hebo"))
+            substitutions.append((pymupdf.Rect(x, y, 371, bottom), "1.9.0", "hebo"))
             continue
         elif text == "26" and y < 55 and (x > 520 or page.number == 19):
             replacement = str(total)
@@ -114,7 +128,11 @@ def revise(page, total):
     for block in page.get_text("dict")["blocks"]:
         for line in block.get("lines", []):
             for span in line["spans"]:
-                if span["text"] in UPDATES:
+                current = span["text"]
+                updated = current.replace("原稿をOpenAIへ","原稿を選択先へ").replace("条件をOpenAIに","条件を選択先に").replace("Astraが原稿", "AIが原稿").replace("を OpenAI に送って","を選択先に送って").replace("台本を作る（OpenAI）","台本を作る")
+                if updated != current:
+                    substitutions.append((pymupdf.Rect(span["bbox"]),updated,"jp"))
+                elif span["text"] in UPDATES:
                     substitutions.append((pymupdf.Rect(span["bbox"]), UPDATES[span["text"]], "jp"))
     placements = []
     for rect, replacement, font in substitutions:
@@ -200,7 +218,7 @@ def build(args):
                 line(47, top + 30 + row * 22, sentence)
         pdf.setStrokeColor("#B0C4BC")
         pdf.line(40, 52, 555, 52)
-        line(40, 811, "FURU    /    1.8.0    WINDOWS", 9, "#19292B", "Helvetica-Bold")
+        line(40, 811, "FURU    /    1.9.0    WINDOWS", 9, "#19292B", "Helvetica-Bold")
         pdf.showPage()
     pdf.save()
     doc.insert_pdf(pymupdf.open(stream=buffer.getvalue(), filetype="pdf"))
@@ -209,13 +227,13 @@ def build(args):
         target = {"kind": pymupdf.LINK_URI, "uri": uri} if uri else {"kind": pymupdf.LINK_GOTO, "page": 30, "to": pymupdf.Point(0,0)}
         doc[3].insert_link({"from": hit, **target})
     metadata = doc.metadata
-    metadata["title"] = "FURU Animation Studio 1.8.0 操作・API設定マニュアル"
+    metadata["title"] = "FURU Animation Studio 1.9.0 操作・API設定マニュアル"
     doc.set_metadata(metadata)
     doc.save(args.output, garbage=4, deflate=True)
 
 
 if __name__ == "__main__":
-    parser = ArgumentParser(description="Build the v1.8.0 manual from the original v1.5.0 guide.")
+    parser = ArgumentParser(description="Build the v1.9.0 manual from the original v1.5.0 guide.")
     parser.add_argument("--base", type=Path, help="Use a copy of the v1.5.0 manual instead of Git.")
     parser.add_argument("--font", type=Path, default=Path("C:/Windows/Fonts/meiryo.ttc"))
     parser.add_argument("--output", type=Path, default=Path(__file__).with_name("manual.pdf"))
