@@ -88,7 +88,7 @@ The application checks the subject matte frame by frame. If the subject disappea
 |---|---|---|
 |Planning|Cover, pages and direction|OpenAI returns an editable sequence with reading order, dialogue, speakers and acting notes.|
 |Artwork|Selected areas and character references|Use the original artwork or generate backgrounds with Gemini and character or composite images with OpenAI.|
-|Speech and motion|Dialogue, voice, artwork and direction|Gemini TTS generates speech. MiniMax H3 in local ComfyUI generates motion.|
+|Speech and motion|Dialogue, voice, artwork and direction|For manga and trailers, Standard uses Gemini TTS, OpenAI first uses OpenAI Realtime, and Custom follows each speaker’s voice settings. New projects use MiniMax H3 in local ComfyUI. Muse Video 2 is available through direct generation, confirmation after an H3 preview, or explicit Auto selection with a registered Muse key. Switching providers after a failure is manual.|
 |Finishing|Audio, video, captions, score and effects|FFmpeg assembles the track. The movie and thumbnail can be saved separately.|
 
 Pages → Shots → References and casting → Speech and motion → Mix and captions → Review → MP4 / PNG
