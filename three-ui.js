@@ -4,7 +4,50 @@ let view,plan={frames:96,stage:'nightPlatform',keys:[{frame:0,eye:[-2,1,5],targe
 let proof,loop,draft,drag,source,busy=false,jsonDirty=false;
 const value=()=>Number(el('Time').value);
 const fields={Stage:'stage',Length:'frames',Vertical:'vertical',Sky:'sky',Water:'water',Fog:'fog',Bloom:'bloom',Stars:'stars'};
+const names={rain:'雨',sparks:'火花',fire:'炎',smoke:'煙',magic:'魔法',glow:'発光',shards:'破片',water:'波・屈折',ease:'緩急',genesis:'ドミノ',infinigen:'森林'};
+const boxes=Object.entries(names).map(([id,label])=>{
+ const input=document.createElement('input'),wrap=document.createElement('label');
+ input.type='checkbox';input.value=id;wrap.append(input,label);el('Effects').append(wrap);return input;
+});
+function showSelection(fx){
+ el('VariantRow').hidden=!fx.effects.some(x=>['genesis','infinigen'].includes(x));
+ for(const b of boxes)b.checked=fx.effects.includes(b.value);
+ el('Selection').textContent=fx.effects.length?'使用する演出　'+fx.effects.map(x=>names[x]).join('・'):'演出なし';
+}
+function fxInput(){
+ return {variant:el('Variant').valueAsNumber,mode:el('FxMode').value,brief:el('Brief').value,effects:boxes.filter(b=>b.checked).map(b=>b.value)};
+}
+function fxDirty(){resetProof();stop();source=null;info('「立体表示」で演出を確認してください。')}
+el('Variant').oninput=fxDirty;
+el('FxMode').onchange=()=>{fxDirty();const f=fxInput();if(f.mode==='off')showSelection({effects:[]});if(f.mode==='auto')el('Suggest').click()};
+el('Brief').oninput=()=>{fxDirty();if(el('FxMode').value!=='manual')el('FxMode').value='auto';el('Selection').textContent='説明を編集しました。「説明から選ぶ」で候補を確認できます。'};
+for(const box of boxes)box.onchange=()=>{el('FxMode').value='manual';fxDirty();showSelection(fxInput())};
+el('Suggest').onclick=()=>action(async()=>{
+ fxDirty();el('FxMode').value='auto';
+ showSelection(await request('fx-plan',fxInput()));
+});
+async function statusFx(){
+ const s=await request('fx-status',{});el('FxTools').replaceChildren();
+ if(!s.ready)el('Fx').querySelector('.fx-install').open=true;
+ el('FxState').textContent=s.ready?'基本演出を導入済み':'基本演出は未導入';
+ for(const [id,name] of Object.entries({pack:'基本演出',genesis:'Genesis（ドミノ）',infinigen:'Infinigen（森林）'})){
+  const installed=id==='pack'?s.ready:s.external[id];
+  const row=document.createElement('div'),btn=document.createElement('button'),caption=document.createElement('span');
+  caption.textContent=name+(installed?'　導入済み':'　未導入');btn.type='button';btn.textContent=installed?'確認・修復':'追加';
+  btn.setAttribute('aria-label',name+'を'+btn.textContent);
+  btn.onclick=()=>action(async()=>{
+   if(id!=='pack'&&!confirm(name+' の専用環境を確認・取得します。初回は数GBの通信が発生します。続けますか？'))return;
+   const out=el('SetupInfo');out.textContent=name+' を確認中…';
+   try{await request('fx-install',{id,confirmed:true});await statusFx();out.textContent=name+' を確認しました。'}
+   catch(e){out.textContent=e.message}
+  });
+  row.append(caption,btn);el('FxTools').append(row);
+ }
+}
+el('Fx').ontoggle=()=>{if(el('Fx').open)statusFx().catch(e=>el('SetupInfo').textContent=e.message)};
 function sync(){
+ const fx=plan.fx??{mode:'off',brief:'',effects:[]};
+ el('Variant').value=fx.variant??0;el('FxMode').value=fx.mode;el('Brief').value=fx.brief;showSelection(fx);
  jsonDirty=false;
  for(const [id,key] of Object.entries(fields)){
   const input=el(id);
@@ -69,12 +112,12 @@ function bind(canvas,poseAt){
 async function load(input){
  info('3D素材を読み込み中…');
  const r=await request('three-plan',input);
- const {createView,poseAt}=await import('/three-view.mjs');
+ const {createView,poseAt}=await import(r.aux?'/fx-view.mjs':'/three-view.mjs');
  const canvas=document.createElement('canvas');
- const next=await createView(canvas,r.plan,r.url,960);
+ const next=await createView(canvas,r.plan,r.url,960,r.aux);
  try{next.draw(0)}catch(e){next.dispose();throw e}
  view?.dispose();view=next;plan=r.plan;source=input.id?input:null;draft=drag=null;
- el('Kit').hidden=true;el('Movie').hidden=true;el('Edit').hidden=true;
+ el('Use').hidden=true;el('Kit').hidden=true;el('Movie').hidden=true;el('Edit').hidden=true;
  el('Screen').replaceChildren(canvas);el('Screen').style.aspectRatio=plan.vertical?'9 / 16':'16 / 9';
  bind(canvas,poseAt);sync();draw(0);resetProof();
  info(source?'背景とカメラのみ。人物と遮蔽は本番合成で確認してください。':'ドラッグで回り込み、ホイールで画角を調整できます。');
@@ -82,6 +125,7 @@ async function load(input){
 function controls(){
  if(jsonDirty)throw Error('編集中のJSONを先に「設計を読み込む」で反映してください');
  const next=structuredClone(plan);
+ if(el('FxMode').value==='off')delete next.fx;else next.fx=fxInput();
  for(const [id,key] of Object.entries(fields)){
   const input=el(id);
   next[key]=input.type==='checkbox'?input.checked:input.type==='number'?input.valueAsNumber:input.value;
@@ -155,6 +199,12 @@ document.addEventListener('studio-three',e=>{
  el('Lab').open=true;el('Lab').scrollIntoView({block:'start'});action(()=>load(e.detail));
 });
 function kitButton(id){
+ const use=el('Use');use.hidden=false;
+ use.onclick=()=>action(async()=>{
+  const detail=await request('three-import',{runId:id,confirmed:true});
+  document.dispatchEvent(new CustomEvent('studio-background-video',{detail}));
+  use.hidden=true;info('タイムラインの映像素材に追加しました。');
+ });
  const b=el('Kit');b.hidden=false;
  b.onclick=()=>action(async()=>{
   const r=await request('prompt-kit',{id,confirmed:true,kitBrief:document.getElementById('kitBrief').value.trim()});

@@ -1,5 +1,8 @@
 @echo off
 setlocal DisableDelayedExpansion
+if /i "%~1"=="--fx" goto fx
+if /i "%~1"=="--fx-all" goto fx
+echo VFX pack: Update.cmd --fx  /  Optional engines: Update.cmd --fx-all
 set "three_mode="
 set "three_flag="
 if /i "%~1"=="--3d-only" set "three_mode=3d-update"
@@ -23,4 +26,12 @@ exit /b %STUDIO_FORMFRAME_STATUS%
 call "%~dp0NodeSetup.cmd" --check
 if errorlevel 1 exit /b 1
 "%STUDIO_NODE%" "%~dp0windows-runtime.mjs" guest %three_mode%
+exit /b %errorlevel%
+
+:fx
+call "%~dp0NodeSetup.cmd" --check
+if errorlevel 1 exit /b 1
+"%STUDIO_NODE%" "%~dp0fx-runtime.mjs" install
+if errorlevel 1 exit /b 1
+if /i "%~1"=="--fx-all" "%STUDIO_NODE%" "%~dp0fx-install.mjs"
 exit /b %errorlevel%

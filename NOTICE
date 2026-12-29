@@ -9,3 +9,5 @@ ACE Music v1 Flash checkpoint https://huggingface.co/Hippotes/ACE-Music-V1-Flash
 YuE2 checkpoint https://huggingface.co/Comfy-Org/YuE2
 ComfyUI https://github.com/Comfy-Org/ComfyUI (GPL-3.0)
 Audio workflow reference / 音楽生成の参考 https://github.com/VRAM-Hoarder/ComfyUI_Music_Style_Selector
+
+3D FX: Three.js, three.quarks, quarks.core (MIT), postprocessing (Zlib), Rapier (Apache-2.0). See assets/LICENSE-fx.txt and FX-NOTICE.md. Optional external tools include Genesis World and Infinigen.

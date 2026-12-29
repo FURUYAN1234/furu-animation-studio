@@ -229,3 +229,14 @@ dialog > .row:first-child{position:sticky;top:0;background:#fff;z-index:1;paddin
 #aiRouting [hidden],#editor .roleChoices [hidden],#editor .roleDetails [hidden]{display:none!important}
 #roleSummary,#trackStatus{overflow-wrap:anywhere}
 @media(max-width:600px){#mvWorkspace .fields:has(>label>#mvSong){grid-template-columns:minmax(0,1fr);display:grid}#mvWorkspace .fields:has(>label>#mvSong)>label{min-width:0;width:100%}}
+
+.fx-panel{padding:12px;margin:10px 0 14px;background:#f3f7f6;border-radius:10px;color:#183f3c;overflow-wrap:anywhere}
+#threeFxState{font-size:.8rem;font-weight:400}
+.fx-panel summary{padding:4px 0}
+.fx-panel[open] summary{margin-bottom:10px}
+#threeEffects{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+#threeEffects label{display:flex;gap:5px;align-items:center;padding:6px 9px;background:white;border:1px solid #c7d8d3;border-radius:8px;margin:0;font-size:.85rem}
+#threeEffects label:has(:checked){background:#d5efe8;border-color:#48897b}
+.fx-install{border-top:1px solid #cadbd5;padding-top:10px}
+#threeFxTools>div{display:flex;gap:6px;flex-wrap:wrap;align-items:center;justify-content:space-between;padding:4px 0;font-size:.83rem}
+#threeFxTools button{padding:6px 9px;font-size:.83rem}

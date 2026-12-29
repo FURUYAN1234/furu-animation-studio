@@ -1,4 +1,5 @@
 // Browser source. Bundle against three 0.187.0 with esbuild, no network dependencies at runtime.
+import {createFx} from './fx-view.js';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
@@ -35,9 +36,16 @@ void main(){
  uv+=vec2(ripple*.023,ripple*.085)/max(1.,r.w*.085);
  vec3 c=texture2D(reflection,clamp(uv,.001,.999)).rgb;
  c=mix(vec3(.003,.025,.055),c*vec3(.69,.87,1.),.47+.52*f);
+ #ifdef STUDIO_WAVES
+ vec2 slope=vec2(cos(pos.x*2.3+time*1.6)+sin(pos.z*3.4-time*2.2),sin(pos.x*1.1+pos.z*4.2-time*1.9));
+ vec3 across=refract(-v,normalize(vec3(.16*slope.x,1.,.18*slope.y)),.7519);
+ float ray=sin(12.*across.x+q.x+time)*cos(9.*across.z+q.y*.74-time);
+ c=mix(c,vec3(.02,.29,.35)*(.65+.28*ray),.39*(1.-f));
+ c+=vec3(.1,.36,.45)*pow(max(0.,ray),8.);
+ #endif
  float glint=pow(max(0.,dot(normalize(vec3(.32,.13,-1.)),reflect(-v,normalize(vec3(ripple*.25,1.,ripple*.72))))),520.);
  gl_FragColor=vec4(c+mix(vec3(.32,.86,1.),vec3(1.,.55,.17),dawn)*glint*3.,1.);}`;
-export async function createView(canvas,p,url,width){
+export async function createView(canvas,p,url,width,aux){
  const [w,h]=p.vertical?[width*9/16,width]:[width,width*9/16];
  const bytes=await (await fetch(url)).arrayBuffer();
  const manager=new T.LoadingManager();
@@ -66,11 +74,11 @@ export async function createView(canvas,p,url,width){
   sky=new T.Mesh(new T.SphereGeometry(350,48,24),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms,vertexShader,fragmentShader:skyShader}));
   sky.renderOrder=-10;scene.add(sky);
  }
- if(p.water){
+ if(p.water||p.fx?.effects.includes('water')){
   rt=new T.WebGLRenderTarget(Math.floor(w*.65),Math.floor(h*.65),{type:T.HalfFloatType});
   mirror=camera.clone();uniforms.reflection.value=rt.texture;
-  water=new T.Mesh(new T.PlaneGeometry(500,500),new T.ShaderMaterial({uniforms,vertexShader,fragmentShader:waterShader}));
-  water.rotation.x=-Math.PI/2;scene.add(water);
+  water=new T.Mesh(new T.PlaneGeometry(500,500),new T.ShaderMaterial({defines:p.fx?.effects.includes('water')?{STUDIO_WAVES:1}:{},uniforms,vertexShader,fragmentShader:waterShader}));
+  water.rotation.x=-Math.PI/2;if(p.fx?.effects.includes('water'))water.position.y=.035;scene.add(water);
  }
  let dust;
  if(p.stars){
@@ -81,6 +89,7 @@ export async function createView(canvas,p,url,width){
   dust=new T.Points(geo,new T.PointsMaterial({size:.064,vertexColors:true,transparent:true,opacity:.83,blending:T.AdditiveBlending,depthWrite:false}));
   scene.add(dust);
  }
+ const fx=aux?createFx(renderer,scene,camera,p,aux):null;
  const composer=new EffectComposer(renderer);
  composer.renderTarget1.samples=2;composer.renderTarget2.samples=2;
  composer.addPass(new RenderPass(scene,camera));
@@ -116,7 +125,16 @@ export async function createView(canvas,p,url,width){
   ctx.restore();
  }
  function draw(frame){
-  const k=poseAt(p.keys,frame),t=frame/24;
+  let position=frame;
+  if(p.fx?.effects.includes('ease')){
+   const i=p.keys.findIndex(k=>k.frame>frame);
+   if(i>0&&!p.keys[i].cut&&!p.keys[i-1].linear){
+    const a=p.keys[i-1].frame,d=p.keys[i].frame-a,u=(frame-a)/d;
+    position=a+d*u*u*u*(10+u*(6*u-15));
+   }
+  }
+  const k=poseAt(p.keys,position),t=frame/24;
+  fx?.update(frame);
   camera.position.fromArray(k.eye);camera.lookAt(...k.target);camera.rotateZ(k.roll*Math.PI/180);
   camera.fov=k.fov;camera.updateProjectionMatrix();camera.updateMatrixWorld();
   if(gltf.animations.length){const a=mixer.clipAction(gltf.animations[p.clip]);a.reset().play();mixer.setTime(t)}
@@ -133,13 +151,13 @@ export async function createView(canvas,p,url,width){
    renderer.setRenderTarget(rt);renderer.render(scene,mirror);renderer.setRenderTarget(null);
    water.visible=true;if(sky)sky.position.copy(camera.position);
   }
-  composer.render(0);lettering(frame);if(renderer.getContext().isContextLost())throw Error('WebGL描画が中断しました');
+  (fx?.glow??composer).render(0);lettering(frame);if(renderer.getContext().isContextLost())throw Error('WebGL描画が中断しました');
  }
  function dispose(){
   scene.traverse(o=>{o.geometry?.dispose();for(const m of [o.material].flat())if(m){
    for(const x of Object.values(m))if(x?.isTexture)x.dispose();m.dispose();
   }});
-  rt?.dispose();composer.passes.forEach(pass=>pass.dispose?.());composer.dispose();renderer.dispose();
+  fx?.dispose();rt?.dispose();composer.passes.forEach(pass=>pass.dispose?.());composer.dispose();renderer.dispose();
  }
  return {draw,dispose};
 }

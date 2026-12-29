@@ -190,3 +190,19 @@ For example, a performer peeks over an umbrella and flicks it across the lens. D
 Load an instrumental or generate one with ACE Music. Before placing synced shots, add a separate voice recording with leading silence aligned to the track. Set music reduction to 0–24 dB and audition the updated mix. Both inputs must fit within 180 seconds and the voice must end within the music. Each adjustment starts from the original instrumental.
 
 Select speech and enter the speaker, line and shot start. The isolated voice guides H3 unless a separate guide is selected. For dialogue, prepare a guide per speaker on the same clock. Check the mouth, final syllables and music recovery in the finished video.
+
+## 3D FX · 3D演出パック（v1.10.0）
+
+「OP・MV」→「Three.js」→「演出パック」→「追加・修復」で基本演出を追加します。場面の説明に「夜の駅、雨に濡れた水面を照らす魔法の光。ゆっくり旋回」と書き、「説明から選ぶ」を押してください。端末内の分類器が雨、魔法、発光、波・屈折、緩急を選びます。チェックを変えると手動に切り替わり、「使わない」で従来の描画に戻ります。
+
+「立体表示」で動きを見て、構図を試写し、フルHD・24 fpsで書き出します。変更したらもう一度試写します。出力をMVやショートへ追加でき、保存した設計も開き直せます。対象は単独の3Dカットです。既存の漫画や2D素材には自動適用しません。
+
+- 基本演出は Update.cmd --fx でも追加・修復できます。three.quarks で雨・炎・煙・火花・魔法、postprocessing で発光、Rapier で破片の衝突を描画します。波・屈折とカメラの緩急はStudio独自の実装です。
+- ドミノ（Genesis）と森林（Infinigen）は同じ画面から個別に追加、または Update.cmd --fx-all で基本演出とまとめて導入できます。初回は通信と Ubuntu x86-64 側で各6 GiB以上の空きが必要です。0〜7の各パターンは初回に計算し、結果を再利用します。通常の更新では外部環境を自動取得しません。
+- [利用条件・依存関係と制限](FX-NOTICE.md)を確認してください。
+
+## 3D FX
+
+Select OP/MV → Three.js → 演出パック. Use 追加・修復 or run Update.cmd --fx to verify and restore the bundled pack. Describe a shot, e.g. “rain, magic, neon, water, slow dolly”, and select 説明から選ぶ. Edit the suggested effects manually, preview, then render at 1080p24. Reopen the design or import the MP4 into MV or Short. Legacy shots default to off.
+
+The pack uses three.quarks, postprocessing, Rapier, an original wave shader and camera interpolation. Optional Genesis dominoes and Infinigen trees require a network connection and 6 GiB free per installation on x86-64 Ubuntu. Install individually from the editor or use Update.cmd --fx-all. See [licenses and limitations](FX-NOTICE.md).

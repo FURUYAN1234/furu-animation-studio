@@ -1,0 +1,46 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {pathToFileURL,fileURLToPath} from 'node:url';
+import {mkdtemp,copyFile,mkdir,writeFile,readdir,rm} from 'node:fs/promises';
+import {chooseFx,ids} from './fx-plan.mjs';
+import {validateThree} from './three-plan.mjs';
+const root=fileURLToPath(new URL('.',import.meta.url));
+test('automatic local direction covers all modes, synonyms, opt out and exclusions',()=>{
+ const brief='雨と炎、煙と火花。魔法の輪とネオン。破片が水面に落下。ゆっくり旋回、次々と倒れる、木漏れ日が差す';
+ assert.deepEqual(chooseFx({brief}).effects,ids);
+ assert.deepEqual(chooseFx({mode:'off',brief}).effects,[]);
+ assert.deepEqual(chooseFx({brief:'夜の駅。雨なし。without smoke, sparks'}).effects,['sparks','glow']);
+ assert.deepEqual(chooseFx({mode:'manual',effects:['water','water'],brief}).effects,['water']);
+ assert.deepEqual(chooseFx({brief:'domino, forest',variant:7}).effects,['genesis','infinigen']);
+ for(const bad of [{mode:'run'},{brief:23},{brief:'a'.repeat(401)},{variant:-1},{variant:8},{variant:1.5},{effects:['../x']},{effects:'rain'}])assert.throws(()=>chooseFx(bad));
+});
+test('unmodified plans keep legacy shape and validation rejects injected effects',()=>{
+ const plan={stage:'nightPlatform',frames:12,keys:[0,11].map(frame=>({frame,eye:[1,3,4],target:[0,1,0],fov:44}))};
+ assert.ok(!('fx' in validateThree(plan)));
+ assert.throws(()=>validateThree({...plan,fx:{mode:'manual',effects:['bad']}}));
+ const selected=validateThree({...plan,fx:{brief:'forest, lake'}}).fx;
+ assert.deepEqual(selected.effects,['water','infinigen']);
+});
+test('offline repair restores only damaged pack files and rejects corrupt source',async t=>{
+ const p=await mkdtemp(join(tmpdir(),'studio-fx-'));
+ t.after(()=>rm(p,{recursive:true,force:true}));
+ await mkdir(join(p,'assets'));
+ for(const f of ['fx-runtime.mjs','fx-manifest.json','assets/fx-view.br','assets/fx-physics.br'])await copyFile(join(root,f),join(p,f));
+ const {fxSetup,prepareFx}=await import(pathToFileURL(join(p,'fx-runtime.mjs')));
+ assert.equal(await prepareFx({}),null);
+ assert.equal((await fxSetup()).ready,false);
+ await assert.rejects(prepareFx({fx:{effects:['rain']}}),/未導入/);
+ assert.equal((await fxSetup(true)).changed.length,2);
+ assert.deepEqual((await fxSetup(true)).changed,[]);
+ const dir=join(p,'data','tools','fx');
+ const file=join(dir,(await readdir(dir)).find(s=>s.startsWith('view-')));
+ await writeFile(file,'corrupt');
+ assert.equal((await fxSetup()).ready,false);
+ assert.deepEqual((await fxSetup(true)).changed,['view']);
+ await writeFile(join(p,'assets','fx-view.br'),'corrupt');
+ await writeFile(file,'corrupt');
+ await assert.rejects(fxSetup(true));
+ assert.equal((await fxSetup()).ready,false);
+});

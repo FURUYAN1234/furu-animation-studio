@@ -1,4 +1,4 @@
-# FURU Animation Studio v1.9.0 — Manga animation, music-led editing and trailers
+# FURU Animation Studio v1.10.0 — Manga animation, music-led editing and trailers
 
 ## Scenario routing and music rendering
 
@@ -142,3 +142,11 @@ Select speech and enter the speaker, line and shot start. The isolated voice gui
 Import each track with studio_mv_import. Call studio_mv_mix with song (instrumental ID), guide (voice ID), duckDb and confirmed. Use the returned id as the song for both editing and sync. Pass guide as singing.guide, speech as singing.delivery, the speaker as singer, the line as lyrics and the 24 fps start frame as start.
 
 The mixer decodes 48 kHz stereo and measures voice RMS in 10 ms windows. It looks ahead about 40 ms, briefly holds the reduction and releases over about 180 ms. A common gain caps the combined peak at 0.95 before 16-bit PCM encoding. Silent inputs and voice overruns are rejected. This measures level, so music leaking into the guide can also lower the backing track.
+
+## 3D FX
+
+Select OP/MV → Three.js → 演出パック. Use 追加・修復 or run Update.cmd --fx to verify and restore the bundled pack. Describe a shot, e.g. “rain, magic, neon, water, slow dolly”, and select 説明から選ぶ. Edit the suggested effects manually, preview, then render at 1080p24. Reopen the design or import the MP4 into MV or Short. Legacy shots default to off.
+
+The pack uses three.quarks, postprocessing, Rapier, an original wave shader and camera interpolation. Optional Genesis dominoes and Infinigen trees require a network connection and 6 GiB free per installation on x86-64 Ubuntu. Install individually from the editor or use Update.cmd --fx-all. See [licenses and limitations](FX-NOTICE.md).
+
+The local selector matches Japanese and English cues and compares weighted character bigrams against short labelled examples. It does not inspect pixels or transmit prompts. Use separate clauses for exclusions. User choices override automatic selection. Only an explicit setup action may download the external engines. The preview digest covers the normalized plan, source asset, numeric results and the FX view revision.

@@ -1,3 +1,4 @@
+import {chooseFx} from './fx-plan.mjs';
 const vector=v=>Array.isArray(v)&&v.length===3&&v.every(n=>Number.isFinite(n)&&Math.abs(n)<=10000);
 const uuid=/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
 function range(n,a,b,label){
@@ -25,7 +26,7 @@ export function validateThree(p){
   labels[field]=text;
  }
  if(!Number.isInteger(p.clip??0)||!Number.isInteger(p.stars??0))throw Error('番号と粒子数は整数で指定してください');
- return {frames,stage,vertical,keys:track,...labels,...(stage==='glb'?{assetId}:{}),...(audioId?{audioId}:{}),
+ return {...(p.fx!==undefined?{fx:chooseFx(p.fx)}:{}),frames,stage,vertical,keys:track,...labels,...(stage==='glb'?{assetId}:{}),...(audioId?{audioId}:{}),
    fog:range(p.fog??.025,0,.4,'霧'),bloom:range(p.bloom??.32,0,2,'光のにじみ'),
    water:p.water===true,sky:p.sky===true,stars:range(p.stars??0,0,12000,'光粒'),
    clip:range(p.clip??0,0,31,'アニメーション番号')};

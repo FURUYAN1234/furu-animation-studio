@@ -8,3 +8,5 @@ custom_nodes/** -text
 LICENSE* -text
 **/LICENSE* -text
 requirements*.txt -text
+
+*.br binary

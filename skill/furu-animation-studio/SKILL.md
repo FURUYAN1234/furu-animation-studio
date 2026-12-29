@@ -142,3 +142,9 @@ When tools/list includes studio_three_preview, use the real preview images to ju
 - 先に用途を聞き、インストのみ、歌、台詞、語りを区別する。音声や雰囲気の指定を尊重する。完成ミックスがある場合は二重に重ねない。
 - tools/list に studio_mv_mix があれば、伴奏と同じ時間軸で先頭の無音を残した声を別々に studio_mv_import で登録。各180秒以内、声は伴奏の長さまで。許可範囲を確認し studio_mv_mix に song、guide、duckDb（0〜24）、confirmed:true を渡す。戻った id は試聴・編集・studio_mv_clip の singing.song に共用する。再調整には元の伴奏IDを使う。
 - 台詞なら singing.delivery=speech、singer に話者、lyrics に正確な台詞、start に24 fpsでの開始フレーム、guide に声だけのIDを指定。複数人なら各カットの話者だけのガイドを使う。画面外の語りに口の同期は付けない。声と曲を確定してから同期カットを生成し、語尾や声のない間の口も確認する。
+
+## 3D FX
+
+Check studio_fx_status. For a standalone shot, use studio_fx_plan with mode auto, a short Japanese or English brief, and optional variant 0..7. Inspect choices for dramatic fit. Use manual mode to override effects with a list from rain, sparks, fire, smoke, magic, glow, shards, water, ease, genesis (dominoes), infinigen (forest). Keep unrelated scenes unchanged. Use off for legacy rendering. Do not download missing packs without consent. With consent use studio_fx_install with id pack, genesis or infinigen and confirmed true.
+
+Pass the returned object as plan.fx to studio_three_preview. Inspect the frames. Repeat after edits. Send the same plan with the matching hash and confirmed true to studio_three_render when authorized. Poll studio_status. Use studio_three_reopen with id to edit, studio_three_import with runId and confirmed true in MV or short mode to reuse the clip. See FX-NOTICE.md for requirements and limitations.

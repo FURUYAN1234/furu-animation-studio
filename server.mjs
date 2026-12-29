@@ -1,5 +1,7 @@
 import {matchProviders,artRoute,voiceRoute,requireProviders,advice} from './routing.mjs';
 import {record,model as speechModel} from './openai-dialogue.mjs';
+import {fxSetup,fxBytes} from './fx-runtime.mjs';
+import {chooseFx} from './fx-plan.mjs';
 import {prepareThree,previewThree,threeFile,exportThree} from './three-job.mjs';
 import {validateSceneAsset} from './scene-assets.mjs';
 import {extendedStages} from './scene-plan.mjs';
@@ -540,10 +542,18 @@ export async function start(api=local(),{stdio=false,port=studioPort()}={}){
       run(['mv_worker.py','score',id],{brief,seconds,bpm,kind,lyrics,musicEngine},x=>Object.assign(current,x))
         .catch(e=>current.error=e.message).finally(()=>current.busy=false);
       return task}
+    case 'three-import':
     case 'background-import':{
       idle();filmMode({});
       if(p.confirmed!==true)throw Error('映像の取り込みを確認してください');
-      const media=await sceneRenderer.reusable(p.runId,p.cutId);
+      let media;
+      if(route==='three-import'){
+       if(typeof p.runId!=='string'||!mediaId.test(p.runId))throw Error('書き出し番号を確認してください');
+       const folder=join(data,p.runId);
+       const spec=JSON.parse(await readFile(join(folder,'three.json'),'utf8'));
+       media={file:join(folder,'anime.mp4'),frames:spec.frames};
+       if(!Number.isInteger(spec.frames)||spec.frames<2||spec.frames>1440||!(await stat(media.file)).size)throw Error('完成した3D動画を選択してください');
+      }else media=await sceneRenderer.reusable(p.runId,p.cutId);
       const id=randomUUID();
       await mkdir(mvAssets,{recursive:true});
       const draft=join(mvAssets,id+'.part');
@@ -607,13 +617,23 @@ export async function start(api=local(),{stdio=false,port=studioPort()}={}){
        current.stage=modeName+' 書き出し完了'+(current.checks.failed||current.checks.partial||flags?' • 内容を確認してください':'');
       })().catch(e=>current.error=e.message).finally(()=>current.busy=false);
       return task}
+    case 'fx-plan':return chooseFx(p);
+    case 'fx-status':return {...await fxSetup(),external:await run(['fx_worker.py','status'],{})};
+    case 'fx-install':{
+      idle();
+      if(api.allowWrite===false||p?.confirmed!==true||!['pack','genesis','infinigen'].includes(p.id))throw Error('追加する演出と許可を確認してください');
+      if(p.id==='pack')return fxSetup(true);
+      setup={busy:true,group:'Fx',stage:'追加中'};
+      try{return await run(['fx_worker.py','install',p.id],{})}
+      finally{setup.busy=false}
+    }
     case 'three-reopen':{
       if(typeof p?.id!=='string'||!/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(p.id))throw Error('作品番号が不正です');
       return JSON.parse(await readFile(join(data,p.id,'three.json'),'utf8'));
     }
     case 'three-plan':{
-      const {plan,hash}=await prepareThree(p,threeContext);
-      return {plan,hash,url:'/three-model/'+(plan.assetId??plan.stage)};
+      const {plan,hash,aux}=await prepareThree(p,threeContext);
+      return {plan,hash,aux,url:'/three-model/'+(plan.assetId??plan.stage)};
     }
     case 'three-preview':{
       idle();if(sampling)throw Error('試写中です');
@@ -790,6 +810,10 @@ export async function start(api=local(),{stdio=false,port=studioPort()}={}){
     if(req.method==='GET'&&model){
      const stage=model[1],path=await threeFile(stage.length===36?{stage:'glb',assetId:stage}:{stage},data,run);
      res.writeHead(200,{'Content-Type':'model/gltf-binary'});return res.end(await readFile(path));
+    }
+    if(route==='/fx-view.mjs'){
+     const bytes=await fxBytes('view');
+     res.writeHead(200,{'Content-Type':'text/javascript','Cache-Control':'no-store'});return res.end(bytes);
     }
     if(route==='/three-view.mjs'||route==='/three-ui.js'){
      res.writeHead(200,{'Content-Type':'text/javascript'});

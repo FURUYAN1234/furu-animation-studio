@@ -30,3 +30,19 @@ Open **街・GLBの3D背景を作る** and choose a procedural city or import a 
 - For a Blender Anything solve, register the corresponding source video and the camera analysis JSON using `studio_mv_import` with the appropriate asset kind. Camera JSON is limited to 256 KiB via MCP. Use `camera.move: "solve"`, `travelM: 0`, `sourceAssetId` and `solveAssetId`. Check the movement from the original source and the preview before rendering. Manual camera points work for shots that lack a solve.
 - Poll `studio_scene_status` with `runId` and inspect the preview. Submit with `preview: false` for a full render. Read the resulting `cutId` and call `studio_background_import` with that ID, the run ID and `confirmed: true` in MV or short mode. The returned asset ID and duration go into the timeline. The editor offers the same workflow using **現在の編集に取り込む** or **MP4を保存**.
 - For a full scene project, save the ordered 24 fps plan with `studio_scene_save`, review it and adopt the saved ID, revision and hash with `studio_scene_adopt`. Render with `studio_scene_render` and read the completed run using `studio_scene_status`. Use `studio_scene_export` for a completed scene's MP4. To include an illustrated title, supply the adopted PNG ID from `studio_mv_logo` as `titleLogo`, its `titleStyle`, `titlePlacement` and `titleEffect`. For credits, the flags and text are `showAuthor` / `author` and `showWatermark` / `watermark`. Review the picture and the original song timing through the ending.
+
+## 3D FX · 3D演出パック（v1.10.0）
+
+「OP・MV」→「Three.js」→「演出パック」→「追加・修復」で基本演出を追加します。場面の説明に「夜の駅、雨に濡れた水面を照らす魔法の光。ゆっくり旋回」と書き、「説明から選ぶ」を押してください。端末内の分類器が雨、魔法、発光、波・屈折、緩急を選びます。チェックを変えると手動に切り替わり、「使わない」で従来の描画に戻ります。
+
+「立体表示」で動きを見て、構図を試写し、フルHD・24 fpsで書き出します。変更したらもう一度試写します。出力をMVやショートへ追加でき、保存した設計も開き直せます。対象は単独の3Dカットです。既存の漫画や2D素材には自動適用しません。
+
+- 基本演出は Update.cmd --fx でも追加・修復できます。three.quarks で雨・炎・煙・火花・魔法、postprocessing で発光、Rapier で破片の衝突を描画します。波・屈折とカメラの緩急はStudio独自の実装です。
+- ドミノ（Genesis）と森林（Infinigen）は同じ画面から個別に追加、または Update.cmd --fx-all で基本演出とまとめて導入できます。初回は通信と Ubuntu x86-64 側で各6 GiB以上の空きが必要です。0〜7の各パターンは初回に計算し、結果を再利用します。通常の更新では外部環境を自動取得しません。
+- [利用条件・依存関係と制限](FX-NOTICE.md)を確認してください。
+
+## 3D FX
+
+Select OP/MV → Three.js → 演出パック. Use 追加・修復 or run Update.cmd --fx to verify and restore the bundled pack. Describe a shot, e.g. “rain, magic, neon, water, slow dolly”, and select 説明から選ぶ. Edit the suggested effects manually, preview, then render at 1080p24. Reopen the design or import the MP4 into MV or Short. Legacy shots default to off.
+
+The pack uses three.quarks, postprocessing, Rapier, an original wave shader and camera interpolation. Optional Genesis dominoes and Infinigen trees require a network connection and 6 GiB free per installation on x86-64 Ubuntu. Install individually from the editor or use Update.cmd --fx-all. See [licenses and limitations](FX-NOTICE.md).

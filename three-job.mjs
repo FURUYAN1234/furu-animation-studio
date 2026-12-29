@@ -5,6 +5,7 @@ import {join} from 'node:path';
 import {randomUUID,randomBytes,createHash} from 'node:crypto';
 import {spawn} from 'node:child_process';
 import {createServer} from 'node:http';
+import {prepareFx,fxBytes} from './fx-runtime.mjs';
 import {validateThree} from './three-plan.mjs';
 import {validateSceneAsset} from './scene-assets.mjs';
 import {extendedStages,sceneStages} from './scene-plan.mjs';
@@ -30,8 +31,10 @@ export async function prepareThree(input,{projects,run,data}){
   if(wav.toString('ascii',0,4)!=='RIFF'||wav.toString('ascii',8,12)!=='WAVE')throw Error('音源はWAVで指定してください');
   digest.update(wav);
  }
+ const aux=await prepareFx(plan,run);
+ if(aux)digest.update(JSON.stringify(aux));
  const hash=digest.digest('hex');
- return {plan,hash,asset};
+ return {plan,hash,asset,aux};
 }
 export async function threeFile(plan,data,run){
  if(plan.stage==='glb'&&typeof plan.assetId==='string'&&/^[a-f0-9-]{36}$/.test(plan.assetId)){
@@ -74,7 +77,7 @@ export async function renderThree(source,frames,width,onFrame){
 async function renderAttempt(source,frames,width,onFrame,bin,startupMs){
  const {plan,asset}=source;
  const model=await readFile(asset);
- const js=await readFile(new URL('./assets/three-view.mjs',import.meta.url));
+ const js=source.aux?await fxBytes('view'):await readFile(new URL('./assets/three-view.mjs',import.meta.url));
  const profile=await mkdtemp(join(tmpdir(),'studio-three-'));
  const path='/'+randomBytes(24).toString('hex')+'/';
  let origin,child,timer,done,fail,index=0,writing=false;
@@ -88,8 +91,8 @@ async function renderAttempt(source,frames,width,onFrame,bin,startupMs){
  const client=`import {createView} from './view';
  try {
   const canvas=document.querySelector('canvas');
-  const {plan,frames,width}=await (await fetch('./job')).json();
-  const view=await createView(canvas,plan,'./model',width);
+  const {plan,frames,width,aux}=await (await fetch('./job')).json();
+  const view=await createView(canvas,plan,'./model',width,aux);
   for(const frame of frames){
    view.draw(frame);
    const blob=await new Promise(r=>canvas.toBlob(r,'image/jpeg',.97));
@@ -108,7 +111,7 @@ async function renderAttempt(source,frames,width,onFrame,bin,startupMs){
     if(name==='view')return send('text/javascript',js);
     if(name==='client')return send('text/javascript',client);
     if(name==='model')return send('model/gltf-binary',model);
-    if(name==='job')return send('application/json',JSON.stringify({plan,frames,width}));
+    if(name==='job')return send('application/json',JSON.stringify({plan,frames,width,aux:source.aux}));
    }
    if(req.method!=='POST'||req.headers.origin!==origin||writing||!(name==='error'||name==='frame/'+frames[index])){res.writeHead(400);return res.end()}
    writing=true;
@@ -135,7 +138,7 @@ async function renderAttempt(source,frames,width,onFrame,bin,startupMs){
 export async function previewThree(p,ctx){
  const source=await prepareThree(p,ctx),images=[];
  await renderThree(source,sampleFrames(source.plan,p.frames),640,(frame,b)=>images.push({frame,data:b.toString('base64')}));
- return {hash:source.hash,backgroundOnly:!!source.plan.backgroundOnly,frames:images.map(x=>x.frame),images};
+ return {fx:source.plan.fx,hash:source.hash,backgroundOnly:!!source.plan.backgroundOnly,frames:images.map(x=>x.frame),images};
 }
 export async function exportThree(p,ctx,task){
  const {data,run}=ctx;

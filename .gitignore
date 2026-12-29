@@ -41,3 +41,11 @@ node_modules/
 
 !assets/LICENSE-three.txt
 !assets/three-view.mjs
+
+!assets/fx-*.br
+!assets/LICENSE-fx.txt
+!fx-manifest.json
+!genesis.lock
+!infinigen.lock
+!fx-build/
+!fx-build/package*.json

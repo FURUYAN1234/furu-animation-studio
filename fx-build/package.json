@@ -1,0 +1,12 @@
+{
+  "name": "studio-fx-build",
+  "private": true,
+  "version": "1.0.0",
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "0.21.0",
+    "esbuild": "0.28.2",
+    "postprocessing": "6.39.6",
+    "three": "0.187.0",
+    "three.quarks": "0.18.0"
+  }
+}

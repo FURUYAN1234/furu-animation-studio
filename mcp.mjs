@@ -25,9 +25,10 @@ const directionContext={
  seconds:{type:'number',minimum:6,maximum:300},bpm:{type:'number',minimum:30,maximum:300},
  firstBeat:{type:'number',minimum:0,exclusiveMaximum:300},
 };
-const threePlan={type:'object',description:'24fps. frames 2..1440, stage stage|tunnel|nightPlatform|platform|glb (registered assetId), optional title, author, credit, vertical, audioId (WAV), sky, water, stars, fog, bloom, clip. keys in ascending frame order including 0 and frames-1: {frame,eye:[x,y,z],target:[x,y,z],fov,roll,exposure,dawn:0..1,cut,linear}. Y up.'};
+const threePlan={type:'object',description:'24fps. frames 2..1440, stage stage|tunnel|nightPlatform|platform|glb (registered assetId), optional title, author, credit, vertical, audioId (WAV), fx (studio_fx_plan output), sky, water, stars, fog, bloom, clip. keys in ascending frame order including 0 and frames-1: {frame,eye:[x,y,z],target:[x,y,z],fov,roll,exposure,dawn:0..1,cut,linear}. Y up.'};
 const kitFields={kit:{type:'boolean',default:true,description:'Save a companion folder in Downloads with video, prompts and reference images.'},kitBrief:{type:'string',maxLength:480,description:'Optional changes for the next version, without links or private data.'}};
 const sceneOperations={
+ studio_three_import:'three-import',studio_fx_plan:'fx-plan',studio_fx_status:'fx-status',studio_fx_install:'fx-install',
  studio_prompt_kit:'prompt-kit',
  studio_3d_tools_status:'3d-tools-status',
  studio_3d_tools_setup:'3d-tools-install',
@@ -123,6 +124,10 @@ const tools=[
   ...kitFields,project:{type:'object'},confirmed:confirmation,
  },['project','confirmed'])],
  ['studio_prompt_kit','Save an existing completed movie and local prompts and PNGs to a new Downloads folder without re-rendering or external uploads.',sceneSchema({id:identity,kitBrief:kitFields.kitBrief,confirmed:confirmation},['id','confirmed'])],
+ ['studio_three_import','Reuse a completed Three.js movie directly in MV or short mode. Returns video asset id and duration.',sceneSchema({runId:identity,confirmed:confirmation},['runId','confirmed'])],
+ ['studio_fx_status','Check the local VFX pack and isolated external engines.',empty],
+ ['studio_fx_plan','Select effects locally for a shot. For creative direction choose manual effects. Pass the result as plan.fx to studio_three_preview and render.',sceneSchema({mode:{enum:['auto','manual','off']},brief:{type:'string',maxLength:400},variant:{type:'integer',minimum:0,maximum:7},effects:{type:'array',items:{enum:['rain','fire','sparks','magic','smoke','glow','shards','water','ease','genesis','infinigen']}}},[])],
+ ['studio_fx_install','Only with explicit approval. Install or repair a pack or optional environment.',sceneSchema({id:{enum:['pack','genesis','infinigen']},confirmed:confirmation},['id','confirmed'])],
  ['studio_three_reopen','Read the editable camera and media plan for a local Three.js run by its id.',sceneSchema({id:identity},['id'])],
  ['studio_three_preview','Review actual Three.js JPEGs. Supply plan or saved scene id/revision/hash/cutId (background only). Revise and repeat before export.',sceneSchema({plan:threePlan,...project,cutId:identity,frames:{type:'array',maxItems:8,items:{type:'integer'}}},[])],
  ['studio_three_render','Export a reviewed standalone plan at 1080p24. Poll studio_status. Requires the matching preview hash.',sceneSchema({...kitFields,plan:threePlan,hash:project.hash,confirmed:confirmation},['plan','hash','confirmed'])],
