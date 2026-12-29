@@ -1,4 +1,4 @@
-import hashlib,json,subprocess,io,tarfile,zipfile,sys
+import re,hashlib,json,subprocess,io,tarfile,zipfile,sys
 from pathlib import Path
 tag=sys.argv[1]
 out=Path(sys.argv[2])
@@ -11,6 +11,8 @@ def build(tag):
     assert all(not p.startswith(('data/','sample','.env','adapter','register')) for p in files)
     assert b'\r\n' in files['Start.cmd']
     version=json.loads(files['package.json'])['version']
+    if not re.fullmatch(r'[0-9][.][0-9][.][0-9]',version):
+        raise ValueError('Expected a single ASCII digit for each version component')
     if tag!='v'+version:raise ValueError('Tag does not match package version')
     if ('FURU ANIMATION STUDIO　/　'+version+' <span>').encode() not in files['studio.html']:
         raise ValueError('The editor footer does not match the package version')

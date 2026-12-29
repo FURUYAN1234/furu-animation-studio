@@ -191,6 +191,12 @@ Load an instrumental or generate one with ACE Music. Before placing synced shots
 
 Select speech and enter the speaker, line and shot start. The isolated voice guides H3 unless a separate guide is selected. For dialogue, prepare a guide per speaker on the same clock. Check the mouth, final syllables and music recovery in the finished video.
 
+## 絵コンテから見せ場を作る（v2.0.0）
+
+「制作スキル ZIP」から2つのスキルを導入し、制作を依頼するAIに原画と台本を渡します。例えば「二人が長く組んできたことを、台詞を増やさずに伝えて」と頼みます。相手が必要とする道具を先に差し出す芝居なら、手元を見せてから受け手の反応へつなぎます。
+
+[創作映像スキル](skill/creative-video-direction/SKILL.md)で人物紹介、二人の掛け合い、攻防、追走、静かな芝居を場面ごとに設計できます。OP・MVとショートでは動作とカメラを撮影設定に、音の合図とつなぎを編集メモに分けます。既存の台本にも使えます。
+
 ## 3D FX · 3D演出パック（v1.10.0）
 
 「OP・MV」→「Three.js」→「演出パック」→「追加・修復」で基本演出を追加します。場面の説明に「夜の駅、雨に濡れた水面を照らす魔法の光。ゆっくり旋回」と書き、「説明から選ぶ」を押してください。端末内の分類器が雨、魔法、発光、波・屈折、緩急を選びます。チェックを変えると手動に切り替わり、「使わない」で従来の描画に戻ります。

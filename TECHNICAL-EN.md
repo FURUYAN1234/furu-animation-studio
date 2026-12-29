@@ -1,4 +1,8 @@
-# FURU Animation Studio v1.10.0 — Manga animation, music-led editing and trailers
+# FURU Animation Studio v2.0.0 — Manga animation, music-led editing and trailers
+
+## Directing attention across cuts
+
+The direction skill identifies the instant when a viewer learns something. Keeping the orientation of a tool consistent across a handoff lets attention shift to the recipient’s reaction. In MV and short shot plans, settings carry subject, environment and camera motion. Notes describe the visual beat, sound cue and transition for the editor. They do not perform the edit. Review the object on both sides of the cut and allow time to read the reaction.
 
 ## Scenario routing and music rendering
 
