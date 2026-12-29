@@ -150,3 +150,11 @@ When tools/list includes studio_three_preview, use the real preview images to ju
 Check studio_fx_status. For a standalone shot, use studio_fx_plan with mode auto, a short Japanese or English brief, and optional variant 0..7. Inspect choices for dramatic fit. Use manual mode to override effects with a list from rain, sparks, fire, smoke, magic, glow, shards, water, ease, genesis (dominoes), infinigen (forest). Keep unrelated scenes unchanged. Use off for legacy rendering. Do not download missing packs without consent. With consent use studio_fx_install with id pack, genesis or infinigen and confirmed true.
 
 Pass the returned object as plan.fx to studio_three_preview. Inspect the frames. Repeat after edits. Send the same plan with the matching hash and confirmed true to studio_three_render when authorized. Poll studio_status. Use studio_three_reopen with id to edit, studio_three_import with runId and confirmed true in MV or short mode to reuse the clip. See FX-NOTICE.md for requirements and limitations.
+
+## 3D素材が必要なカットだけ
+
+[3D素材の準備と受け渡し](3D.md)を参照。このアプリ単独で進められる。既存の指定素材を優先し、作成が必要なら同じフォルダーの shared_3d.py status で利用状況と容量を確認する。取得は対象と利用条件を照合し許可範囲で1件ずつ。外部プログラムを自動で実行せず、ソースの配置と依存環境の動作を区別する。
+
+寸法を指定した部品にはSculta、表面の傷や粗さにはMaterial Maker、可動部をコードで組む場合はimg2threejsを検討。PartCrafterの部品分割とImage to Sculptの輪郭比較は依存環境が整っている場合に使う。裏面、欠け、独立した破片、材質を複数方向から確認する。自己完結したGLBは「街・GLBの3D背景を作る」で読み込む。カメラ位置、軸、人物との縮尺を合わせ、移動のあるカットは始点・最接近・終点で確認する。
+
+見本があれば同じ構図で試写し、縮小表示で輪郭、等倍で接地と反射を比べる。最も目立つ差を一つ直して同条件で再確認し、悪化したら変更前を残す。ループ指定では開始S、長さNのときSとS+Nを比較し、書き出しはSからS+N−1まで。境界前後の速度と光の連続性、最終ファイルの通し再生も確認する。

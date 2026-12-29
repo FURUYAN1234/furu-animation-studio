@@ -49,3 +49,5 @@ node_modules/
 !infinigen.lock
 !fx-build/
 !fx-build/package*.json
+
+!skill/furu-animation-studio/tools.json

@@ -1,5 +1,11 @@
 # FURU Animation Studio
 
+## 3D素材の準備 / Optional 3D assets (v2.0.1)
+
+[3D素材を作る手順](skill/furu-animation-studio/3D.md)。このアプリだけで使えます。制作スキルZIPを展開し、スキルのフォルダーで `python shared_3d.py install sculta`（約7.3 MB）、次に `python shared_3d.py sample` を実行します。Windows x64とPython 3.10以上が必要です。自己完結したGLBは「街・GLBの3D背景を作る」で読み込む。カメラ位置、軸、人物との縮尺を合わせ、移動のあるカットは始点・最接近・終点で確認する。 同じPCで別の対応アプリを追加した場合は、取得済みのツールを再利用します。
+
+[Optional 3D resources](skill/furu-animation-studio/3D.md). Each app works independently. Choose one tool at a time. Reuse verified downloads in the per-user folder. Third-party sources and model weights have separate requirements.
+
 ## 絵コンテから見せ場を作る（v2.0.0）
 
 「制作スキル ZIP」から2つのスキルを導入し、制作を依頼するAIに原画と台本を渡します。例えば「二人が長く組んできたことを、台詞を増やさずに伝えて」と頼みます。相手が必要とする道具を先に差し出す芝居なら、手元を見せてから受け手の反応へつなぎます。

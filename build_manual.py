@@ -92,6 +92,16 @@ PAGES = [
         ("動きと音を分けて設計する", "道具を使う直前に相棒が差し出すなら、渡す手と受ける手を撮影案に入れます。", "道具を置く音と、受け手の顔に切り替えるタイミングは編集メモに残します。"),
         ("つなぎを再生して確かめる", "OP・MVやショートでは、撮影案を読み込み、動きの向きを確認します。", "音やカットの指示は編集で反映します。切り替わる前後を通して再生し、", "道具の位置がつながり、相手の表情が読めるかを確認します。"),
     ]),
+    ("OPTIONAL TOOLS", "3D素材を単独で準備する", [
+        ("制作スキル ZIP を展開", "Windows x64 と Python 3.10 以上を使用します。別の動画アプリは不要です。",
+         "furu-animation-studio フォルダーの 3D.md に各ツールの用途と使用条件があります。"),
+        ("必要なツールを選択", "同じフォルダーで端末を開き、python shared_3d.py status で容量を確認します。",
+         "python shared_3d.py install sculta で約 7.3 MB のツールを取得します。"),
+        ("作例を読み込む", "python shared_3d.py sample を実行し、表示されたフォルダーを開きます。",
+         "「街・GLBの3D背景を作る」で flange.glb を読み込み、角度と寸法を確認します。"),
+        ("再利用する", "同一ユーザーの取得済みツールを再利用します。作品や設定は共有しません。",
+         "研究用ソースやモデルを使う場合は、個別の依存環境と空き容量を確認します。"),
+    ]),
 ]
 
 UPDATES = {
@@ -126,11 +136,11 @@ def revise(page, total):
     substitutions = []
     for x, y, right, bottom, text, *_ in page.get_text("words"):
         if "1.5.0" in text:
-            replacement = text.replace("1.5.0", "2.0.0")
+            replacement = text.replace("1.5.0", "2.0.1")
         elif page.number == 1 and text == "1.3.1" and 100 < y < 125:
-            replacement = "2.0.0"
+            replacement = "2.0.1"
         elif page.number == 1 and 100 < y < 125 and 348 < x < 370 and text.startswith("1.3"):
-            substitutions.append((pymupdf.Rect(x, y, 371, bottom), "2.0.0", "hebo"))
+            substitutions.append((pymupdf.Rect(x, y, 371, bottom), "2.0.1", "hebo"))
             continue
         elif text == "26" and y < 55 and (x > 520 or page.number == 19):
             replacement = str(total)
@@ -230,7 +240,7 @@ def build(args):
                 line(47, top + 30 + row * 22, sentence)
         pdf.setStrokeColor("#B0C4BC")
         pdf.line(40, 52, 555, 52)
-        line(40, 811, "FURU    /    2.0.0    WINDOWS", 9, "#19292B", "Helvetica-Bold")
+        line(40, 811, "FURU    /    2.0.1    WINDOWS", 9, "#19292B", "Helvetica-Bold")
         pdf.showPage()
     pdf.save()
     doc.insert_pdf(pymupdf.open(stream=buffer.getvalue(), filetype="pdf"))
@@ -239,13 +249,13 @@ def build(args):
         target = {"kind": pymupdf.LINK_URI, "uri": uri} if uri else {"kind": pymupdf.LINK_GOTO, "page": 30, "to": pymupdf.Point(0,0)}
         doc[3].insert_link({"from": hit, **target})
     metadata = doc.metadata
-    metadata["title"] = "FURU Animation Studio 2.0.0 操作・API設定マニュアル"
+    metadata["title"] = "FURU Animation Studio 2.0.1 操作・API設定マニュアル"
     doc.set_metadata(metadata)
     doc.save(args.output, garbage=4, deflate=True)
 
 
 if __name__ == "__main__":
-    parser = ArgumentParser(description="Build the v2.0.0 manual from the original v1.5.0 guide.")
+    parser = ArgumentParser(description="Build the v2.0.1 manual from the original v1.5.0 guide.")
     parser.add_argument("--base", type=Path, help="Use a copy of the v1.5.0 manual instead of Git.")
     parser.add_argument("--font", type=Path, default=Path("C:/Windows/Fonts/meiryo.ttc"))
     parser.add_argument("--output", type=Path, default=Path(__file__).with_name("manual.pdf"))
