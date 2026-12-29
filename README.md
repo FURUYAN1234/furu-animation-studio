@@ -16,11 +16,11 @@ Select OP/MV → Three.js → 演出パック. Use 追加・修復 or run Update
 
 The pack uses three.quarks, postprocessing, Rapier, an original wave shader and camera interpolation. Optional Genesis dominoes and Infinigen trees require a network connection and 6 GiB free per installation on x86-64 Ubuntu. Install individually from the editor or use Update.cmd --fx-all. See [licenses and limitations](FX-NOTICE.md).
 
-[![YouTube · FURU Animation Studio v1.7.0 全機能ガイド（11分07秒） / Watch the v1.7.0 full guide on YouTube](assets/guide/guide-170.png)](https://www.youtube.com/watch?v=Jv2G3U4H1Do)
+[![YouTube · FURU Animation Studio v1.10.0 全機能ガイド / Full walkthrough (12:27)](assets/guide/youtube-guide-1100.jpg)](https://www.youtube.com/watch?v=6t_abKB4svw)
 
-**[▶ YouTubeで全機能ガイドを再生 / Watch the full guide on YouTube · v1.7.0](https://www.youtube.com/watch?v=Jv2G3U4H1Do)**
+**[▶ YouTubeで全機能ガイドを再生 / Watch the full guide on YouTube · v1.10.0](https://www.youtube.com/watch?v=6t_abKB4svw)**
 
-漫画のコマを選び、声と台詞の間を決め、カメラを動かして動画に仕上げるまでを紹介します。Museでの動画生成も実際の画面で解説します。 / Follow a manga panel from framing and voice direction to camera movement and export. The guide also shows how to generate video with Muse.
+漫画の台詞と動き、Museへの指示、OP・MV、3D演出の試写と書き出しを紹介します。 / See how to animate manga, direct shots in Muse, make music videos and preview 3D effects.
 
 [![Download the Windows ZIP and run Start.cmd / Windows版をダウンロードして Start.cmd で起動](assets/guide/studio-windows-zip.png)](https://github.com/FURUYAN1234/furu-animation-studio/archive/refs/heads/main.zip)
 
