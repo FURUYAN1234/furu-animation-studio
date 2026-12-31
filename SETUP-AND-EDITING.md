@@ -212,3 +212,10 @@ Select speech and enter the speaker, line and shot start. The isolated voice gui
 Select OP/MV → Three.js → 演出パック. Use 追加・修復 or run Update.cmd --fx to verify and restore the bundled pack. Describe a shot, e.g. “rain, magic, neon, water, slow dolly”, and select 説明から選ぶ. Edit the suggested effects manually, preview, then render at 1080p24. Reopen the design or import the MP4 into MV or Short. Legacy shots default to off.
 
 The pack uses three.quarks, postprocessing, Rapier, an original wave shader and camera interpolation. Optional Genesis dominoes and Infinigen trees require a network connection and 6 GiB free per installation on x86-64 Ubuntu. Install individually from the editor or use Update.cmd --fx-all. See [licenses and limitations](FX-NOTICE.md).
+
+
+## MP4 finishing / MP4の仕上げ・検査
+
+「MP4の仕上げ・検査」または `Start.cmd --install-ffmpeg-skill` で任意導入。完成した動画の黒画面・静止・音量と映像音声の長さの差を調べます。意図した静止や間は再生して判断します。音量調整版と縦動画は元のMP4を保持し、それぞれ別に保存します。
+
+Optional ffmpeg-skill 5.6.7 runs locally after export. The launcher and editor share a per-user installation with SHA-256 verification. Check the finished file, then use separate copies for a −14 LUFS mix or 1080×1920 padded portrait output. Review timing in playback, including intentional pauses and still frames.

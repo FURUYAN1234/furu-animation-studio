@@ -1,5 +1,11 @@
 # FURU Animation Studio
 
+## 完成MP4の検査とコピー / MP4 finishing (v2.0.2)
+
+「MP4の仕上げ・検査」→「ffmpeg-skill を導入」、または `Start.cmd --install-ffmpeg-skill` で導入します。Windows x64の同じユーザーならナレーション動画メーカーと共用できます。通常の書き出しには不要です。動画の完成後、または前回の作品を開いた後に検査・音量調整・縦動画を選べます。音量調整と縦動画はそれぞれ元のMP4から作ります。保存リンクからコピーを取得してください。
+
+Use the panel or the launcher option above. This downloads [ffmpeg-skill](https://github.com/kajisho5/ffmpeg-skill) 5.6.7 from GitHub (~12 MB, MIT). Windows x64 downloads [FFmpeg Essentials](https://github.com/GyanD/codexffmpeg) 9.1 (~120 MB) if a suitable local build is missing. Linux x64 uses system FFmpeg. Files are checked against pinned SHA-256 values. Processing stays local. The duration comparison cannot determine lip sync. Review pauses and held frames in context. The −14 LUFS mix and padded portrait copy preserve the original file.
+
 ## 3D素材の準備 / Optional 3D assets (v2.0.1)
 
 [3D素材を作る手順](skill/furu-animation-studio/3D.md)。このアプリだけで使えます。制作スキルZIPを展開し、スキルのフォルダーで `python shared_3d.py install sculta`（約7.3 MB）、次に `python shared_3d.py sample` を実行します。Windows x64とPython 3.10以上が必要です。自己完結したGLBは「街・GLBの3D背景を作る」で読み込む。カメラ位置、軸、人物との縮尺を合わせ、移動のあるカットは始点・最接近・終点で確認する。 同じPCで別の対応アプリを追加した場合は、取得済みのツールを再利用します。

@@ -530,9 +530,21 @@
 <div class="outputTypes"><label><input type="checkbox" id="outMP4" checked> 動画（MP4）</label><label><input type="checkbox" id="outPNG" checked> サムネイル（PNG）</label></div>
 <p id="outHint" aria-live="polite"></p></div><button class="primary full" id="make" aria-describedby="renderCost">動画作成</button><p id="renderCost">確認後、選択した外部APIに必要な原稿・音声・台詞・指示を送信します。API生成は有料です。H3とACEはPCで動作します。</p></div></div>
 </fieldset></article></section>
+<details id="mediaTools">
+ <summary>MP4の仕上げ・検査　／　ffmpeg-skill</summary>
+ <p id="mediaState" role="status">開くと導入状況を確認します。</p>
+ <button type="button" id="mediaInstall" hidden>ffmpeg-skill を導入</button>
+ <div id="mediaActions" hidden>
+  <p>元の動画はそのまま残ります。コピーは画面を閉じる前に保存してください。検査には映像と音声の長さの差、静止・黒画面・無音の目安を含みます。</p>
+  <button type="button" data-media="check">映像と音声を検査</button>
+  <button type="button" data-media="normalize">音量調整版を作る（−14 LUFS）</button>
+  <button type="button" data-media="vertical">縦動画を作る（9:16・余白）</button>
+ </div>
+ <p role="status" id="mediaResult"></p><div id="mediaLinks"></div>
+</details>
 <article id="result" hidden><div class="row"><h2 id="step" aria-live="polite"></h2><a id="saveThumb" hidden download="thumbnail.png">サムネイルを保存 ↓</a><a id="save" hidden download="anime.mp4">MP4を保存 ↓</a></div><progress id="busy"></progress><video controls hidden playsinline></video><p id="where"></p><div id="exportStatus" role="status"></div>
 <div id="kitResult" hidden><p id="kitStatus" role="status"></p><button type="button" id="kitSave">動画と資料を別フォルダーに保存</button></div><a href="https://acemusic.ai" target="_blank" rel="noopener noreferrer">ACE Music</a><section id="checkReport" aria-live="polite"></section></article>
-<footer>FURU ANIMATION STUDIO　/　2.0.1 <span>3D FX · Three.js · MULTI PAGE　 ·　 1080p / 720p　 ·　 24 fps</span></footer>
+<footer>FURU ANIMATION STUDIO　/　2.0.2 <span>3D FX · Three.js · MULTI PAGE　 ·　 1080p / 720p　 ·　 24 fps</span></footer>
 </main>
 <dialog><div class="row"><h2>環境・API設定</h2><button id="close">閉じる</button></div>
 <p id="mode"></p><div id="form"><label>OpenAI API キー<input type="password" id="oa" autocomplete="off"></label><label>Gemini API キー<input type="password" id="gm" autocomplete="off"></label>

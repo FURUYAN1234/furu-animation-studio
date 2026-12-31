@@ -240,3 +240,8 @@ dialog > .row:first-child{position:sticky;top:0;background:#fff;z-index:1;paddin
 .fx-install{border-top:1px solid #cadbd5;padding-top:10px}
 #threeFxTools>div{display:flex;gap:6px;flex-wrap:wrap;align-items:center;justify-content:space-between;padding:4px 0;font-size:.83rem}
 #threeFxTools button{padding:6px 9px;font-size:.83rem}
+#mediaTools{margin:18px 0;padding:16px;border:1px solid #828d8b;border-radius:12px;overflow-wrap:anywhere}
+#mediaTools summary{cursor:pointer;font-weight:700}
+#mediaTools button,#mediaLinks a{margin:4px 8px 4px 0;max-width:100%;white-space:normal}
+#mediaTools [hidden]{display:none}
+#mediaResult{line-height:1.65}

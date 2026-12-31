@@ -396,6 +396,44 @@ async function api(k,v={}){
 function say(t){if(dialog.open){$('error').textContent=t;return}
  $('toast').textContent=t;$('toast').hidden=false;clearTimeout(toast);toast=setTimeout(()=>$('toast').hidden=true,7000)}
 window.onunhandledrejection=e=>say(e.reason.message);
+let lastMediaTask='',mediaId='',mediaReady=false,mediaBusy=false
+function mediaSource(url){
+ const id=url?.match(/^\/movie\/([a-f0-9-]{36})$/)?.[1]||''
+ if(mediaId!==id){
+  mediaId=id;$('mediaLinks').replaceChildren();$('mediaResult').textContent=''
+  if($('mediaTools').open&&!mediaBusy)mediaView()
+ }
+}
+function mediaView(){
+ $('mediaActions').hidden=!mediaReady||!mediaId
+ $('mediaState').textContent=mediaReady?'5.6.7 導入済み　'+(mediaId?'対象動画 '+mediaId.slice(0,8):'動画を作成するか、前回の作品を開いてください。'):'GitHubから約12 MBを取得します。WindowsでFFmpegが不足する場合は約120 MBを追加します。'
+}
+async function mediaRun(action){
+ if(mediaBusy)return
+ const id=mediaId;mediaBusy=true
+ const buttons=$('mediaTools').querySelectorAll('button')
+ buttons.forEach(b=>b.disabled=true)
+ $('mediaResult').textContent=action==='status'?'確認中…':action==='install'?'取得・検証中…':'処理中…'
+ try{
+  const r=await api('finish-movie',{action,id})
+  $('mediaResult').textContent=''
+  if('installed' in r){
+   mediaReady=r.installed;$('mediaInstall').hidden=mediaReady||!r.supported
+   mediaView()
+   if(!r.supported)$('mediaState').textContent='Windows / Linux x64 用です'
+  }else if(id===mediaId){
+   $('mediaResult').textContent=r.summary
+   if(r.url){
+    const a=document.createElement('a');a.href=r.url;a.download=r.url.split('/').pop()
+    a.textContent=action==='vertical'?'縦動画を保存 ↓':'音量調整版を保存 ↓';$('mediaLinks').prepend(a)
+   }
+  }
+ }catch(e){$('mediaResult').textContent=e.message}
+ finally{mediaBusy=false;buttons.forEach(b=>b.disabled=false);if(id!==mediaId)mediaView()}
+}
+$('mediaTools').ontoggle=()=>{if($('mediaTools').open)mediaRun('status')}
+$('mediaInstall').onclick=()=>mediaRun('install')
+for(const b of $('mediaActions').querySelectorAll('button'))b.onclick=()=>mediaRun(b.dataset.media)
 function restoreFinish(p={}){
  const settings=validateFinish(p.finish);
  for(const [k,[,v]] of Object.entries(finishSpecs))$(k).value=settings[k]??v;
@@ -805,7 +843,7 @@ $('recent').onclick=async()=>{
  if(await load(p)){
   $('stable').checked=p.stabilize!==false;$('quality').value=p.quality||'preview720';$('subs').checked=p.subtitles!==false
   $('bgm').checked=!!p.music;$('three').checked=!!p.blender;syncCredits();changed()
-  if(movie){
+  mediaSource(movie);if(movie){
    const link=document.createElement('a');link.href=movie;link.textContent='保存済みの動画を見る';link.target='_blank';link.rel='noopener'
    const saveKit=document.createElement('button'),msg=document.createElement('span');
    saveKit.type='button';saveKit.textContent='この動画と資料を保存';
@@ -1486,7 +1524,7 @@ async function poll(){
  for(const i of ['try','make','auto'])$(i).disabled=!!(planning||submitting||t.busy||t.awaitingMuse||s.busy);
  if(t.id){showKit(t);showDownloads(t);displayReport(t);$('result').hidden=false;$('step').textContent=t.error||t.stage+(t.busy?'　'+clock((Date.now()-t.start)/1000):'');$('busy').hidden=!t.busy;
  $('where').textContent=[t.audit,t.busy&&t.job&&t.phase,t.file||t.job].filter(Boolean).join('　');const v=q('#result > video');$('saveThumb').hidden=!t.thumbnail;if(t.thumbnail)$('saveThumb').href=t.thumbnail;
- v.hidden=$('save').hidden=!t.url;if(t.url&&seen!==t.url){if(t.thumbnail)v.poster=t.thumbnail;else v.removeAttribute('poster');v.src=$('save').href=seen=t.url}}
+ const mediaTask=t.id+'|'+(t.url||'');if(lastMediaTask!==mediaTask){lastMediaTask=mediaTask;mediaSource(t.url)}v.hidden=$('save').hidden=!t.url;if(t.url&&seen!==t.url){if(t.thumbnail)v.poster=t.thumbnail;else v.removeAttribute('poster');v.src=$('save').href=seen=t.url}}
  if(s.stage||s.error){$('meter').hidden=false;$('stage').textContent=s.error||(s.group==='Required'?'不足分の一括導入':['Start','AutoStart'].includes(s.group)?'ComfyUI':( {ThreeTools:'3Dツールの導入',ThreeToolsUpdate:'3Dツールの更新',ThreeToolsRepair:'3Dツールの修復'}[s.group]??s.group))+'　'+s.stage+(s.busy?'　'+clock((Date.now()-s.start)/1000):'');
  $('pause').hidden=!s.busy||s.group==='AutoStart';$('bar').max=s.size||1;if(s.busy&&!s.size)$('bar').removeAttribute('value');else $('bar').value=s.bytes||0;
  $('stats').textContent=s.size?[s.index+'/'+s.count,Math.floor(100*s.bytes/s.size)+'%',fmt(s.bytes)+' / '+fmt(s.size),s.speed?fmt(s.speed)+'/秒　このファイル 残り約'+clock(s.eta):'',s.busy&&Date.now()-s.updated>10000?'応答待ち':'',s.name].join('　'):'';

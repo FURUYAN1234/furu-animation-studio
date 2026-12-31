@@ -187,3 +187,10 @@ studio_mv_import で音源を個別に登録し、studio_mv_mix に song（伴�
 - [利用条件・依存関係と制限](FX-NOTICE.md)を確認してください。
 
 日本語・英語の語句と、短い例文に対する文字2連の重み付き一致率で複数の演出を選びます。対象は説明文です。否定は句ごとに判定するため、別の演出とは読点で区切ります。試写のハッシュには設計と使用素材、演出計算結果、描画コードの版を含めます。
+
+
+## MP4 finishing / MP4の仕上げ・検査
+
+「MP4の仕上げ・検査」または `Start.cmd --install-ffmpeg-skill` で任意導入。完成した動画の黒画面・静止・音量と映像音声の長さの差を調べます。意図した静止や間は再生して判断します。音量調整版と縦動画は元のMP4を保持し、それぞれ別に保存します。
+
+Optional ffmpeg-skill 5.6.7 runs locally after export. The launcher and editor share a per-user installation with SHA-256 verification. Check the finished file, then use separate copies for a −14 LUFS mix or 1080×1920 padded portrait output. Review timing in playback, including intentional pauses and still frames.

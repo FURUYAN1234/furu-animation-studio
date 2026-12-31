@@ -102,7 +102,14 @@ PAGES = [
         ("再利用する", "同一ユーザーの取得済みツールを再利用します。作品や設定は共有しません。",
          "研究用ソースやモデルを使う場合は、個別の依存環境と空き容量を確認します。"),
     ]),
+    ("MP4 FINISHING", "完成した動画を検査・調整する", [
+        ("必要なときに一度だけ導入", "「MP4の仕上げ・検査」を開き、ffmpeg-skill を導入します。", "または Start.cmd --install-ffmpeg-skill を実行します。", "Windows x64 では必要に応じて FFmpeg も取得します。"),
+        ("完成後、または前回の作品を開いたとき", "「映像と音声を検査」で黒画面、静止、音量や無音の目安を確認します。", "映像と音声の長さの差は、口の動きや字幕のずれを保証する値ではありません。"),
+        ("音量をそろえる", "音量調整版は全体を −14 LUFS を目標に調整します。", "声と音楽の比率は元の作品で調整してください。"),
+        ("縦長のコピーを作る", "元の画角を保ち、余白を加えて 1080 × 1920 にします。", "保存リンクを押し、映像と音声を通して確認します。原本は残ります。"),
+    ]),
 ]
+
 
 UPDATES = {
     "OpenAI と Gemini を接続します。APIキーの扱いは４ページへ。":
@@ -136,11 +143,11 @@ def revise(page, total):
     substitutions = []
     for x, y, right, bottom, text, *_ in page.get_text("words"):
         if "1.5.0" in text:
-            replacement = text.replace("1.5.0", "2.0.1")
+            replacement = text.replace("1.5.0", "2.0.2")
         elif page.number == 1 and text == "1.3.1" and 100 < y < 125:
-            replacement = "2.0.1"
+            replacement = "2.0.2"
         elif page.number == 1 and 100 < y < 125 and 348 < x < 370 and text.startswith("1.3"):
-            substitutions.append((pymupdf.Rect(x, y, 371, bottom), "2.0.1", "hebo"))
+            substitutions.append((pymupdf.Rect(x, y, 371, bottom), "2.0.2", "hebo"))
             continue
         elif text == "26" and y < 55 and (x > 520 or page.number == 19):
             replacement = str(total)
@@ -240,7 +247,7 @@ def build(args):
                 line(47, top + 30 + row * 22, sentence)
         pdf.setStrokeColor("#B0C4BC")
         pdf.line(40, 52, 555, 52)
-        line(40, 811, "FURU    /    2.0.1    WINDOWS", 9, "#19292B", "Helvetica-Bold")
+        line(40, 811, "FURU    /    2.0.2    WINDOWS", 9, "#19292B", "Helvetica-Bold")
         pdf.showPage()
     pdf.save()
     doc.insert_pdf(pymupdf.open(stream=buffer.getvalue(), filetype="pdf"))
@@ -249,13 +256,13 @@ def build(args):
         target = {"kind": pymupdf.LINK_URI, "uri": uri} if uri else {"kind": pymupdf.LINK_GOTO, "page": 30, "to": pymupdf.Point(0,0)}
         doc[3].insert_link({"from": hit, **target})
     metadata = doc.metadata
-    metadata["title"] = "FURU Animation Studio 2.0.1 操作・API設定マニュアル"
+    metadata["title"] = "FURU Animation Studio 2.0.2 操作・API設定マニュアル"
     doc.set_metadata(metadata)
     doc.save(args.output, garbage=4, deflate=True)
 
 
 if __name__ == "__main__":
-    parser = ArgumentParser(description="Build the v2.0.1 manual from the original v1.5.0 guide.")
+    parser = ArgumentParser(description="Build the v2.0.2 manual from the original v1.5.0 guide.")
     parser.add_argument("--base", type=Path, help="Use a copy of the v1.5.0 manual instead of Git.")
     parser.add_argument("--font", type=Path, default=Path("C:/Windows/Fonts/meiryo.ttc"))
     parser.add_argument("--output", type=Path, default=Path(__file__).with_name("manual.pdf"))

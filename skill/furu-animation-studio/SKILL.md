@@ -158,3 +158,10 @@ Pass the returned object as plan.fx to studio_three_preview. Inspect the frames.
 寸法を指定した部品にはSculta、表面の傷や粗さにはMaterial Maker、可動部をコードで組む場合はimg2threejsを検討。PartCrafterの部品分割とImage to Sculptの輪郭比較は依存環境が整っている場合に使う。裏面、欠け、独立した破片、材質を複数方向から確認する。自己完結したGLBは「街・GLBの3D背景を作る」で読み込む。カメラ位置、軸、人物との縮尺を合わせ、移動のあるカットは始点・最接近・終点で確認する。
 
 見本があれば同じ構図で試写し、縮小表示で輪郭、等倍で接地と反射を比べる。最も目立つ差を一つ直して同条件で再確認し、悪化したら変更前を残す。ループ指定では開始S、長さNのときSとS+Nを比較し、書き出しはSからS+N−1まで。境界前後の速度と光の連続性、最終ファイルの通し再生も確認する。
+
+
+## MP4 finishing / MP4の仕上げ・検査
+
+「MP4の仕上げ・検査」または `Start.cmd --install-ffmpeg-skill` で任意導入。完成した動画の黒画面・静止・音量と映像音声の長さの差を調べます。意図した静止や間は再生して判断します。音量調整版と縦動画は元のMP4を保持し、それぞれ別に保存します。
+
+Optional ffmpeg-skill 5.6.7 runs locally after export. The launcher and editor share a per-user installation with SHA-256 verification. Check the finished file, then use separate copies for a −14 LUFS mix or 1080×1920 padded portrait output. Review timing in playback, including intentional pauses and still frames.

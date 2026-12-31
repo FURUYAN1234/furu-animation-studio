@@ -1,3 +1,6 @@
+import {installSkill,skillStatus,runSkill} from './ffmpeg-skill.mjs'
+import {lstat} from 'node:fs/promises'
+import {basename} from 'node:path'
 import {matchProviders,artRoute,voiceRoute,requireProviders,advice} from './routing.mjs';
 import {record,model as speechModel} from './openai-dialogue.mjs';
 import {fxSetup,fxBytes} from './fx-runtime.mjs';
@@ -287,6 +290,19 @@ export async function start(api=local(),{stdio=false,port=studioPort()}={}){
  }
  const threeContext={projects:sceneProjects,run,data};
  let sampling=false,lastThreeHash=null;
+ let finishing=false
+ async function finishMovie({action,id}){
+   if(action==='status')return skillStatus()
+   if(finishing)throw Error('仕上げ処理の完了をお待ちください')
+   finishing=true
+   try{
+    if(action==='install')return await installSkill()
+    if(typeof id!=='string'||!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(id)||
+       !(await lstat(join(data,id))).isDirectory()||(task.busy&&task.id===id))throw Error('完成した動画を選んでください')
+    const {summary,output,report}=await runSkill(join(data,id,'anime.mp4'),action)
+    return {summary,report,url:output?'/finished/'+id+'/'+basename(output):null}
+   }finally{finishing=false}
+ }
  async function op(route,p){
    if(route==='draft'&&p)p=matchProviders(p,auth());
    if(approval&&['render','muse-resume','mv-clip','mv-render','short-render','mv-score','production-mode','three-render','scene-render','plan'].includes(route))
@@ -795,6 +811,7 @@ export async function start(api=local(),{stdio=false,port=studioPort()}={}){
       if(route==='/mv-upload')return json(await uploadMv(req));
       if(route==='/scene-upload')return json(await uploadMv(req,true));
       if(req.headers['content-type']!=='application/json')return json({},403);
+      if(route==='/finish-movie')return json(await finishMovie(JSON.parse(await body(req))))
       return json(await op(route.slice(1),JSON.parse(await body(req,route==='/mv-logo'?logoRequestLimit:undefined))));
     }
     if(req.method==='GET'&&(route==='/manual-download.pdf'||route==='/skill.zip')){
@@ -850,6 +867,13 @@ export async function start(api=local(),{stdio=false,port=studioPort()}={}){
      const f=join(data,grid[1],'compare-'+grid[2]+'.jpg')
      if(!existsSync(f))return json({},404)
      res.writeHead(200,{'Content-Type':'image/jpeg'});return res.end(await readFile(f))
+    }
+    const finished=/^\/finished\/([a-f0-9-]{36})\/(finish-(?:vertical|normalize)-[a-f0-9-]{36}\.mp4)$/.exec(route)
+    if(req.method==='GET'&&finished){
+     const folder=join(data,finished[1]),file=join(folder,finished[2])
+     if(!(await lstat(folder)).isDirectory()||!(await lstat(file)).isFile())return json({},404)
+     res.writeHead(200,{'Content-Type':'video/mp4','Content-Length':(await stat(file)).size,'Content-Disposition':'attachment; filename="'+finished[2]+'"'})
+     return createReadStream(file).pipe(res)
     }
     const sceneCut=/^\/scene-cut\/([a-f0-9-]{36})\/([a-f0-9-]{36})$/.exec(route);
     const clip=/^\/mv-clip\/([a-f0-9-]{36})$/.exec(route);
